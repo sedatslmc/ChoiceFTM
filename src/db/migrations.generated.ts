@@ -7,5 +7,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0001_module_start_time.sql",
     "sql": "ALTER TABLE `modules` ADD `default_start_time` text DEFAULT '14:00' NOT NULL;"
+  },
+  {
+    "name": "0002_rate_limits.sql",
+    "sql": "CREATE TABLE `rate_limits` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`count` integer DEFAULT 0 NOT NULL,\n\t`reset_at` integer NOT NULL\n);\n"
   }
 ];

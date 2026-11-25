@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { audit } from "@/lib/audit";
-import { canManageModule } from "@/lib/auth/permissions";
 import { assertPermission } from "@/lib/auth/session";
 import { getActiveSchoolYear } from "@/lib/services/hours";
 import { ACTIVE_STATUSES, fillSeats, findTimeConflict, getOpenPhase } from "@/lib/services/enrollments";
@@ -317,10 +316,4 @@ function allocationMessage(r: { assigned: number; waitlisted: number; rejected: 
   if (r.waitlisted) parts.push(`${r.waitlisted} auf der Warteliste`);
   if (r.rejected) parts.push(`${r.rejected} nicht zugeteilt`);
   return `Zuteilung abgeschlossen: ${parts.join(", ")}.`;
-}
-
-/** Für Lehrpersonen: darf der Nutzer die Teilnehmer dieses Moduls sehen? */
-export async function canViewParticipants(moduleId: string, actor: { id: string; role: "ADMIN" | "TEACHER" | "STUDENT" }) {
-  const sup = await getDb().select({ userId: schema.moduleSupervisors.userId }).from(schema.moduleSupervisors).where(eq(schema.moduleSupervisors.moduleId, moduleId));
-  return canManageModule(actor, sup.map((s) => s.userId));
 }

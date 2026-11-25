@@ -46,7 +46,7 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
 
   const { email, password } = parsed.data;
   const limitKey = `login:${email}:${await clientIp()}`;
-  if (!checkRateLimit(limitKey, LOGIN_LIMIT)) {
+  if (!(await checkRateLimit(limitKey, LOGIN_LIMIT))) {
     return { message: "Zu viele fehlgeschlagene Versuche. Bitte in 15 Minuten erneut versuchen.", values: formValues(formData) };
   }
 
@@ -56,14 +56,14 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
     : (await verifyDummyPassword(password), false);
 
   if (!user || !valid) {
-    registerAttempt(limitKey, LOGIN_WINDOW_MS);
+    await registerAttempt(limitKey, LOGIN_WINDOW_MS);
     return { message: "E-Mail-Adresse oder Passwort ist falsch.", values: formValues(formData) };
   }
   if (user.status !== "ACTIVE") {
     return { message: "Dieses Konto ist deaktiviert. Bitte an die Administration wenden.", values: formValues(formData) };
   }
 
-  resetAttempts(limitKey);
+  await resetAttempts(limitKey);
   await createSession(user.id);
   await getDb().update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
   await audit({ actorId: user.id, action: "auth.login", entityType: "User", entityId: user.id });
@@ -90,10 +90,10 @@ export async function requestPasswordResetAction(
   if (!parsed.success) return { errors: { email: parsed.error.issues[0]?.message }, values: formValues(formData) };
 
   const limitKey = `reset:${await clientIp()}`;
-  if (!checkRateLimit(limitKey, 5)) {
+  if (!(await checkRateLimit(limitKey, 5))) {
     return { message: "Zu viele Anfragen. Bitte später erneut versuchen." };
   }
-  registerAttempt(limitKey, LOGIN_WINDOW_MS);
+  await registerAttempt(limitKey, LOGIN_WINDOW_MS);
 
   const user = await findUserByEmail(parsed.data);
   if (user && user.status !== "INACTIVE") {

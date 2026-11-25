@@ -9,7 +9,7 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 | 3 – Anmeldung und Zuteilung | Anmeldezeiträume/-phasen, Modulübersicht für Schüler, Anmeldung mit Kapazitätskontrolle (First come, first served), Warteliste, manuelle Zuteilung, Liste nicht zugeteilter Schüler | ✅ umgesetzt |
 | 4 – Anwesenheit und Stunden | Anwesenheitslisten pro Termin (mobil optimiert), Ampelsystem, Teilnahmequoten, automatische Stundenberechnung, manuelle Korrekturen, vollständiges Schüler-Dashboard | ✅ umgesetzt |
 | 5 – Auswertungen und Zertifikate | Filterbare Listen, CSV-Exporte, schulweite Statistiken, Abschlussverwaltung, PDF-Zertifikate | ✅ umgesetzt |
-| 6 – Qualitätssicherung | Sicherheitstests, End-to-End-Tests, Responsive- und Performance-Optimierung, Fehlerbehebung | geplant |
+| 6 – Qualitätssicherung | Sicherheitstests, End-to-End-Tests, Responsive- und Performance-Optimierung, Fehlerbehebung | ✅ umgesetzt |
 
 ## Phase 1 im Detail
 
@@ -79,10 +79,19 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 - [x] CSV-Exporte (Semikolon, UTF-8, für Excel) mit den aktiven Filtern: Modulliste, Teilnehmerliste pro Modul, Stundenübersicht pro Schüler, nicht zugeteilte Schüler, erfolgreich absolvierte Module, Anwesenheitsauswertung, schulweite Auswertung. Schutz vor Formel-Injection, jeder Export wird protokolliert
 - [x] Demo-Abschlüsse und -Zertifikate im Seed, Unit-Tests für Abschlussregeln, CSV und PDF
 
+## Phase 6 im Detail
+
+- [x] End-to-End-Tests mit Playwright (`npm run test:e2e`) gegen den gebauten Worker in `wrangler dev`: alle Hauptseiten je Rolle (Desktop und Smartphone, ohne seitliches Scrollen und ohne Laufzeitfehler), Kernabläufe (Anwesenheit, Stundenkorrektur, Abschluss mit Zertifikat, PDF, CSV) und Berechtigungen; läuft in der CI bei jedem Pull Request
+- [x] Login-Begrenzung in D1 statt im Arbeitsspeicher, damit sie über alle Worker-Instanzen hinweg gilt (Schlüssel gehasht, abgelaufene Einträge werden aufgeräumt)
+- [x] Content-Security-Policy im Produktivbetrieb, zusätzlich zu den bestehenden Sicherheits-Headern
+- [x] Überprüfung aller Server Actions auf Berechtigungsprüfung; eine nicht benötigte, öffentlich aufrufbare Hilfsfunktion entfernt
+- [x] Fehlerseiten für unerwartete Fehler (innerhalb der App mit „Erneut versuchen“ und Fehlerkennung, globale Rückfallseite)
+- [x] Korrelierte Unterabfragen über `col()` korrigiert (Phase 4), Indizes für alle häufigen Abfragen geprüft
+
 ## Offene Punkte für spätere Phasen
 
 - CSV-Import von Schülerlisten
+- Sporadischer Hydration-Hinweis (React #418) nur im gebauten Worker: sichtbarer Inhalt identisch, React rendert neu; Ursache noch offen (die E2E-Tests vermerken ihn als Hinweis)
 - Schullogo auf dem Zertifikat (braucht einen Dateispeicher, z. B. R2)
 - SSO-Anbindung (OIDC/SAML) – das Datenmodell (`AuthAccount`) ist vorbereitet
-- Login-Begrenzung zusätzlich über Cloudflare-Regel oder D1 statt nur im Arbeitsspeicher
 - Optionale E-Mail-Verifizierung bei Änderung der Adresse (Feld `emailVerifiedAt` vorhanden)

@@ -541,3 +541,16 @@ export const certificatesRelations = relations(certificates, ({ one }) => ({
   student: one(users, { fields: [certificates.studentId], references: [users.id] }),
   module: one(modules, { fields: [certificates.moduleId], references: [modules.id] }),
 }));
+
+// ─── Begrenzung fehlgeschlagener Versuche ───────────────────────────────────
+
+/**
+ * Zähler für Login- und Passwort-Anfragen. Liegt in D1, weil Worker-Instanzen
+ * keinen gemeinsamen Arbeitsspeicher haben. Der Schlüssel ist ein SHA-256-Hash
+ * (keine E-Mail-Adressen oder IPs im Klartext).
+ */
+export const rateLimits = sqliteTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull().default(0),
+  resetAt: integer("reset_at").notNull(),
+});

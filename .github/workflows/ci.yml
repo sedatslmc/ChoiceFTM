@@ -26,3 +26,7 @@ jobs:
         run: npx opennextjs-cloudflare build
       - name: Worker-Größe prüfen (kostenloser Tarif max. 3 MB komprimiert)
         run: npx wrangler deploy --dry-run --outdir dist-check
+      - name: Playwright-Browser installieren
+        run: npx playwright install --with-deps chromium
+      - name: End-to-End-Tests (wrangler dev mit Demodaten)
+        run: npm run test:e2e

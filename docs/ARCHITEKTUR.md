@@ -71,7 +71,7 @@ Wichtige Entscheidungen:
 - **Passwörter** werden mit PBKDF2-HMAC-SHA256 (100 000 Iterationen, 16 Byte Salt) über die Web Crypto API gehasht. Argon2 oder bcrypt sind in Cloudflare Workers nicht als native Module verfügbar und als WebAssembly für den kostenlosen Tarif zu langsam.
 - **Sitzungen** sind serverseitig: Im HttpOnly-Cookie `cftm_session` liegt ein zufälliges 256-Bit-Token, in der Datenbank nur dessen SHA-256-Hash. Sitzungen laufen nach 14 Tagen ab und verlängern sich bei Nutzung. Bei Deaktivierung, Rollen- oder Passwortänderung werden alle Sitzungen des Kontos beendet.
 - **Passwort vergessen / Einladung:** Einmal-Tokens (`verification_tokens`, nur Hash gespeichert), 1 Stunde bzw. 7 Tage gültig. Die Antwort verrät nicht, ob ein Konto existiert.
-- **Brute-Force-Schutz:** höchstens 5 Fehlversuche pro E-Mail und IP in 15 Minuten (`src/lib/rate-limit.ts`). Der Zähler liegt im Arbeitsspeicher einer Worker-Instanz; zusätzlich kann in Cloudflare kostenlos eine Rate-Limiting-Regel für `/login` angelegt werden (siehe DEPLOYMENT.md).
+- **Brute-Force-Schutz:** höchstens 5 Fehlversuche pro E-Mail und IP in 15 Minuten (`src/lib/rate-limit.ts`). Der Zähler liegt in D1 (Tabelle `rate_limits`, Schlüssel als SHA-256-Hash), damit er für alle Worker-Instanzen gilt; zusätzlich kann in Cloudflare kostenlos eine Rate-Limiting-Regel für `/login` angelegt werden (siehe DEPLOYMENT.md).
 - **Single Sign-on (vorbereitet):** `auth_accounts` verknüpft ein Konto mit einem externen Identitätsanbieter (`provider` + `provider_account_id`). `password_hash` ist optional, sodass reine SSO-Konten möglich sind. Für die Anbindung genügt ein Route Handler für den OIDC-Callback, der nach erfolgreicher Prüfung `createSession(userId)` aufruft.
 
 ## Rollen und Berechtigungen

@@ -15,6 +15,13 @@
       "when": 1795596696710,
       "tag": "0001_module_start_time",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795611555057,
+      "tag": "0002_rate_limits",
+      "breakpoints": true
     }
   ]
 }

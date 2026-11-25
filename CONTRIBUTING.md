@@ -5,7 +5,7 @@
 1. Aktuellen Stand holen: `git checkout main && git pull`
 2. Branch anlegen: `phase-N-kurzbeschreibung` für Roadmap-Phasen, sonst `feature/…`, `fix/…` oder `docs/…`
 3. Änderungen umsetzen, dabei:
-   - `npm run lint`, `npm run typecheck` und `npm test` müssen grün sein
+   - `npm run lint`, `npm run typecheck` und `npm test` müssen grün sein; bei Änderungen an Seiten oder Abläufen zusätzlich `npm run test:e2e` (läuft auch in der CI)
    - neue Geschäftslogik bekommt Tests in `tests/`
 4. Pull Request gegen `main` öffnen und die Vorlage ausfüllen. Die CI prüft Lint, Typen, Tests, Migrationen und Build.
 
