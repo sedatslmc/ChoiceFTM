@@ -3,8 +3,9 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { Role } from "@prisma/client";
-import { db } from "@/lib/db";
+import { and, eq, ne } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import type { Role } from "@/db/schema";
 import { generateToken, hashToken } from "./tokens";
 import { hasPermission, type Permission } from "./permissions";
 
@@ -25,7 +26,9 @@ export async function createSession(userId: string): Promise<void> {
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
   const userAgent = (await headers()).get("user-agent")?.slice(0, 255) ?? null;
 
-  await db.session.create({ data: { id: hashToken(token), userId, expiresAt, userAgent } });
+  await getDb()
+    .insert(schema.sessions)
+    .values({ id: await hashToken(token), userId, expiresAt, userAgent });
   await setSessionCookie(token, expiresAt);
 }
 
@@ -47,45 +50,54 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const session = await db.session.findUnique({
-    where: { id: hashToken(token) },
-    include: {
-      user: {
-        select: { id: true, email: true, firstName: true, lastName: true, role: true, status: true },
-      },
-    },
-  });
-  if (!session) return null;
+  const db = getDb();
+  const sessionId = await hashToken(token);
+  const [row] = await db
+    .select({
+      expiresAt: schema.sessions.expiresAt,
+      id: schema.users.id,
+      email: schema.users.email,
+      firstName: schema.users.firstName,
+      lastName: schema.users.lastName,
+      role: schema.users.role,
+      status: schema.users.status,
+    })
+    .from(schema.sessions)
+    .innerJoin(schema.users, eq(schema.sessions.userId, schema.users.id))
+    .where(eq(schema.sessions.id, sessionId))
+    .limit(1);
+  if (!row) return null;
 
-  if (session.expiresAt.getTime() < Date.now() || session.user.status !== "ACTIVE") {
-    await db.session.delete({ where: { id: session.id } }).catch(() => undefined);
+  if (row.expiresAt.getTime() < Date.now() || row.status !== "ACTIVE") {
+    await db.delete(schema.sessions).where(eq(schema.sessions.id, sessionId));
     return null;
   }
 
   // Gleitende Verlängerung. Cookies dürfen nur in Actions/Route Handlern gesetzt
-  // werden; in Server Components wird nur die Datenbank aktualisiert.
-  if (session.expiresAt.getTime() - Date.now() < SESSION_DURATION_MS - SESSION_REFRESH_MS) {
+  // werden; in Server Components schlägt das Setzen still fehl.
+  if (row.expiresAt.getTime() - Date.now() < SESSION_DURATION_MS - SESSION_REFRESH_MS) {
     const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
-    await db.session.update({ where: { id: session.id }, data: { expiresAt } });
+    await db.update(schema.sessions).set({ expiresAt }).where(eq(schema.sessions.id, sessionId));
     await setSessionCookie(token, expiresAt).catch(() => undefined);
   }
 
-  const { id, email, firstName, lastName, role } = session.user;
+  const { id, email, firstName, lastName, role } = row;
   return { id, email, firstName, lastName, role };
 });
 
 export async function invalidateCurrentSession(): Promise<void> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
-  if (token) await db.session.deleteMany({ where: { id: hashToken(token) } });
+  if (token) await getDb().delete(schema.sessions).where(eq(schema.sessions.id, await hashToken(token)));
   store.delete(SESSION_COOKIE);
 }
 
 export async function invalidateAllSessions(userId: string, exceptCurrent = false): Promise<void> {
   const token = exceptCurrent ? (await cookies()).get(SESSION_COOKIE)?.value : undefined;
-  await db.session.deleteMany({
-    where: { userId, ...(token ? { id: { not: hashToken(token) } } : {}) },
-  });
+  const condition = token
+    ? and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, await hashToken(token)))
+    : eq(schema.sessions.userId, userId);
+  await getDb().delete(schema.sessions).where(condition);
 }
 
 /** Für geschützte Seiten: leitet ohne gültige Sitzung zur Anmeldung um. */

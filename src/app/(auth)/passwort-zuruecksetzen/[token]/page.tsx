@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { db } from "@/lib/db";
-import { hashToken } from "@/lib/auth/tokens";
+import { findValidPasswordToken } from "@/lib/auth/password-tokens";
 import { Alert } from "@/components/ui/alert";
 import { ResetForm } from "./reset-form";
 
@@ -9,14 +8,9 @@ export const metadata: Metadata = { title: "Passwort festlegen" };
 
 export default async function ResetPasswordPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const record = await db.verificationToken.findUnique({
-    where: { tokenHash: hashToken(token) },
-    select: { type: true, usedAt: true, expiresAt: true, user: { select: { firstName: true, status: true } } },
-  });
-  const valid =
-    record && !record.usedAt && record.expiresAt > new Date() && record.type !== "EMAIL_VERIFICATION" && record.user.status !== "INACTIVE";
+  const record = await findValidPasswordToken(token);
 
-  if (!valid) {
+  if (!record) {
     return (
       <>
         <h1 className="mb-6 text-2xl font-semibold tracking-tight">Link ungültig</h1>

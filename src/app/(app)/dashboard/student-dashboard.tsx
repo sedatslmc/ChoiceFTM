@@ -1,5 +1,6 @@
 import { CalendarClock, CheckCircle2, Hourglass, Target } from "lucide-react";
-import { db } from "@/lib/db";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
 import type { SessionUser } from "@/lib/auth/session";
 import { getActiveSchoolYear, getStudentHourSummary } from "@/lib/services/hours";
 import { LOCALE, formatHours, minutesToHours } from "@/lib/utils";
@@ -13,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 export async function StudentDashboard({ user }: { user: SessionUser }) {
   const [year, profile] = await Promise.all([
     getActiveSchoolYear(),
-    db.studentProfile.findUnique({ where: { userId: user.id } }),
+    getDb().query.studentProfiles.findFirst({ where: eq(schema.studentProfiles.userId, user.id) }),
   ]);
   const summary = year ? await getStudentHourSummary(user.id, year.id) : null;
 

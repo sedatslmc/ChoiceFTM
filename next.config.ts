@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
@@ -10,10 +11,12 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["@node-rs/argon2"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
 };
 
 export default nextConfig;
+
+// Stellt im Entwicklungsmodus (`next dev`) die Cloudflare-Bindings (D1, R2) lokal bereit.
+initOpenNextCloudflareForDev();

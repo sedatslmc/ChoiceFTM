@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "choiceftm",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "vars": {
+    // Öffentliche Basis-URL (für Links in E-Mails). Nach dem ersten Deployment anpassen.
+    "APP_URL": "https://choiceftm.workers.dev",
+    "MAIL_FROM": "ChoiceFTM <no-reply@example.org>"
+  },
+  // Datenbank: Cloudflare D1. Die database_id wird beim Einrichten eingetragen (siehe docs/DEPLOYMENT.md).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "choiceftm",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  // Dateien (Zertifikate, Logos): Cloudflare R2
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "choiceftm-files" }]
+}

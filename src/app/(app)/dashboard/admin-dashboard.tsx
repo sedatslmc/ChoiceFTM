@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BookOpen, CalendarDays, GraduationCap, MailQuestion, UsersRound } from "lucide-react";
-import { db } from "@/lib/db";
+import { and, desc, eq, ne, notInArray } from "drizzle-orm";
+import { getDb, schema } from "@/db";
 import type { SessionUser } from "@/lib/auth/session";
 import { getActiveSchoolYear } from "@/lib/services/hours";
 import { formatDate, formatDateTime } from "@/lib/utils";
@@ -13,17 +14,19 @@ import { buttonVariants } from "@/components/ui/button";
 
 
 export async function AdminDashboard({ user }: { user: SessionUser }) {
-  const [students, teachers, invited, modules, year, activity] = await Promise.all([
-    db.user.count({ where: { role: "STUDENT", status: "ACTIVE" } }),
-    db.user.count({ where: { role: "TEACHER", status: "ACTIVE" } }),
-    db.user.count({ where: { status: "INVITED" } }),
-    db.module.count({ where: { status: { not: "INACTIVE" } } }),
+  const db = getDb();
+  const { users, modules, auditLogs } = schema;
+  const [students, teachers, invited, moduleCount, year, activity] = await Promise.all([
+    db.$count(users, and(eq(users.role, "STUDENT"), eq(users.status, "ACTIVE"))),
+    db.$count(users, and(eq(users.role, "TEACHER"), eq(users.status, "ACTIVE"))),
+    db.$count(users, eq(users.status, "INVITED")),
+    db.$count(modules, ne(modules.status, "INACTIVE")),
     getActiveSchoolYear(),
-    db.auditLog.findMany({
-      take: 8,
-      orderBy: { createdAt: "desc" },
-      where: { action: { notIn: ["auth.login", "auth.logout"] } },
-      include: { actor: { select: { firstName: true, lastName: true } } },
+    db.query.auditLogs.findMany({
+      limit: 8,
+      orderBy: desc(auditLogs.createdAt),
+      where: notInArray(auditLogs.action, ["auth.login", "auth.logout"]),
+      with: { actor: { columns: { firstName: true, lastName: true } } },
     }),
   ]);
 
@@ -42,7 +45,7 @@ export async function AdminDashboard({ user }: { user: SessionUser }) {
         <StatCard label="Aktive Schüler" value={students} icon={GraduationCap} />
         <StatCard label="Lehrpersonen & Betreuer" value={teachers} icon={UsersRound} />
         <StatCard label="Offene Einladungen" value={invited} icon={MailQuestion} hint="Konten ohne gesetztes Passwort" />
-        <StatCard label="Module" value={modules} icon={BookOpen} hint="Modulverwaltung folgt in Phase 2" />
+        <StatCard label="Module" value={moduleCount} icon={BookOpen} hint="Modulverwaltung folgt in Phase 2" />
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">

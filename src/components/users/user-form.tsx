@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import type { Role, UserStatus } from "@prisma/client";
+import type { Role, UserStatus } from "@/db/schema";
 import type { ActionState } from "@/lib/validation/common";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { STATUS_LABELS } from "@/lib/users-ui";

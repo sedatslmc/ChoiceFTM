@@ -1,4 +1,4 @@
-import type { Role } from "@prisma/client";
+import type { Role } from "@/db/schema";
 
 /**
  * Rollenbasierte Navigation (Kapitel 12 der Spezifikation).

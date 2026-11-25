@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { LogOut, Menu, X } from "lucide-react";
-import type { Role } from "@prisma/client";
+import type { Role } from "@/db/schema";
 import { ACCOUNT_NAVIGATION, NAVIGATION } from "@/lib/navigation";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { logoutAction } from "@/server/auth-actions";

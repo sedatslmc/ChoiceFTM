@@ -13,6 +13,7 @@
 
 - **Sprache:** Oberfläche, Dokumentation und Commit-Beschreibungen auf Deutsch; Code-Bezeichner (Variablen, Funktionen, Datenbankfelder) auf Englisch.
 - **URLs** sind deutsch (`/admin/benutzer`, `/passwort-vergessen`).
+- **Datenbankzugriff** über `getDb()` aus `@/db` (Drizzle).
 - **Zeitdauern** werden in Minuten gespeichert (`…Minutes`), Stundenziele in ganzen Stunden (`…Hours`). Umrechnung nur in der Anzeige (`src/lib/utils.ts`).
 - **Berechtigungen** werden ausschließlich serverseitig geprüft:
   - Seiten: `requireUser()` / `requirePermission("…")`
@@ -24,7 +25,14 @@
 
 ## Datenbankänderungen
 
-1. `prisma/schema.prisma` anpassen
-2. `npm run db:migrate -- --name kurze_beschreibung` erzeugt eine Migration in `prisma/migrations/`
-3. Migration mit committen. Bestehende Migrationen nie nachträglich ändern.
-4. Ggf. `prisma/seed.ts` erweitern.
+1. `src/db/schema.ts` anpassen
+2. `npm run db:generate -- --name kurze_beschreibung` erzeugt eine SQL-Migration in `drizzle/`
+3. `npm run db:migrate:local` wendet sie lokal an
+4. Migration mit committen. Bestehende Migrationen nie nachträglich ändern.
+5. Ggf. `scripts/seed.ts` erweitern.
+
+Hinweise zu D1 (SQLite):
+
+- Keine interaktiven Transaktionen: zusammengehörige Schreibvorgänge mit `db.batch([...])` ausführen.
+- `LIKE` ist nur für ASCII-Zeichen unabhängig von Groß-/Kleinschreibung.
+- Code muss im Cloudflare-Laufzeitsystem laufen: keine nativen Node-Module, vor einem PR einmal `npm run preview` ausführen.

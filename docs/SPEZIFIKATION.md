@@ -189,7 +189,7 @@ Vollständig responsive (Desktop, Tablet, Smartphone); insbesondere die Anwesenh
 
 ### 11. Datenbank und grundlegende Systemstruktur
 
-Relationale Datenbank mit den Bereichen Benutzer, Schüler, Schuljahre, Module, Modultermine, Anmeldungen, Anwesenheiten, Teilnahmeabschlüsse und Zertifikate. Mehrere Schuljahre parallel bzw. nacheinander; historische Daten bleiben erhalten. Umsetzung: siehe `prisma/schema.prisma` und [ARCHITEKTUR.md](ARCHITEKTUR.md).
+Relationale Datenbank mit den Bereichen Benutzer, Schüler, Schuljahre, Module, Modultermine, Anmeldungen, Anwesenheiten, Teilnahmeabschlüsse und Zertifikate. Mehrere Schuljahre parallel bzw. nacheinander; historische Daten bleiben erhalten. Umsetzung: siehe `src/db/schema.ts` und [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ---
 

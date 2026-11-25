@@ -1,4 +1,4 @@
-import type { UserStatus } from "@prisma/client";
+import type { UserStatus } from "@/db/schema";
 
 export const STATUS_LABELS: Record<UserStatus, string> = {
   ACTIVE: "Aktiv",

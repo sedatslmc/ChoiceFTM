@@ -8,18 +8,7 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: choiceftm
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/choiceftm?schema=public
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +20,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - name: Migrationen und Seed
-        run: npx prisma migrate deploy && npm run db:seed
-      - run: npm run build
+      - name: Migrationen und Seed (lokale D1)
+        run: npm run db:setup
+      - name: Cloudflare-Build (OpenNext)
+        run: npx opennextjs-cloudflare build
+      - name: Worker-Größe prüfen (kostenloser Tarif max. 3 MB komprimiert)
+        run: npx wrangler deploy --dry-run --outdir dist-check

@@ -1,36 +1,38 @@
 import "server-only";
 
-import nodemailer from "nodemailer";
+import { env } from "@/lib/env";
 
-type Mail = { to: string; subject: string; text: string; html?: string };
+type Mail = { to: string; subject: string; text: string };
 
-const transport = process.env.SMTP_HOST
-  ? nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT ?? 587),
-      secure: Number(process.env.SMTP_PORT) === 465,
-      auth: process.env.SMTP_USER
-        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
-        : undefined,
-    })
-  : null;
-
-/** Versendet eine E-Mail. Ohne SMTP-Konfiguration wird sie in der Konsole ausgegeben. */
+/**
+ * Versendet eine E-Mail über die HTTP-API von Resend (funktioniert in Cloudflare
+ * Workers, kostenloses Kontingent). Ohne RESEND_API_KEY wird die E-Mail in der
+ * Konsole ausgegeben – praktisch für die lokale Entwicklung.
+ */
 export async function sendMail(mail: Mail): Promise<void> {
-  if (!transport) {
+  const apiKey = env("RESEND_API_KEY");
+  if (!apiKey) {
     console.info(`\n[mail] An: ${mail.to}\n[mail] Betreff: ${mail.subject}\n${mail.text}\n`);
     return;
   }
   try {
-    await transport.sendMail({ from: process.env.MAIL_FROM ?? "ChoiceFTM <no-reply@localhost>", ...mail });
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: env("MAIL_FROM") ?? "ChoiceFTM <no-reply@example.org>",
+        to: [mail.to],
+        subject: mail.subject,
+        text: mail.text,
+      }),
+    });
+    if (!res.ok) console.error("[mail] Versand fehlgeschlagen", res.status, await res.text());
   } catch (error) {
-    // Der Ablauf (z. B. Passwort vergessen) soll nicht scheitern, wenn der Mailserver fehlt.
+    // Der Ablauf (z. B. Passwort vergessen) soll nicht scheitern, wenn der Versand fehlschlägt.
     console.error("[mail] Versand fehlgeschlagen", error);
-    console.info(`[mail] Inhalt für ${mail.to}:\n${mail.text}`);
   }
 }
 
 export function appUrl(path: string): string {
-  const base = process.env.APP_URL ?? "http://localhost:3000";
-  return new URL(path, base).toString();
+  return new URL(path, env("APP_URL") ?? "http://localhost:3000").toString();
 }

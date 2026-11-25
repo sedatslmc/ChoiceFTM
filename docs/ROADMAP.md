@@ -1,6 +1,6 @@
 # Roadmap
 
-ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein eigener Branch und Pull Request (`phase-N-…`). Alle Phasen bauen auf demselben Datenmodell auf (`prisma/schema.prisma`), das bereits in Phase 1 für alle Bereiche angelegt wurde.
+ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein eigener Branch und Pull Request (`phase-N-…`). Alle Phasen bauen auf demselben Datenmodell auf (`src/db/schema.ts`), das bereits in Phase 1 für alle Bereiche angelegt wurde.
 
 | Phase | Inhalt | Status |
 |---|---|---|
@@ -14,8 +14,9 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 ## Phase 1 im Detail
 
 - [x] Next.js-15-Projekt mit TypeScript, Tailwind, ESLint, Vitest
-- [x] PostgreSQL-Datenbankmodell für **alle** Bereiche der Spezifikation inkl. Migration
-- [x] Anmeldung mit E-Mail und Passwort (Argon2id), serverseitige Sitzungen, Abmelden
+- [x] Hosting auf Cloudflare Workers (OpenNext), Datenbank Cloudflare D1, Dateispeicher R2 – ausgelegt auf den kostenlosen Tarif
+- [x] Datenbankmodell (Drizzle) für **alle** Bereiche der Spezifikation inkl. Migration
+- [x] Anmeldung mit E-Mail und Passwort (PBKDF2-SHA256 über Web Crypto), serverseitige Sitzungen, Abmelden
 - [x] Passwort vergessen / zurücksetzen per E-Mail-Link, Einladungslinks für neue Konten
 - [x] Schutz vor Brute-Force (Begrenzung fehlgeschlagener Versuche), keine Preisgabe existierender Konten
 - [x] Rollen (Administrator, Lehrperson/Betreuer, Schüler) mit zentraler Rechtetabelle und serverseitiger Prüfung
@@ -31,5 +32,6 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 
 - CSV-Import von Schülerlisten (Phase 2 oder 5)
 - SSO-Anbindung (OIDC/SAML) – das Datenmodell (`AuthAccount`) ist vorbereitet
-- Rate-Limiting über Redis, sobald mehrere Server-Instanzen betrieben werden
+- Login-Begrenzung zusätzlich über Cloudflare-Regel oder D1 statt nur im Arbeitsspeicher
+- Automatisches Deployment bei Merge (benötigt Cloudflare-API-Token als GitHub-Secret)
 - Optionale E-Mail-Verifizierung bei Änderung der Adresse (Feld `emailVerifiedAt` vorhanden)

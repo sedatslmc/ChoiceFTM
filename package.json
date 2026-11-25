@@ -7,32 +7,31 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed",
-    "db:reset": "prisma migrate reset",
-    "db:studio": "prisma studio",
-    "postinstall": "prisma generate"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply choiceftm --local",
+    "db:migrate:remote": "wrangler d1 migrations apply choiceftm --remote",
+    "db:seed:local": "tsx scripts/seed.ts && wrangler d1 execute choiceftm --local --file=.wrangler/seed.sql",
+    "db:seed:remote": "tsx scripts/seed.ts && wrangler d1 execute choiceftm --remote --file=.wrangler/seed.sql",
+    "db:setup": "npm run db:migrate:local && npm run db:seed:local"
   },
   "engines": {
     "node": ">=20.11"
   },
   "dependencies": {
-    "@node-rs/argon2": "^2.2.2",
-    "@prisma/client": "^6.19.3",
+    "@opennextjs/cloudflare": "^1.20.18",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "drizzle-orm": "^0.45.4",
     "geist": "^1.9.2",
     "lucide-react": "^1.80.0",
     "next": "^15.5.29",
-    "nodemailer": "^10.6.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "server-only": "^0.0.1",
@@ -41,18 +40,20 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.6",
-    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.7.0",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.33",
-    "prisma": "^6.19.3",
     "tailwindcss": "^3.4.19",
     "tsx": "^4.23.15",
     "typescript": "5.9",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "wrangler": "^4.168.0"
   }
 }

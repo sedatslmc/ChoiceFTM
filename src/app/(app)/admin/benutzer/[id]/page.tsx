@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { db } from "@/lib/db";
+import { and, asc, desc, eq, notInArray } from "drizzle-orm";
+import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { STATUS_LABELS, STATUS_TONES } from "@/lib/users-ui";
@@ -29,14 +30,16 @@ export default async function UserDetailPage({
   const { id } = await params;
   const { angelegt } = await searchParams;
 
+  const db = getDb();
+  const { auditLogs: log } = schema;
   const [user, providers, history] = await Promise.all([
-    db.user.findUnique({ where: { id }, include: { student: true, staff: true } }),
-    db.provider.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    db.auditLog.findMany({
-      where: { entityType: "User", entityId: id, action: { notIn: ["auth.login", "auth.logout"] } },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      include: { actor: { select: { firstName: true, lastName: true } } },
+    db.query.users.findFirst({ where: eq(schema.users.id, id), with: { student: true, staff: true } }),
+    db.select({ id: schema.providers.id, name: schema.providers.name }).from(schema.providers).orderBy(asc(schema.providers.name)),
+    db.query.auditLogs.findMany({
+      where: and(eq(log.entityType, "User"), eq(log.entityId, id), notInArray(log.action, ["auth.login", "auth.logout"])),
+      orderBy: desc(log.createdAt),
+      limit: 6,
+      with: { actor: { columns: { firstName: true, lastName: true } } },
     }),
   ]);
   if (!user) notFound();

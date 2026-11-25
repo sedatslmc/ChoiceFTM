@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { db } from "@/lib/db";
+import { asc } from "drizzle-orm";
+import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
 import { createUserAction } from "@/server/user-actions";
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,7 +12,10 @@ export const metadata: Metadata = { title: "Benutzer anlegen" };
 
 export default async function NewUserPage() {
   await requirePermission("users.manage");
-  const providers = await db.provider.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+  const providers = await getDb()
+    .select({ id: schema.providers.id, name: schema.providers.name })
+    .from(schema.providers)
+    .orderBy(asc(schema.providers.name));
   return (
     <div className="mx-auto max-w-3xl">
       <Link href="/admin/benutzer" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { Prisma, Role, UserStatus } from "@prisma/client";
+import { and, asc, count, eq, like, or, sql, type SQL } from "drizzle-orm";
+import type { Role, UserStatus } from "@/db/schema";
 import { ChevronLeft, ChevronRight, Plus, Search, Users } from "lucide-react";
-import { db } from "@/lib/db";
+import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { STATUS_LABELS, STATUS_TONES } from "@/lib/users-ui";
@@ -33,37 +34,54 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const className = sp.klasse?.trim() || undefined;
   const page = Math.max(1, Number.parseInt(sp.seite ?? "1", 10) || 1);
 
-  const where: Prisma.UserWhereInput = {
-    ...(role && { role }),
-    ...(status && { status }),
-    ...(className && { student: { className } }),
-    ...(q && {
-      OR: [
-        { firstName: { contains: q, mode: "insensitive" } },
-        { lastName: { contains: q, mode: "insensitive" } },
-        { email: { contains: q, mode: "insensitive" } },
-      ],
-    }),
-  };
+  const db = getDb();
+  const { users: u, studentProfiles: sp_, staffProfiles: st, providers: pr } = schema;
+  const pattern = `%${q.replace(/[%_]/g, "")}%`;
+  const filters: (SQL | undefined)[] = [
+    role && eq(u.role, role),
+    status && eq(u.status, status),
+    className ? eq(sp_.className, className) : undefined,
+    q
+      ? or(
+          like(u.firstName, pattern),
+          like(u.lastName, pattern),
+          like(u.email, pattern),
+          like(sql`${u.firstName} || ' ' || ${u.lastName}`, pattern),
+        )
+      : undefined,
+  ];
+  const where = and(...filters.filter(Boolean));
 
-  const [users, total, roleCounts, classes] = await Promise.all([
-    db.user.findMany({
-      where,
-      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      select: {
-        id: true, firstName: true, lastName: true, email: true, role: true, status: true, lastLoginAt: true,
-        student: { select: { className: true } },
-        staff: { select: { isExternal: true, provider: { select: { name: true } } } },
-      },
-    }),
-    db.user.count({ where }),
-    db.user.groupBy({ by: ["role"], _count: true }),
-    db.studentProfile.findMany({ distinct: ["className"], select: { className: true }, orderBy: { className: "asc" } }),
+  const [users, [totalRow], roleCounts, classes] = await Promise.all([
+    db
+      .select({
+        id: u.id,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        email: u.email,
+        role: u.role,
+        status: u.status,
+        lastLoginAt: u.lastLoginAt,
+        className: sp_.className,
+        isStaff: sql<boolean>`${st.userId} is not null`,
+        isExternal: st.isExternal,
+        providerName: pr.name,
+      })
+      .from(u)
+      .leftJoin(sp_, eq(sp_.userId, u.id))
+      .leftJoin(st, eq(st.userId, u.id))
+      .leftJoin(pr, eq(pr.id, st.providerId))
+      .where(where)
+      .orderBy(asc(u.lastName), asc(u.firstName))
+      .limit(PAGE_SIZE)
+      .offset((page - 1) * PAGE_SIZE),
+    db.select({ n: count() }).from(u).leftJoin(sp_, eq(sp_.userId, u.id)).where(where),
+    db.select({ role: u.role, n: count() }).from(u).groupBy(u.role),
+    db.selectDistinct({ className: sp_.className }).from(sp_).orderBy(asc(sp_.className)),
   ]);
+  const total = totalRow?.n ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const countFor = (r: Role) => roleCounts.find((c) => c.role === r)?._count ?? 0;
+  const countFor = (r: Role) => roleCounts.find((c) => c.role === r)?.n ?? 0;
 
   const qs = (overrides: Partial<Search>) => {
     const params = new URLSearchParams();
@@ -87,7 +105,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
       {/* Rollen-Tabs */}
       <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg border bg-surface p-1 text-sm shadow-card sm:w-fit">
-        {[{ key: undefined, label: "Alle", count: roleCounts.reduce((a, c) => a + c._count, 0) }, ...ROLES.map((r) => ({ key: r, label: ROLE_LABELS[r], count: countFor(r) }))].map((tab) => (
+        {[{ key: undefined, label: "Alle", count: roleCounts.reduce((a, c) => a + c.n, 0) }, ...ROLES.map((r) => ({ key: r, label: ROLE_LABELS[r], count: countFor(r) }))].map((tab) => (
           <Link
             key={tab.label}
             href={`/admin/benutzer${qs({ rolle: tab.key, seite: "1", klasse: tab.key === "STUDENT" ? className : undefined })}`}
@@ -166,7 +184,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                       </TD>
                       <TD className="text-muted-foreground">{ROLE_LABELS[u.role]}</TD>
                       <TD className="text-muted-foreground">
-                        {u.student?.className ?? (u.staff ? (u.staff.provider?.name ?? (u.staff.isExternal ? "Extern" : "Schule")) : "–")}
+                        {u.className ?? (u.isStaff ? (u.providerName ?? (u.isExternal ? "Extern" : "Schule")) : "–")}
                       </TD>
                       <TD>
                         <Badge tone={STATUS_TONES[u.status]} dot>
@@ -191,7 +209,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {ROLE_LABELS[u.role]}
-                        {u.student?.className ? ` · ${u.student.className}` : ""}
+                        {u.className ? ` · ${u.className}` : ""}
                       </span>
                     </span>
                     <Badge tone={STATUS_TONES[u.status]}>{STATUS_LABELS[u.status]}</Badge>

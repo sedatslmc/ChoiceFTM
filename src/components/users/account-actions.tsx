@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Copy, KeyRound, Power, PowerOff } from "lucide-react";
-import type { UserStatus } from "@prisma/client";
+import type { UserStatus } from "@/db/schema";
 import type { ActionState } from "@/lib/validation/common";
 import { sendPasswordLinkAction, setUserStatusAction } from "@/server/user-actions";
 import { Alert } from "@/components/ui/alert";

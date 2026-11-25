@@ -2,54 +2,71 @@
 
 ## Überblick
 
-ChoiceFTM ist eine einzelne Next.js-Anwendung (App Router), die Oberfläche und Backend vereint. Alle Daten liegen in einer PostgreSQL-Datenbank, auf die ausschließlich serverseitig über Prisma zugegriffen wird.
+ChoiceFTM ist eine einzelne Next.js-Anwendung (App Router), die Oberfläche und Backend vereint. Sie läuft als **Cloudflare Worker** (gebaut mit OpenNext). Alle Daten liegen in **Cloudflare D1** (SQLite), Dateien in **Cloudflare R2**. Auf die Datenbank wird ausschließlich serverseitig über Drizzle ORM zugegriffen.
 
 ```
-Browser ──► Next.js (Node.js)
-             ├─ middleware.ts              Umleitung ohne Sitzungs-Cookie
-             ├─ Server Components          Lesen (Seiten, Dashboards)
+Browser ──► Cloudflare Worker (Next.js über OpenNext)
+             ├─ middleware.ts               Umleitung ohne Sitzungs-Cookie
+             ├─ Server Components           Lesen (Seiten, Dashboards)
              ├─ Server Actions (src/server) Schreiben, mit Berechtigungsprüfung
-             ├─ Route Handler (app/api)    Exporte, Health-Check, später PDF/CSV
-             └─ src/lib                    Auth, Rechte, Services, Validierung
-                    │
-                    ▼
-               PostgreSQL (Prisma)
+             ├─ Route Handler (app/api)     Health-Check, später CSV/PDF
+             └─ src/lib                     Auth, Rechte, Services, Validierung
+                    │                 │
+                    ▼                 ▼
+          D1-Datenbank (Binding DB)   R2-Bucket (Binding FILES)
 ```
 
-- **Lesen** geschieht in Server Components direkt über Prisma. Dadurch gelangen keine unnötigen Daten in den Browser und es gibt keine zusätzliche API-Schicht.
-- **Schreiben** geschieht über Server Actions in `src/server/`. Jede Action prüft zuerst die Berechtigung, validiert die Eingaben mit Zod, schreibt in einer Transaktion und protokolliert wichtige Änderungen.
-- **Geschäftslogik**, die mehrere Bereiche betrifft (z. B. Stundenberechnung), liegt in `src/lib/services/`, damit Dashboards, Auswertungen und Exporte dieselbe Berechnung nutzen.
+- **Lesen** geschieht in Server Components direkt über Drizzle. Dadurch gelangen keine unnötigen Daten in den Browser und es gibt keine zusätzliche API-Schicht.
+- **Schreiben** geschieht über Server Actions in `src/server/`. Jede Action prüft zuerst die Berechtigung, validiert die Eingaben mit Zod und schreibt zusammengehörige Änderungen atomar mit `db.batch([...])` (D1 kennt keine interaktiven Transaktionen).
+- **Geschäftslogik**, die mehrere Bereiche betrifft (z. B. Stundenberechnung), liegt in `src/lib/services/`. Reine Berechnungen sind von der Datenbank getrennt (z. B. `hour-summary.ts`) und dadurch einfach testbar.
+- **Zugriff auf Cloudflare-Bindings** über `getCloudflareContext()` (`src/db/index.ts`, `src/lib/env.ts`). Im Entwicklungsmodus stellt `initOpenNextCloudflareForDev()` (in `next.config.ts`) lokale Simulationen bereit.
+
+## Kostenloser Cloudflare-Tarif
+
+Die Anwendung ist auf die Grenzen des kostenlosen Tarifs ausgelegt:
+
+| Grenze (Free) | ChoiceFTM |
+|---|---|
+| Worker-Größe 3 MB (komprimiert) | ca. 1,2 MB |
+| 100 000 Anfragen pro Tag | reicht für mehrere tausend aktive Nutzer täglich |
+| D1: 5 GB Speicher, 5 Mio. gelesene / 100 000 geschriebene Zeilen pro Tag | Indizes auf allen Filter- und Fremdschlüsselspalten halten gelesene Zeilen gering |
+| R2: 10 GB Speicher | Zertifikats-PDFs sind wenige KB groß |
+| **10 ms CPU-Zeit pro Anfrage** | normale Seitenaufrufe liegen darunter; siehe Hinweis |
+
+**Hinweis zur CPU-Zeit:** Das sichere Hashen von Passwörtern ist absichtlich rechenintensiv. Anmeldung und Passwortänderung benötigen daher mehr CPU-Zeit als normale Seitenaufrufe. Cloudflare toleriert gelegentliche Überschreitungen, garantiert sie im kostenlosen Tarif aber nicht. Falls Anmeldungen mit „Exceeded CPU limit“ abbrechen, gibt es zwei Wege: den Workers-Paid-Tarif (5 USD/Monat, 30 s CPU-Zeit) oder eine geringere Iterationszahl in `src/lib/auth/password.ts` (zulasten der Sicherheit). Bestehende Passwörter bleiben in beiden Fällen gültig, weil die Iterationszahl im Hash gespeichert ist.
 
 ## Datenmodell
 
-Das vollständige Modell steht kommentiert in `prisma/schema.prisma`. Es deckt bereits alle Bereiche der Spezifikation (Kapitel 11) ab, damit spätere Phasen ohne Umbau darauf aufsetzen können.
+Das vollständige Modell steht kommentiert in `src/db/schema.ts`. Es deckt bereits alle Bereiche der Spezifikation (Kapitel 11) ab, damit spätere Phasen ohne Umbau darauf aufsetzen können. Migrationen liegen als SQL in `drizzle/` und werden mit Wrangler angewendet.
 
-| Bereich | Modelle |
+| Bereich | Tabellen |
 |---|---|
-| Benutzer & Auth | `User`, `StudentProfile`, `StaffProfile`, `Session`, `VerificationToken`, `AuthAccount` |
-| Schuljahre & Einstellungen | `SchoolYear` (Stundenziel, Stundenmodell, Ampel-Grenzwerte, Zuteilungsmodus), `RegistrationPhase`, `StudentHourTarget`, `AppSetting` |
-| Module | `Module`, `ModuleCategory`, `Provider`, `ModuleSupervisor`, `ModuleSession` (Termine) |
-| Anmeldung | `Enrollment` (Status: angemeldet, zugeordnet, Warteliste, nicht zugeteilt, abgemeldet) |
-| Anwesenheit & Stunden | `Attendance` (pro Termin und Schüler), `HourAdjustment` (manuelle Korrekturen mit Benutzer und Zeitstempel) |
-| Abschluss | `ModuleCompletion`, `Certificate` |
-| Protokoll | `AuditLog` |
+| Benutzer & Auth | `users`, `student_profiles`, `staff_profiles`, `sessions`, `verification_tokens`, `auth_accounts` |
+| Schuljahre & Einstellungen | `school_years` (Stundenziel, Stundenmodell, Ampel-Grenzwerte, Zuteilungsmodus), `registration_phases`, `student_hour_targets`, `app_settings` |
+| Module | `modules`, `module_categories`, `providers`, `module_supervisors`, `module_sessions` (Termine) |
+| Anmeldung | `enrollments` (Status: angemeldet, zugeordnet, Warteliste, nicht zugeteilt, abgemeldet) |
+| Anwesenheit & Stunden | `attendances` (pro Termin und Schüler), `hour_adjustments` (manuelle Korrekturen mit Benutzer und Zeitstempel) |
+| Abschluss | `module_completions`, `certificates` (PDF in R2, Schlüssel in `document_key`) |
+| Protokoll | `audit_logs` |
 
 Wichtige Entscheidungen:
 
-- **Minuten statt Dezimalstunden.** Alle Dauern (`totalMinutes`, `durationMinutes`, `creditedMinutes`) sind ganze Minuten. Das vermeidet Rundungsfehler bei Summen über viele Termine.
-- **Schuljahr als Klammer.** Module, individuelle Stundenziele und Korrekturen gehören zu einem Schuljahr. Mehrere Schuljahre können parallel existieren, historische Daten bleiben erhalten (Module sind per `onDelete: Restrict` vor dem Löschen eines Schuljahres geschützt).
+- **Minuten statt Dezimalstunden.** Alle Dauern (`total_minutes`, `duration_minutes`, `credited_minutes`) sind ganze Minuten. Das vermeidet Rundungsfehler bei Summen über viele Termine.
+- **Zeitpunkte** als Millisekunden-Zeitstempel, **Kalendertage** (Schuljahresbeginn, Modulstart) als Text `YYYY-MM-DD`.
+- **Aufzählungen** (Rollen, Status) als Text mit festen Werten, in TypeScript typisiert.
+- **Schuljahr als Klammer.** Module, individuelle Stundenziele und Korrekturen gehören zu einem Schuljahr. Mehrere Schuljahre können parallel existieren, historische Daten bleiben erhalten (Module verhindern das Löschen ihres Schuljahres).
 - **„Noch nicht angemeldet“** ist kein gespeicherter Status, sondern ergibt sich aus dem Fehlen einer Anmeldung.
-- **Förderstunde** ist ein Modul mit `kind = SUPPORT`. Ob sie zum Jahresziel zählt, steuert `SchoolYear.supportCountsToTarget`.
-- **Modul-ID** ist ein fortlaufender Zähler (`Module.number`) für die Anzeige; intern wird eine CUID verwendet.
-- **Betreuer** sind Benutzer mit Rolle `TEACHER`. Externe Betreuer haben `StaffProfile.isExternal` und optional einen `Provider` (z. B. Rotes Kreuz).
+- **Förderstunde** ist ein Modul mit `kind = SUPPORT`. Ob sie zum Jahresziel zählt, steuert `school_years.support_counts_to_target`.
+- **Modul-ID** ist eine fortlaufende Nummer (`modules.number`) für die Anzeige; intern wird eine UUID verwendet.
+- **Betreuer** sind Benutzer mit Rolle `TEACHER`. Externe Betreuer haben `staff_profiles.is_external` und optional einen Anbieter (z. B. Rotes Kreuz).
 
 ## Authentifizierung
 
-- **Passwörter** werden mit Argon2id gehasht (OWASP-Parameter: 19 MiB, 2 Iterationen).
+- **Passwörter** werden mit PBKDF2-HMAC-SHA256 (100 000 Iterationen, 16 Byte Salt) über die Web Crypto API gehasht. Argon2 oder bcrypt sind in Cloudflare Workers nicht als native Module verfügbar und als WebAssembly für den kostenlosen Tarif zu langsam.
 - **Sitzungen** sind serverseitig: Im HttpOnly-Cookie `cftm_session` liegt ein zufälliges 256-Bit-Token, in der Datenbank nur dessen SHA-256-Hash. Sitzungen laufen nach 14 Tagen ab und verlängern sich bei Nutzung. Bei Deaktivierung, Rollen- oder Passwortänderung werden alle Sitzungen des Kontos beendet.
-- **Passwort vergessen / Einladung:** Einmal-Tokens (`VerificationToken`, nur Hash gespeichert), 1 Stunde bzw. 7 Tage gültig. Die Antwort verrät nicht, ob ein Konto existiert.
-- **Brute-Force-Schutz:** höchstens 5 Fehlversuche pro E-Mail und IP in 15 Minuten (`src/lib/rate-limit.ts`, im Arbeitsspeicher; bei mehreren Instanzen durch Redis ersetzen).
-- **Single Sign-on (vorbereitet):** `AuthAccount` verknüpft ein Konto mit einem externen Identitätsanbieter (`provider` + `providerAccountId`). `passwordHash` ist optional, sodass reine SSO-Konten möglich sind. Für die Anbindung genügt ein Route Handler für den OIDC-Callback, der nach erfolgreicher Prüfung `createSession(userId)` aufruft.
+- **Passwort vergessen / Einladung:** Einmal-Tokens (`verification_tokens`, nur Hash gespeichert), 1 Stunde bzw. 7 Tage gültig. Die Antwort verrät nicht, ob ein Konto existiert.
+- **Brute-Force-Schutz:** höchstens 5 Fehlversuche pro E-Mail und IP in 15 Minuten (`src/lib/rate-limit.ts`). Der Zähler liegt im Arbeitsspeicher einer Worker-Instanz; zusätzlich kann in Cloudflare kostenlos eine Rate-Limiting-Regel für `/login` angelegt werden (siehe DEPLOYMENT.md).
+- **Single Sign-on (vorbereitet):** `auth_accounts` verknüpft ein Konto mit einem externen Identitätsanbieter (`provider` + `provider_account_id`). `password_hash` ist optional, sodass reine SSO-Konten möglich sind. Für die Anbindung genügt ein Route Handler für den OIDC-Callback, der nach erfolgreicher Prüfung `createSession(userId)` aufruft.
 
 ## Rollen und Berechtigungen
 
@@ -72,12 +89,6 @@ Drei Rollen: `ADMIN`, `TEACHER` (Lehrperson/Betreuer), `STUDENT`.
 - Serverseitige Prüfung aller Berechtigungen; Schreibzugriffe nur über Server Actions (Next.js prüft dabei den `Origin`-Header als CSRF-Schutz).
 - Sicherheits-Header (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, HSTS) in `next.config.ts`.
 - Kein Open Redirect beim Login (`next` nur als relativer Pfad).
-- Protokollierung wichtiger Änderungen in `AuditLog` (wer, was, wann, IP).
-- **DSGVO:** Gespeichert werden nur betriebsnotwendige Daten. Für den Betrieb sind zusätzlich festzulegen: Löschfristen für archivierte Schuljahre, Auftragsverarbeitung mit dem Hoster, regelmäßige verschlüsselte Datenbanksicherungen (z. B. tägliches `pg_dump` mit 30 Tagen Aufbewahrung).
-
-## Betrieb
-
-- Build: `npm run build`, Start: `npm start` (Node.js ≥ 20.11)
-- Vor jedem Deployment: `npm run db:deploy` (wendet Migrationen an)
-- Health-Check: `GET /api/health` prüft die Datenbankverbindung
-- Pflicht-Variablen: `DATABASE_URL`, `APP_URL`; für E-Mail `SMTP_*` und `MAIL_FROM`
+- Protokollierung wichtiger Änderungen in `audit_logs` (wer, was, wann, IP).
+- **DSGVO:** Gespeichert werden nur betriebsnotwendige Daten. Für den Betrieb festzulegen: D1-Datenbank mit Standort-Hinweis Westeuropa anlegen (`--location=weur`), R2-Bucket mit EU-Jurisdiktion (`--jurisdiction=eu`), Löschfristen für archivierte Schuljahre und ein Auftragsverarbeitungsvertrag mit Cloudflare (im Dashboard verfügbar).
+- **Sicherungen:** D1 bietet „Time Travel“ (Wiederherstellung auf jeden Zeitpunkt der letzten 7 Tage im kostenlosen Tarif). Zusätzlich empfiehlt sich ein regelmäßiger Export mit `wrangler d1 export`.

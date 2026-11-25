@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Prisma } from "@prisma/client";
-import { db } from "@/lib/db";
+import { and, eq, ne } from "drizzle-orm";
+import { getDb, schema, type Database } from "@/db";
 import { audit } from "@/lib/audit";
 import { sendMail } from "@/lib/mail";
 import { hashPassword } from "@/lib/auth/password";
@@ -31,28 +31,40 @@ function readUserForm(formData: FormData) {
   });
 }
 
-/** Profil-Daten passend zur Rolle schreiben (Schüler- bzw. Betreuerprofil). */
-async function upsertProfiles(tx: Prisma.TransactionClient, userId: string, data: UserFormInput) {
+/** Statements für die rollenabhängigen Profile (Schüler- bzw. Betreuerprofil). */
+function profileStatements(db: Database, userId: string, data: UserFormInput) {
+  const student = schema.studentProfiles;
+  const staff = schema.staffProfiles;
   if (data.role === "STUDENT") {
-    await tx.studentProfile.upsert({
-      where: { userId },
-      create: { userId, className: data.className ?? "" },
-      update: { className: data.className ?? "" },
-    });
-    await tx.staffProfile.deleteMany({ where: { userId } });
-  } else if (data.role === "TEACHER") {
-    const staff = { isExternal: data.isExternal, providerId: data.providerId ?? null, phone: data.phone ?? null };
-    await tx.staffProfile.upsert({ where: { userId }, create: { userId, ...staff }, update: staff });
-    await tx.studentProfile.deleteMany({ where: { userId } });
-  } else {
-    await tx.studentProfile.deleteMany({ where: { userId } });
-    await tx.staffProfile.deleteMany({ where: { userId } });
+    const className = data.className ?? "";
+    return [
+      db.insert(student).values({ userId, className }).onConflictDoUpdate({ target: student.userId, set: { className } }),
+      db.delete(staff).where(eq(staff.userId, userId)),
+    ] as const;
   }
+  if (data.role === "TEACHER") {
+    const values = { isExternal: data.isExternal, providerId: data.isExternal ? (data.providerId ?? null) : null, phone: data.phone ?? null };
+    return [
+      db.insert(staff).values({ userId, ...values }).onConflictDoUpdate({ target: staff.userId, set: values }),
+      db.delete(student).where(eq(student.userId, userId)),
+    ] as const;
+  }
+  return [db.delete(student).where(eq(student.userId, userId)), db.delete(staff).where(eq(staff.userId, userId))] as const;
+}
+
+async function emailTaken(email: string, exceptUserId?: string): Promise<boolean> {
+  const condition = exceptUserId
+    ? and(eq(schema.users.email, email), ne(schema.users.id, exceptUserId))
+    : eq(schema.users.email, email);
+  const [row] = await getDb().select({ id: schema.users.id }).from(schema.users).where(condition).limit(1);
+  return Boolean(row);
 }
 
 function isUniqueEmailError(error: unknown) {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+  return String((error as Error)?.message ?? error).includes("UNIQUE constraint failed: users.email");
 }
+
+const EMAIL_TAKEN = "Diese E-Mail-Adresse wird bereits verwendet.";
 
 function handleAuthError(error: unknown): ActionState {
   if (error instanceof AuthorizationError) return { message: error.message };
@@ -74,24 +86,25 @@ export async function createUserAction(_prev: ActionState, formData: FormData): 
   // Ohne Passwort wird das Konto eingeladen und die Person setzt ihr Passwort selbst.
   const passwordHash = data.password ? await hashPassword(data.password) : null;
 
-  let userId: string;
+  if (await emailTaken(data.email)) return { errors: { email: EMAIL_TAKEN }, values: formValues(formData) };
+
+  const db = getDb();
+  const userId = crypto.randomUUID();
   try {
-    userId = await db.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email,
-          role: data.role,
-          status: passwordHash ? (data.status === "INVITED" ? "ACTIVE" : data.status) : "INVITED",
-          passwordHash,
-        },
-      });
-      await upsertProfiles(tx, user.id, data);
-      return user.id;
-    });
+    await db.batch([
+      db.insert(schema.users).values({
+        id: userId,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email,
+        role: data.role,
+        status: passwordHash ? (data.status === "INVITED" ? "ACTIVE" : data.status) : "INVITED",
+        passwordHash,
+      }),
+      ...profileStatements(db, userId, data),
+    ]);
   } catch (error) {
-    if (isUniqueEmailError(error)) return { errors: { email: "Diese E-Mail-Adresse wird bereits verwendet." }, values: formValues(formData) };
+    if (isUniqueEmailError(error)) return { errors: { email: EMAIL_TAKEN }, values: formValues(formData) };
     throw error;
   }
 
@@ -132,7 +145,8 @@ export async function updateUserAction(
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
   const data = parsed.data;
 
-  const existing = await db.user.findUnique({ where: { id: userId } });
+  const db = getDb();
+  const existing = await db.query.users.findFirst({ where: eq(schema.users.id, userId) });
   if (!existing) return { message: "Benutzer wurde nicht gefunden." };
 
   // Selbstschutz: Administratoren können sich nicht selbst aussperren.
@@ -142,11 +156,13 @@ export async function updateUserAction(
   // Ein Konto ohne Passwort kann nicht aktiv sein, solange keines gesetzt ist.
   const status = !existing.passwordHash && !data.password && data.status === "ACTIVE" ? "INVITED" : data.status;
 
+  if (await emailTaken(data.email, userId)) return { errors: { email: EMAIL_TAKEN }, values: formValues(formData) };
+
   try {
-    await db.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: userId },
-        data: {
+    await db.batch([
+      db
+        .update(schema.users)
+        .set({
           firstName: data.firstName,
           lastName: data.lastName,
           email: data.email,
@@ -154,12 +170,12 @@ export async function updateUserAction(
           status,
           ...(data.password ? { passwordHash: await hashPassword(data.password) } : {}),
           ...(data.email !== existing.email ? { emailVerifiedAt: null } : {}),
-        },
-      });
-      await upsertProfiles(tx, userId, data);
-    });
+        })
+        .where(eq(schema.users.id, userId)),
+      ...profileStatements(db, userId, data),
+    ]);
   } catch (error) {
-    if (isUniqueEmailError(error)) return { errors: { email: "Diese E-Mail-Adresse wird bereits verwendet." }, values: formValues(formData) };
+    if (isUniqueEmailError(error)) return { errors: { email: EMAIL_TAKEN }, values: formValues(formData) };
     throw error;
   }
 
@@ -195,11 +211,12 @@ export async function setUserStatusAction(userId: string, active: boolean): Prom
   }
   if (userId === actor.id) return { message: "Du kannst dein eigenes Konto nicht deaktivieren." };
 
-  const user = await db.user.findUnique({ where: { id: userId } });
+  const db = getDb();
+  const user = await db.query.users.findFirst({ where: eq(schema.users.id, userId) });
   if (!user) return { message: "Benutzer wurde nicht gefunden." };
 
   const status = active ? (user.passwordHash ? "ACTIVE" : "INVITED") : "INACTIVE";
-  await db.user.update({ where: { id: userId }, data: { status } });
+  await db.update(schema.users).set({ status }).where(eq(schema.users.id, userId));
   if (!active) await invalidateAllSessions(userId);
 
   await audit({
@@ -221,7 +238,7 @@ export async function sendPasswordLinkAction(userId: string): Promise<ActionStat
   } catch (e) {
     return handleAuthError(e);
   }
-  const user = await db.user.findUnique({ where: { id: userId } });
+  const user = await getDb().query.users.findFirst({ where: eq(schema.users.id, userId) });
   if (!user) return { message: "Benutzer wurde nicht gefunden." };
   if (user.status === "INACTIVE") return { message: "Das Konto ist deaktiviert." };
 

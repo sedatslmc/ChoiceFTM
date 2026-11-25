@@ -1,15 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import { z } from "zod";
-import { db } from "@/lib/db";
-import { audit } from "@/lib/audit";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { audit, clientIp as requestIp } from "@/lib/audit";
 import { sendMail } from "@/lib/mail";
 import { checkRateLimit, registerAttempt, resetAttempts } from "@/lib/rate-limit";
 import { hashPassword, verifyDummyPassword, verifyPassword } from "@/lib/auth/password";
-import { hashToken } from "@/lib/auth/tokens";
-import { createPasswordToken } from "@/lib/auth/password-tokens";
+import { createPasswordToken, findValidPasswordToken } from "@/lib/auth/password-tokens";
 import {
   createSession,
   getCurrentUser,
@@ -22,9 +21,11 @@ const LOGIN_LIMIT = 5;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 async function clientIp(): Promise<string> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? "unknown";
+  return (await requestIp()) ?? "unknown";
 }
+
+const findUserByEmail = (email: string) =>
+  getDb().query.users.findFirst({ where: eq(schema.users.email, email) });
 
 // ─── Anmeldung ──────────────────────────────────────────────────────────────
 
@@ -46,7 +47,7 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
     return { message: "Zu viele fehlgeschlagene Versuche. Bitte in 15 Minuten erneut versuchen.", values: formValues(formData) };
   }
 
-  const user = await db.user.findUnique({ where: { email } });
+  const user = await findUserByEmail(email);
   const valid = user?.passwordHash
     ? await verifyPassword(user.passwordHash, password)
     : (await verifyDummyPassword(password), false);
@@ -61,7 +62,7 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
 
   resetAttempts(limitKey);
   await createSession(user.id);
-  await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+  await getDb().update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
   await audit({ actorId: user.id, action: "auth.login", entityType: "User", entityId: user.id });
 
   const next = String(formData.get("next") ?? "");
@@ -91,7 +92,7 @@ export async function requestPasswordResetAction(
   }
   registerAttempt(limitKey, LOGIN_WINDOW_MS);
 
-  const user = await db.user.findUnique({ where: { email: parsed.data } });
+  const user = await findUserByEmail(parsed.data);
   if (user && user.status !== "INACTIVE") {
     const link = await createPasswordToken(user.id, "PASSWORD_RESET");
     await sendMail({
@@ -121,33 +122,25 @@ export async function resetPasswordAction(_prev: ActionState, formData: FormData
   });
   if (!parsed.success) return { errors: toFieldErrors(parsed.error) };
 
-  const record = await db.verificationToken.findUnique({
-    where: { tokenHash: hashToken(parsed.data.token) },
-    include: { user: true },
-  });
-  if (
-    !record ||
-    record.usedAt ||
-    record.expiresAt < new Date() ||
-    record.type === "EMAIL_VERIFICATION" ||
-    record.user.status === "INACTIVE"
-  ) {
+  const record = await findValidPasswordToken(parsed.data.token);
+  if (!record) {
     return { message: "Dieser Link ist ungültig oder abgelaufen. Bitte einen neuen Link anfordern." };
   }
 
+  const db = getDb();
   const passwordHash = await hashPassword(parsed.data.password);
-  await db.$transaction([
-    db.user.update({
-      where: { id: record.userId },
-      data: {
+  await db.batch([
+    db
+      .update(schema.users)
+      .set({
         passwordHash,
         status: "ACTIVE",
         // Wer den Link aus der E-Mail nutzt, hat seine Adresse bestätigt.
         emailVerifiedAt: record.user.emailVerifiedAt ?? new Date(),
-      },
-    }),
-    db.verificationToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-    db.session.deleteMany({ where: { userId: record.userId } }),
+      })
+      .where(eq(schema.users.id, record.userId)),
+    db.update(schema.verificationTokens).set({ usedAt: new Date() }).where(eq(schema.verificationTokens.id, record.id)),
+    db.delete(schema.sessions).where(eq(schema.sessions.userId, record.userId)),
   ]);
   await audit({ actorId: record.userId, action: "auth.passwordReset", entityType: "User", entityId: record.userId });
 
@@ -171,12 +164,15 @@ export async function changePasswordAction(_prev: ActionState, formData: FormDat
   });
   if (!parsed.success) return { errors: toFieldErrors(parsed.error) };
 
-  const user = await db.user.findUniqueOrThrow({ where: { id: current.id } });
-  if (!user.passwordHash || !(await verifyPassword(user.passwordHash, parsed.data.current))) {
+  const user = await getDb().query.users.findFirst({ where: eq(schema.users.id, current.id) });
+  if (!user?.passwordHash || !(await verifyPassword(user.passwordHash, parsed.data.current))) {
     return { errors: { current: "Das aktuelle Passwort ist falsch." } };
   }
 
-  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(parsed.data.password) } });
+  await getDb()
+    .update(schema.users)
+    .set({ passwordHash: await hashPassword(parsed.data.password) })
+    .where(eq(schema.users.id, user.id));
   await invalidateAllSessions(user.id, true);
   await audit({ actorId: user.id, action: "auth.passwordChanged", entityType: "User", entityId: user.id });
   return { ok: true, message: "Passwort wurde geändert. Andere Sitzungen wurden abgemeldet." };

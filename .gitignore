@@ -10,3 +10,7 @@ next-env.d.ts
 npm-debug.log*
 .DS_Store
 .vercel
+.dev.vars
+.wrangler/
+.open-next/
+dist-check/

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { db } from "@/lib/db";
+import { notFound } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/ui/page-header";
@@ -10,7 +12,8 @@ export const metadata: Metadata = { title: "Mein Profil" };
 
 export default async function ProfilePage() {
   const session = await requireUser();
-  const user = await db.user.findUniqueOrThrow({ where: { id: session.id }, include: { student: true } });
+  const user = await getDb().query.users.findFirst({ where: eq(schema.users.id, session.id), with: { student: true } });
+  if (!user) notFound();
 
   const rows: [string, string][] = [
     ["Name", `${user.firstName} ${user.lastName}`],
