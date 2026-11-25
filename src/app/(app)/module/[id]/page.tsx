@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil, Users } from "lucide-react";
 import { asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
 import { getManageableModule } from "@/lib/services/modules";
+import { seatCounts } from "@/lib/services/enrollments";
 import { MODULE_BLOCK_LABELS, MODULE_KIND_LABELS, MODULE_STATUS_LABELS, MODULE_STATUS_TONES } from "@/lib/modules-ui";
 import { SCHEDULE_LABELS } from "@/lib/services/schedule";
 import { PARTICIPANT_DEFAULTS } from "@/lib/validation/modules";
@@ -45,6 +46,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
     .where(eq(s.moduleId, id))
     .orderBy(asc(s.startsAt));
 
+  const seats = (await seatCounts([id])).get(id)!;
   const now = Date.now();
   const rows: SessionRow[] = sessions.map((x) => ({
     id: x.id,
@@ -169,8 +171,26 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
             <CardHeader>
               <CardTitle>Teilnehmer</CardTitle>
             </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">Anmeldungen und Zuteilung folgen in Phase 3.</p>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-3 gap-2 text-center text-sm tabular">
+                <div className="rounded-lg bg-muted/50 py-2">
+                  <p className={cn("text-lg font-semibold", seats.assigned > mod.maxParticipants && "text-danger")}>
+                    {seats.assigned}/{mod.maxParticipants}
+                  </p>
+                  <p className="text-xs text-muted-foreground">zugeordnet</p>
+                </div>
+                <div className="rounded-lg bg-muted/50 py-2">
+                  <p className="text-lg font-semibold">{seats.registered}</p>
+                  <p className="text-xs text-muted-foreground">offen</p>
+                </div>
+                <div className="rounded-lg bg-muted/50 py-2">
+                  <p className="text-lg font-semibold">{seats.waitlisted}</p>
+                  <p className="text-xs text-muted-foreground">Warteliste</p>
+                </div>
+              </div>
+              <Link href={`/module/${id}/teilnehmer`} className={buttonVariants({ variant: "secondary", className: "w-full" })}>
+                <Users /> Teilnehmerliste
+              </Link>
             </CardContent>
           </Card>
           {isAdmin && <DeleteModule id={id} />}

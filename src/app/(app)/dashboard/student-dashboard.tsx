@@ -1,9 +1,14 @@
-import { CalendarClock, CheckCircle2, Hourglass, Target } from "lucide-react";
-import { eq } from "drizzle-orm";
+import Link from "next/link";
+import { ArrowRight, CalendarClock, CheckCircle2, Hourglass, Target } from "lucide-react";
+import { and, asc, eq, gte, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { SessionUser } from "@/lib/auth/session";
 import { getActiveSchoolYear, getStudentHourSummary } from "@/lib/services/hours";
-import { LOCALE, formatHours, minutesToHours } from "@/lib/utils";
+import { LOCALE, formatDate, formatHours, formatTime, formatWeekday, minutesToHours } from "@/lib/utils";
+import { listCatalog } from "@/lib/services/catalog";
+import { getOpenPhase } from "@/lib/services/enrollments";
+import { ENROLLMENT_STATUS_LABELS, ENROLLMENT_STATUS_TONES } from "@/lib/enrollments-ui";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -16,7 +21,22 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
     getActiveSchoolYear(),
     getDb().query.studentProfiles.findFirst({ where: eq(schema.studentProfiles.userId, user.id) }),
   ]);
-  const summary = year ? await getStudentHourSummary(user.id, year.id) : null;
+  const [summary, catalog, phase] = year
+    ? await Promise.all([getStudentHourSummary(user.id, year.id), listCatalog(year.id, user.id), getOpenPhase(year.id)])
+    : [null, [], null];
+  const mine = catalog.filter((m) => m.myStatus && m.myStatus !== "WITHDRAWN");
+  const phaseOpen = Boolean(phase);
+  const assignedIds = mine.filter((m) => m.myStatus === "ASSIGNED").map((m) => m.id);
+  const ms = schema.moduleSessions;
+  const upcoming = assignedIds.length
+    ? await getDb()
+        .select({ id: ms.id, startsAt: ms.startsAt, title: schema.modules.title })
+        .from(ms)
+        .innerJoin(schema.modules, eq(schema.modules.id, ms.moduleId))
+        .where(and(inArray(ms.moduleId, assignedIds), eq(ms.cancelled, false), gte(ms.startsAt, new Date())))
+        .orderBy(asc(ms.startsAt))
+        .limit(6)
+    : [];
 
   return (
     <>
@@ -75,12 +95,33 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Meine Module</CardTitle>
-            <CardDescription>Angemeldete und zugeteilte Module</CardDescription>
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>Meine Module</CardTitle>
+              <CardDescription>Angemeldete und zugeteilte Module</CardDescription>
+            </div>
+            <Link href="/schueler/module" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              Entdecken <ArrowRight />
+            </Link>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">Die Modulanmeldung wird in Phase 3 freigeschaltet.</p>
+            {mine.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{phaseOpen ? "Die Anmeldung ist offen. Such dir deine Module aus!" : "Du hast noch keine Module."}</p>
+            ) : (
+              <ul className="divide-y">
+                {mine.map((m) => (
+                  <li key={m.id}>
+                    <Link href={`/schueler/module/${m.id}`} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-primary">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{m.title}</span>
+                        <span className="block text-xs text-muted-foreground">{formatHours(m.totalMinutes)}</span>
+                      </span>
+                      <Badge tone={ENROLLMENT_STATUS_TONES[m.myStatus!]}>{ENROLLMENT_STATUS_LABELS[m.myStatus!]}</Badge>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -89,7 +130,20 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
             <CardDescription>Deine nächsten Moduleinheiten</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">Noch keine Termine.</p>
+            {upcoming.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Noch keine Termine.</p>
+            ) : (
+              <ul className="divide-y">
+                {upcoming.map((s) => (
+                  <li key={s.id} className="flex items-center gap-3 py-2.5 text-sm">
+                    <span className="w-28 shrink-0 tabular text-muted-foreground">
+                      {formatWeekday(s.startsAt)}, {formatDate(s.startsAt).slice(0, 6)} {formatTime(s.startsAt)}
+                    </span>
+                    <span className="min-w-0 truncate font-medium">{s.title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -64,7 +64,7 @@ Alle Demo-Konten verwenden das Passwort **`ChoiceFTM-Demo1`**.
 | Externer Betreuer (Rotes Kreuz) | `betreuer@choiceftm.local` |
 | Schüler (Klasse 3a) | `schueler@choiceftm.local` |
 
-Zusätzlich legt der Seed 60 Schüler in acht Klassen, zwei weitere Lehrpersonen, Modulkategorien, Anbieter, das aktive Schuljahr 2026/27 und acht Demo-Module mit Terminen an.
+Zusätzlich legt der Seed 60 Schüler in acht Klassen, zwei weitere Lehrpersonen, Modulkategorien, Anbieter, das aktive Schuljahr 2026/27 und acht Demo-Module mit Terminen, eine offene Anmeldephase und Beispielanmeldungen an. Sam Schüler ist noch nirgends angemeldet und eignet sich zum Ausprobieren.
 
 ---
 
@@ -99,9 +99,11 @@ src/
     (auth)/              Öffentliche Seiten: Anmeldung, Passwort vergessen/zurücksetzen
     (app)/               Geschützter Bereich mit Seitenleiste
       dashboard/         Rollenabhängige Dashboards (Admin, Lehrperson, Schüler)
-      admin/…            Administration: Benutzer, Schuljahre, Einstellungen
+      admin/…            Administration: Benutzer, Schuljahre, Anmeldungen & Zuteilung, Einstellungen
       module/            Modulverwaltung (Admin: alle, Lehrperson: eigene) mit Terminen
       termine/           Terminübersicht für Lehrpersonen
+      teilnehmer/        Teilnehmerübersicht für Lehrpersonen
+      schueler/          Module entdecken, Meine Anmeldungen
       profil/            Eigenes Profil, Passwort ändern
     api/health/          Statusprüfung für Monitoring
   components/

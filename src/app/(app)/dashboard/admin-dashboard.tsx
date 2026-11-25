@@ -45,7 +45,7 @@ export async function AdminDashboard({ user }: { user: SessionUser }) {
         <StatCard label="Aktive Schüler" value={students} icon={GraduationCap} />
         <StatCard label="Lehrpersonen & Betreuer" value={teachers} icon={UsersRound} />
         <StatCard label="Offene Einladungen" value={invited} icon={MailQuestion} hint="Konten ohne gesetztes Passwort" />
-        <StatCard label="Module" value={moduleCount} icon={BookOpen} hint="Modulverwaltung folgt in Phase 2" />
+        <StatCard label="Module" value={moduleCount} icon={BookOpen} hint="aktiv, alle Schuljahre" />
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
@@ -79,7 +79,12 @@ export async function AdminDashboard({ user }: { user: SessionUser }) {
                 </dl>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Kein aktives Schuljahr. Die Schuljahrverwaltung folgt in Phase 2.</p>
+              <p className="text-sm text-muted-foreground">
+                Kein aktives Schuljahr.{" "}
+                <Link href="/admin/schuljahre" className="font-medium text-primary hover:underline">
+                  Schuljahr aktivieren
+                </Link>
+              </p>
             )}
           </CardContent>
         </Card>

@@ -60,6 +60,7 @@ Wichtige Entscheidungen:
 - **Modul-ID** ist eine fortlaufende Nummer (`modules.number`) für die Anzeige; intern wird eine UUID verwendet.
 - **Termine** (`module_sessions`) werden aus Terminmodell, Zeitraum, Startzeit (`modules.default_start_time`) und Dauer erzeugt (`src/lib/services/schedule.ts`, höchstens 60). `modules.total_minutes` wird nach jeder Terminänderung aus den nicht abgesagten Terminen neu berechnet. Eingaben erfolgen in Ortszeit (`Europe/Berlin`, `src/lib/time.ts`), gespeichert wird UTC.
 - **Schreibvorgänge mit mehreren Tabellen** laufen über `db.batch([...])`, weil D1 keine interaktiven Transaktionen kennt. Ein Batch wird atomar ausgeführt.
+- **Anmeldung:** Eine Zeile pro Schüler und Modul (`enrollments`). Belegt ist ein Platz nur durch `ASSIGNED`. Die Platzvergabe bei „First come, first served“ ist ein einzelnes `INSERT … SELECT … WHERE (Belegung) < max_participants`, damit gleichzeitige Anmeldungen nicht überbuchen. Regeln ohne Datenbankzugriff liegen in `src/lib/registration-rules.ts` (getestet).
 - **Betreuer** sind Benutzer mit Rolle `TEACHER`. Externe Betreuer haben `staff_profiles.is_external` und optional einen Anbieter (z. B. Rotes Kreuz).
 
 ## Authentifizierung

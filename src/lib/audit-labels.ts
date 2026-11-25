@@ -29,6 +29,19 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "session.cancel": "hat einen Termin abgesagt",
   "session.restore": "hat einen Termin wieder aufgenommen",
   "session.delete": "hat einen Termin gelöscht",
+  "phase.create": "hat eine Anmeldephase angelegt",
+  "phase.update": "hat eine Anmeldephase bearbeitet",
+  "phase.open": "hat die Anmeldung freigeschaltet",
+  "phase.close": "hat die Anmeldung geschlossen",
+  "phase.delete": "hat eine Anmeldephase gelöscht",
+  "enrollment.create": "hat sich für ein Modul angemeldet",
+  "enrollment.withdraw": "hat sich von einem Modul abgemeldet",
+  "enrollment.assign": "hat einen Schüler zugeordnet",
+  "enrollment.status": "hat eine Anmeldung geändert",
+  "enrollment.allocate": "hat Plätze eines Moduls vergeben",
+  "enrollment.allocateAll": "hat Plätze aller Module vergeben",
+  "enrollment.finalize": "hat offene Anmeldungen abgeschlossen",
+  "setup.complete": "hat ChoiceFTM eingerichtet",
 };
 
 export function auditActionLabel(action: string): string {
