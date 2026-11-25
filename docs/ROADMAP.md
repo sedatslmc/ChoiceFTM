@@ -6,7 +6,7 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 |---|---|---|
 | 1 – Fundament | Architektur, Datenbankmodell, Authentifizierung, Rollen und Berechtigungen, Designsystem, Benutzerverwaltung | ✅ umgesetzt |
 | 2 – Schuljahre und Module | Schuljahrverwaltung, Einstellungen (Stundenziel, Ampel-Grenzwerte, Förderstunde), Modulverwaltung, Anbieter und Betreuer, Terminverwaltung (einmalig, wöchentlich, 14-tägig, monatlich, individuell), Teilnehmerkapazitäten | ✅ umgesetzt |
-| 3 – Anmeldung und Zuteilung | Anmeldezeiträume/-phasen, Modulübersicht für Schüler, Anmeldung mit Kapazitätskontrolle (First come, first served), Warteliste, manuelle Zuteilung, Liste nicht zugeteilter Schüler | geplant |
+| 3 – Anmeldung und Zuteilung | Anmeldezeiträume/-phasen, Modulübersicht für Schüler, Anmeldung mit Kapazitätskontrolle (First come, first served), Warteliste, manuelle Zuteilung, Liste nicht zugeteilter Schüler | ✅ umgesetzt |
 | 4 – Anwesenheit und Stunden | Anwesenheitslisten pro Termin (mobil optimiert), Ampelsystem, Teilnahmequoten, automatische Stundenberechnung, manuelle Korrekturen, vollständiges Schüler-Dashboard | geplant |
 | 5 – Auswertungen und Zertifikate | Filterbare Listen, CSV-Exporte, schulweite Statistiken, Abschlussverwaltung, PDF-Zertifikate | geplant |
 | 6 – Qualitätssicherung | Sicherheitstests, End-to-End-Tests, Responsive- und Performance-Optimierung, Fehlerbehebung | geplant |
@@ -42,6 +42,20 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 - [x] Modulliste mit Suche und Filtern (Schuljahr, Kategorie, Status), Moduldetailseite, Terminübersicht (kommende/vergangene Termine)
 - [x] Zeitzone Europe/Berlin für Eingabe und Anzeige, Speicherung in UTC (auch über die Zeitumstellung hinweg korrekt)
 - [x] Demo-Module mit Terminen im Seed, Unit-Tests für Terminerzeugung und Validierung
+
+## Phase 3 im Detail
+
+- [x] Anmeldephasen pro Schuljahr (Beginn/Ende mit Uhrzeit), öffnen und schließen automatisch; Administration kann sofort freischalten, vorzeitig schließen und wieder öffnen
+- [x] „Module entdecken“ für Schüler: Suche, Filter (Kategorie, Art, nur freie Plätze), Karten mit Umfang, Ort, Betreuung, freien Plätzen und Kostenbeitrag; Detailseite mit allen Terminen
+- [x] Verbindliche Anmeldung mit Bestätigung. First come, first served: Platz wird sofort vergeben, Kapazität wird atomar in der Datenbank geprüft (keine Überbuchung bei gleichzeitigen Anmeldungen); bei voller Kapazität Warteliste (falls aktiviert)
+- [x] Zuteilungsmodus „Zuteilung durch Administration“: Anmeldungen werden gesammelt und per Knopfdruck nach Anmeldezeit vergeben
+- [x] Schutz vor Terminüberschneidungen mit bereits gewählten Modulen
+- [x] Selbstabmeldung nur, wenn im Schuljahr erlaubt und die Phase offen ist; Warteliste kann immer verlassen werden. Frei gewordene Plätze rücken automatisch von der Warteliste nach
+- [x] „Meine Anmeldungen“ mit geplanten Stunden im Verhältnis zum Jahresziel; Schüler-Dashboard mit Modulen und kommenden Terminen
+- [x] Administration: Belegungsübersicht aller Module, Statistik, Teilnehmerlisten mit Statusänderung, Schüler direkt zuordnen (auch über Kapazität, mit Warnung), freie Plätze vergeben, offene Anmeldungen nach Fristende als „nicht zugeteilt“ abschließen
+- [x] Liste „Nicht ausreichend zugeteilt“: Schüler, deren zugeordnete Module das Stundenziel nicht abdecken, mit Filter und Zuordnen direkt aus der Liste
+- [x] Lehrpersonen: Teilnehmerübersicht und -listen ihrer Module (nur lesend), Dashboard mit Modulen und nächsten Terminen
+- [x] Demo-Anmeldephase und Beispielanmeldungen im Seed, Unit-Tests für die Zuteilungsregeln
 
 ## Offene Punkte für spätere Phasen
 

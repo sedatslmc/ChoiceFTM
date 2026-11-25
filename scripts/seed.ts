@@ -111,6 +111,26 @@ async function main() {
     );
   });
 
+  // Offene Anmeldephase und Beispiel-Anmeldungen (Sam Schüler bleibt zum Ausprobieren frei)
+  sql.push(insert("registration_phases", { id: sid("phase-main"), school_year_id: sid("year-2026"), name: "Hauptanmeldung", opens_at: now - 2 * 86400000, closes_at: now + 21 * 86400000, status: "PLANNED", created_at: now }));
+  const seats = demoModules.map(([, , , , , , , , , max, status]) => ({ left: status === "OPEN" ? max : 0, waitPos: 0 }));
+  for (let i = 0; i < 60; i++) {
+    const wishes = [i % 7, (i * 3 + 1) % 7];
+    for (const [w, mi] of wishes.entries()) {
+      if (w > 0 && i % 3 !== 0) continue; // nur jede dritte Person mit Zweitwahl
+      const seat = seats[mi]!;
+      if (demoModules[mi]![10] !== "OPEN") continue;
+      const status = seat.left > 0 ? "ASSIGNED" : "WAITLISTED";
+      if (status === "ASSIGNED") seat.left--;
+      sql.push(
+        insert("enrollments", {
+          id: sid(`enrollment-${i}-${mi}`), student_id: sid(`student-${i}`), module_id: sid(`module-${mi}`), status,
+          registered_at: now - (60 - i) * 60000, waitlist_position: status === "WAITLISTED" ? ++seat.waitPos : null, updated_at: now,
+        }),
+      );
+    }
+  }
+
   mkdirSync(".wrangler", { recursive: true });
   writeFileSync(OUT, sql.join("\n") + "\n");
   console.log(`Seed-SQL geschrieben: ${OUT} (${sql.length} Anweisungen)`);
