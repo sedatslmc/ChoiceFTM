@@ -2,6 +2,7 @@
 export const LOCALE = "de-DE";
 
 import { clsx, type ClassValue } from "clsx";
+import { TIME_ZONE } from "./time";
 import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {
@@ -19,14 +20,30 @@ export function formatHours(minutes: number): string {
 
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "–";
-  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium" }).format(new Date(date));
+  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: TIME_ZONE }).format(new Date(date));
 }
 
 export function formatDateTime(date: Date | string | null | undefined): string {
   if (!date) return "–";
-  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" }).format(
+  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(
     new Date(date),
   );
+}
+
+export function formatTime(date: Date | string): string {
+  return new Intl.DateTimeFormat(LOCALE, { timeStyle: "short", timeZone: TIME_ZONE }).format(new Date(date));
+}
+
+/** z. B. "Di., 15.09.2026" */
+export function formatDayShort(date: Date | string): string {
+  return new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: TIME_ZONE }).format(
+    new Date(date),
+  );
+}
+
+export function formatCurrency(cents: number | null | undefined): string {
+  if (cents == null) return "–";
+  return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" }).format(cents / 100);
 }
 
 export function fullName(user: { firstName: string; lastName: string }): string {
@@ -41,4 +58,9 @@ export function initials(user: { firstName: string; lastName: string }): string 
 export function progressPercent(done: number, target: number): number {
   if (target <= 0) return 100;
   return Math.min(100, Math.max(0, Math.round((done / target) * 100)));
+}
+
+/** Kurzer Wochentag, z. B. "Di" */
+export function formatWeekday(date: Date | string): string {
+  return new Intl.DateTimeFormat(LOCALE, { weekday: "short", timeZone: TIME_ZONE }).format(new Date(date)).replace(".", "");
 }

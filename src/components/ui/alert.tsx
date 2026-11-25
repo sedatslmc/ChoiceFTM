@@ -1,9 +1,10 @@
-import { CircleAlert, CircleCheck, Info } from "lucide-react";
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const tones = {
   info: { cls: "border-primary/20 bg-accent text-accent-foreground", Icon: Info },
   success: { cls: "border-success/20 bg-success-soft text-success", Icon: CircleCheck },
+  warning: { cls: "border-warning/25 bg-warning-soft text-warning", Icon: TriangleAlert },
   error: { cls: "border-danger/20 bg-danger-soft text-danger", Icon: CircleAlert },
 } as const;
 

@@ -50,6 +50,7 @@ export const MODULE_KINDS = ["ELECTIVE", "SUPPORT", "OTHER"] as const;
 export const MODULE_BLOCKS = ["BLOCK_1", "BLOCK_2", "SUPPORT", "NONE"] as const;
 export const SCHEDULE_TYPES = ["ONCE", "WEEKLY", "BIWEEKLY", "MONTHLY", "CUSTOM"] as const;
 export const MODULE_STATUSES = ["DRAFT", "OPEN", "CLOSED", "INACTIVE"] as const;
+export type ModuleStatus = (typeof MODULE_STATUSES)[number];
 /** "Noch nicht angemeldet" wird nicht gespeichert, sondern ergibt sich aus dem Fehlen einer Anmeldung. */
 export const ENROLLMENT_STATUSES = ["REGISTERED", "ASSIGNED", "WAITLISTED", "NOT_ASSIGNED", "WITHDRAWN"] as const;
 export const ATTENDANCE_STATUSES = ["PRESENT", "ABSENT", "EXCUSED"] as const;
@@ -278,6 +279,8 @@ export const modules = sqliteTable(
     totalMinutes: integer("total_minutes").notNull(),
     /** Dauer einer Einheit in Minuten */
     minutesPerSession: integer("minutes_per_session").notNull(),
+    /** Übliche Startzeit der Termine (Ortszeit HH:MM), Grundlage für die Terminerzeugung */
+    defaultStartTime: text("default_start_time").notNull().default("14:00"),
     location: text("location").notNull().default(""),
 
     minParticipants: integer("min_participants").notNull().default(6),

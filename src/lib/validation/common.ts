@@ -48,3 +48,30 @@ export function formValues(formData: FormData): Record<string, string> {
   }
   return out;
 }
+
+/** Checkbox aus FormData ("on" bzw. fehlend) → boolean */
+export const checkboxSchema = z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean());
+
+/** Kalendertag im Format YYYY-MM-DD */
+export const daySchema = (label: string) =>
+  z
+    .string({ required_error: `${label} ist erforderlich.` })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} ist erforderlich.`);
+
+export const intSchema = (label: string, min: number, max: number) =>
+  z.coerce
+    .number({ invalid_type_error: `${label} muss eine Zahl sein.` })
+    .int(`${label} muss eine ganze Zahl sein.`)
+    .min(min, `${label} muss mindestens ${min} sein.`)
+    .max(max, `${label} darf höchstens ${max} sein.`);
+
+/** Alle Formularfelder als Objekt (für safeParse), Mehrfachwerte als Array. */
+export function formObject(formData: FormData): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of new Set(formData.keys())) {
+    if (key.startsWith("$")) continue;
+    const all = formData.getAll(key).filter((v): v is string => typeof v === "string");
+    out[key] = all.length > 1 ? all : all[0];
+  }
+  return out;
+}
