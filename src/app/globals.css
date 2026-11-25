@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 20% 98%;
+    --surface: 0 0% 100%;
+    --foreground: 222 47% 11%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
+    --border: 220 13% 91%;
+    --input: 220 13% 88%;
+    --ring: 243 75% 59%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --accent: 243 100% 97%;
+    --accent-foreground: 243 60% 40%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 152 60% 36%;
+    --success-soft: 150 60% 95%;
+    --warning: 35 92% 42%;
+    --warning-soft: 45 100% 94%;
+    --danger: 0 72% 50%;
+    --danger-soft: 0 90% 96%;
+    --neutral: 220 9% 46%;
+    --neutral-soft: 220 14% 95%;
+
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 222 47% 11%;
+    --sidebar-muted: 220 9% 46%;
+    --sidebar-active: 243 100% 97%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 224 30% 7%;
+    --surface: 224 25% 10%;
+    --foreground: 220 20% 96%;
+    --muted: 224 20% 15%;
+    --muted-foreground: 220 10% 64%;
+    --border: 224 18% 18%;
+    --input: 224 18% 22%;
+    --ring: 243 80% 68%;
+    --primary: 243 80% 66%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 224 20% 15%;
+    --secondary-foreground: 220 20% 96%;
+    --accent: 243 40% 20%;
+    --accent-foreground: 243 100% 88%;
+    --destructive: 0 70% 56%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 152 55% 50%;
+    --success-soft: 152 40% 14%;
+    --warning: 40 90% 56%;
+    --warning-soft: 40 50% 14%;
+    --danger: 0 75% 62%;
+    --danger-soft: 0 45% 15%;
+    --neutral: 220 10% 64%;
+    --neutral-soft: 224 20% 15%;
+
+    --sidebar: 224 25% 9%;
+    --sidebar-foreground: 220 20% 96%;
+    --sidebar-muted: 220 10% 64%;
+    --sidebar-active: 243 40% 20%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
