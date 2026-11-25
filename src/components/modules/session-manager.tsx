@@ -71,6 +71,11 @@ export function SessionManager({
         </p>
       </div>
       {s.cancelled && <Badge tone="danger">Abgesagt</Badge>}
+      {!s.cancelled && s.hasAttendance && (
+        <Badge tone="success" className="hidden sm:inline-flex">
+          Erfasst
+        </Badge>
+      )}
       {canEdit && (
         <div className="flex shrink-0 gap-1">
           <Button

@@ -11,6 +11,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Workers Builds setzt WORKERS_CI_COMMIT_SHA beim Bauen; /api/health zeigt so die laufende Version.
+  env: { BUILD_COMMIT: (process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "lokal").slice(0, 7) },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

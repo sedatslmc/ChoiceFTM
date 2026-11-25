@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, desc, eq, inArray, like, ne, or, sql, type SQL } from "drizzle-orm";
 import { BookOpen, Plus, Search } from "lucide-react";
+import { col } from "@/db/sql";
 import { getDb, schema } from "@/db";
 import type { ModuleStatus } from "@/db/schema";
 import { requirePermission } from "@/lib/auth/session";
@@ -69,7 +70,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
       location: m.location,
       categoryName: schema.moduleCategories.name,
       categoryColor: schema.moduleCategories.color,
-      sessionCount: sql<number>`(select count(*) from ${s} where ${s.moduleId} = ${m.id} and ${s.cancelled} = 0)`,
+      sessionCount: sql<number>`(select count(*) from ${s} where ${s.moduleId} = ${col(m.id)} and ${s.cancelled} = 0)`,
     })
     .from(m)
     .leftJoin(schema.moduleCategories, eq(schema.moduleCategories.id, m.categoryId))

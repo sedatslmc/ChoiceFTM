@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, desc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
 import { ArrowLeft, PartyPopper, Search } from "lucide-react";
+import { col } from "@/db/sql";
 import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
 import { seatCounts } from "@/lib/services/enrollments";
@@ -34,10 +35,10 @@ export default async function UnassignedPage({ searchParams }: { searchParams: P
   const pattern = `%${q.replace(/[%_]/g, "")}%`;
   const kindFilter = year.supportCountsToTarget ? sql`1 = 1` : sql`${m.kind} <> 'SUPPORT'`;
 
-  const target = sql<number>`coalesce((select ${t.targetHours} from ${t} where ${t.studentId} = ${u.id} and ${t.schoolYearId} = ${year.id}), ${year.defaultTargetHours}) * 60`;
-  const assigned = sql<number>`coalesce((select sum(${m.totalMinutes}) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${u.id} and ${m.schoolYearId} = ${year.id} and ${e.status} = 'ASSIGNED' and ${kindFilter}), 0)`;
-  const pendingCount = sql<number>`(select count(*) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${u.id} and ${m.schoolYearId} = ${year.id} and ${e.status} in ('REGISTERED', 'WAITLISTED'))`;
-  const rejectedCount = sql<number>`(select count(*) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${u.id} and ${m.schoolYearId} = ${year.id} and ${e.status} = 'NOT_ASSIGNED')`;
+  const target = sql<number>`coalesce((select ${t.targetHours} from ${t} where ${t.studentId} = ${col(u.id)} and ${t.schoolYearId} = ${year.id}), ${year.defaultTargetHours}) * 60`;
+  const assigned = sql<number>`coalesce((select sum(${m.totalMinutes}) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${col(u.id)} and ${m.schoolYearId} = ${year.id} and ${e.status} = 'ASSIGNED' and ${kindFilter}), 0)`;
+  const pendingCount = sql<number>`(select count(*) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${col(u.id)} and ${m.schoolYearId} = ${year.id} and ${e.status} in ('REGISTERED', 'WAITLISTED'))`;
+  const rejectedCount = sql<number>`(select count(*) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${col(u.id)} and ${m.schoolYearId} = ${year.id} and ${e.status} = 'NOT_ASSIGNED')`;
 
   const [rows, classes, mods] = await Promise.all([
     db

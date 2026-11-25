@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Pencil, Users } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Pencil, Users } from "lucide-react";
 import { asc, eq, sql } from "drizzle-orm";
+import { col } from "@/db/sql";
 import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
 import { getManageableModule } from "@/lib/services/modules";
@@ -40,7 +41,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
       durationMinutes: s.durationMinutes,
       location: s.location,
       cancelled: s.cancelled,
-      hasAttendance: sql<number>`exists (select 1 from ${a} where ${a.sessionId} = ${s.id})`,
+      hasAttendance: sql<number>`exists (select 1 from ${a} where ${a.sessionId} = ${col(s.id)})`,
     })
     .from(s)
     .where(eq(s.moduleId, id))
@@ -188,9 +189,14 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
                   <p className="text-xs text-muted-foreground">Warteliste</p>
                 </div>
               </div>
-              <Link href={`/module/${id}/teilnehmer`} className={buttonVariants({ variant: "secondary", className: "w-full" })}>
-                <Users /> Teilnehmerliste
-              </Link>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                <Link href={`/module/${id}/teilnehmer`} className={buttonVariants({ variant: "secondary", className: "w-full" })}>
+                  <Users /> Teilnehmer
+                </Link>
+                <Link href={`/module/${id}/anwesenheit`} className={buttonVariants({ variant: "secondary", className: "w-full" })}>
+                  <ClipboardCheck /> Anwesenheit
+                </Link>
+              </div>
             </CardContent>
           </Card>
           {isAdmin && <DeleteModule id={id} />}

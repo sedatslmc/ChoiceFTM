@@ -4,6 +4,7 @@ import { and, asc, eq, gte, inArray, ne } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { SessionUser } from "@/lib/auth/session";
 import { seatCounts } from "@/lib/services/enrollments";
+import { openAttendanceSessions } from "@/lib/services/attendance";
 import { MODULE_STATUS_LABELS, MODULE_STATUS_TONES } from "@/lib/modules-ui";
 import { formatDate, formatTime, formatWeekday } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
@@ -31,7 +32,7 @@ export async function TeacherDashboard({ user }: { user: SessionUser }) {
       .orderBy(asc(s.startsAt))
       .limit(6),
   ]);
-  const counts = await seatCounts(mods.map((x) => x.id));
+  const [counts, openLists] = await Promise.all([seatCounts(mods.map((x) => x.id)), openAttendanceSessions(user, 100)]);
   const participants = [...counts.values()].reduce((a, c) => a + c.assigned, 0);
 
   return (
@@ -48,7 +49,14 @@ export async function TeacherDashboard({ user }: { user: SessionUser }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard label="Meine Module" value={mods.length} icon={BookOpen} />
         <StatCard label="Teilnehmer gesamt" value={participants} icon={GraduationCap} />
-        <StatCard label="Offene Anwesenheitslisten" value={0} icon={ClipboardCheck} hint="Ab Phase 4" />
+        <Link href="/anwesenheit" className="col-span-2 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-1">
+          <StatCard
+            label="Offene Anwesenheitslisten"
+            value={openLists.length}
+            icon={ClipboardCheck}
+            hint={openLists.length > 0 ? "Jetzt nachtragen" : "Alles erfasst"}
+          />
+        </Link>
       </div>
       {mods.length === 0 ? (
         <Card className="mt-6">

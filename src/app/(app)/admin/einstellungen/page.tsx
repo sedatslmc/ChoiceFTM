@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { asc, count, eq, sql } from "drizzle-orm";
+import { col } from "@/db/sql";
 import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
 import { saveProviderAction } from "@/server/catalog-actions";
@@ -26,8 +27,8 @@ export default async function SettingsPage() {
         contactEmail: p.contactEmail,
         phone: p.phone,
         website: p.website,
-        modules: sql<number>`(select count(*) from ${m} where ${m.providerId} = ${p.id})`,
-        staff: sql<number>`(select count(*) from ${st} where ${st.providerId} = ${p.id})`,
+        modules: sql<number>`(select count(*) from ${m} where ${m.providerId} = ${col(p.id)})`,
+        staff: sql<number>`(select count(*) from ${st} where ${st.providerId} = ${col(p.id)})`,
       })
       .from(p)
       .orderBy(asc(p.name)),

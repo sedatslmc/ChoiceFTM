@@ -41,6 +41,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "enrollment.allocate": "hat Plätze eines Moduls vergeben",
   "enrollment.allocateAll": "hat Plätze aller Module vergeben",
   "enrollment.finalize": "hat offene Anmeldungen abgeschlossen",
+  "attendance.save": "hat Anwesenheit erfasst",
+  "hours.adjust": "hat eine Stundenkorrektur eingetragen",
   "setup.complete": "hat ChoiceFTM eingerichtet",
 };
 
