@@ -13,8 +13,8 @@ Cloudflare baut und veröffentlicht die App bei jedem Push auf `main` selbst. Es
    |---|---|
    | Project name | `choiceftm` (muss mit `name` in `wrangler.jsonc` übereinstimmen) |
    | Production branch | `main` |
-   | Build command | `npm run cf:build` |
-   | Deploy command | `npm run cf:deploy` |
+   | Build command | `npm run build` (Standard) |
+   | Deploy command | `npx wrangler deploy` (Standard) |
    | Non-production branch deploy command | `npx wrangler versions upload` (Standard) |
 
 3. **Save and Deploy.** Beim ersten Deployment legt Wrangler die D1-Datenbank `choiceftm` automatisch an, mit Datenhaltung in der EU (`jurisdiction: "eu"`). Das Datenbankschema richtet die App beim ersten Aufruf selbst ein (`src/db/migrate.ts`); neue Migrationen werden nach jedem Deployment ebenso automatisch angewendet.

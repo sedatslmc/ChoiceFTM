@@ -75,7 +75,8 @@ Zusätzlich legt der Seed 60 Schüler in acht Klassen, zwei weitere Lehrpersonen
 | `npm run dev` | Entwicklungsserver (mit lokalem D1/R2) |
 | `npm run preview` | Build und lokaler Test im Cloudflare-Laufzeitsystem |
 | `npm run deploy` | Build und Deployment zu Cloudflare (Kommandozeile) |
-| `npm run cf:build` / `cf:deploy` | Build- und Deploy-Befehl für Workers Builds |
+| `npm run build` | Cloudflare-Build (Next.js + OpenNext), auch Build-Befehl von Workers Builds |
+| `npm run build:next` | Nur Next.js-Build |
 | `npm run lint` / `npm run typecheck` / `npm test` | ESLint / TypeScript / Unit-Tests |
 | `npm run db:generate` | Neue SQL-Migration aus `src/db/schema.ts` erzeugen |
 | `npm run db:migrate:local` / `db:migrate:remote` | Migrationen auf lokale bzw. Cloudflare-D1 anwenden |
