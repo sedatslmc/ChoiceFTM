@@ -1,25 +1,28 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Der Name muss mit dem Worker im Cloudflare-Dashboard übereinstimmen (Workers Builds).
   "name": "choiceftm",
   "main": ".open-next/worker.js",
   "compatibility_date": "2025-09-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
-  "vars": {
-    // Öffentliche Basis-URL (für Links in E-Mails). Nach dem ersten Deployment anpassen.
-    "APP_URL": "https://choiceftm.workers.dev",
-    "MAIL_FROM": "ChoiceFTM <no-reply@example.org>"
-  },
-  // Datenbank: Cloudflare D1. Die database_id wird beim Einrichten eingetragen (siehe docs/DEPLOYMENT.md).
+  // Variablen wie APP_URL, MAIL_FROM, SETUP_CODE und das Secret RESEND_API_KEY werden im
+  // Cloudflare-Dashboard gepflegt (Worker → Settings → Variables and Secrets) und bleiben
+  // bei jedem Deployment erhalten.
+  "keep_vars": true,
+  // Datenbank: Cloudflare D1. Ohne database_id legt `wrangler deploy` die Datenbank beim
+  // ersten Deployment automatisch an (bzw. verbindet eine vorhandene mit diesem Namen).
+  // Das Schema richtet die App beim ersten Aufruf selbst ein (src/db/migrate.ts).
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "choiceftm",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // DSGVO: automatisch angelegte Datenbank bleibt in der EU.
+      "jurisdiction": "eu",
       "migrations_dir": "drizzle"
     }
-  ],
-  // Dateien (Zertifikate, Logos): Cloudflare R2
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "choiceftm-files" }]
+  ]
+  // R2 (Zertifikate, Logos) wird in Phase 5 ergänzt, damit das erste Deployment
+  // nicht an einem noch nicht aktivierten R2 scheitert.
 }

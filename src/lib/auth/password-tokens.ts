@@ -21,7 +21,7 @@ export async function createPasswordToken(userId: string, type: "PASSWORD_RESET"
     db.delete(t).where(and(eq(t.userId, userId), eq(t.type, type), isNull(t.usedAt))),
     db.insert(t).values({ userId, type, tokenHash: await hashToken(token), expiresAt: new Date(Date.now() + ttl) }),
   ]);
-  return appUrl(`/passwort-zuruecksetzen/${token}`);
+  return await appUrl(`/passwort-zuruecksetzen/${token}`);
 }
 
 /** Lädt ein gültiges Token (nicht benutzt, nicht abgelaufen, Konto nicht deaktiviert). */

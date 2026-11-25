@@ -26,7 +26,7 @@
 ## Datenbankänderungen
 
 1. `src/db/schema.ts` anpassen
-2. `npm run db:generate -- --name kurze_beschreibung` erzeugt eine SQL-Migration in `drizzle/`
+2. `npm run db:generate -- --name kurze_beschreibung` erzeugt eine SQL-Migration in `drizzle/` (danach bündelt `postdb:generate` die Migrationen automatisch für den Worker)
 3. `npm run db:migrate:local` wendet sie lokal an
 4. Migration mit committen. Bestehende Migrationen nie nachträglich ändern.
 5. Ggf. `scripts/seed.ts` erweitern.

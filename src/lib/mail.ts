@@ -1,5 +1,7 @@
 import "server-only";
 
+import { headers } from "next/headers";
+
 import { env } from "@/lib/env";
 
 type Mail = { to: string; subject: string; text: string };
@@ -33,6 +35,16 @@ export async function sendMail(mail: Mail): Promise<void> {
   }
 }
 
-export function appUrl(path: string): string {
-  return new URL(path, env("APP_URL") ?? "http://localhost:3000").toString();
+export async function appUrl(path: string): Promise<string> {
+  const configured = env("APP_URL");
+  if (configured) return new URL(path, configured).toString();
+  // Ohne APP_URL: Adresse der aktuellen Anfrage (bei Cloudflare ist der Host durch das Routing festgelegt).
+  try {
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host");
+    if (host) return new URL(path, `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`).toString();
+  } catch {
+    // außerhalb eines Requests
+  }
+  return new URL(path, "http://localhost:3000").toString();
 }
