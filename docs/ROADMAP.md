@@ -7,7 +7,7 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 | 1 – Fundament | Architektur, Datenbankmodell, Authentifizierung, Rollen und Berechtigungen, Designsystem, Benutzerverwaltung | ✅ umgesetzt |
 | 2 – Schuljahre und Module | Schuljahrverwaltung, Einstellungen (Stundenziel, Ampel-Grenzwerte, Förderstunde), Modulverwaltung, Anbieter und Betreuer, Terminverwaltung (einmalig, wöchentlich, 14-tägig, monatlich, individuell), Teilnehmerkapazitäten | ✅ umgesetzt |
 | 3 – Anmeldung und Zuteilung | Anmeldezeiträume/-phasen, Modulübersicht für Schüler, Anmeldung mit Kapazitätskontrolle (First come, first served), Warteliste, manuelle Zuteilung, Liste nicht zugeteilter Schüler | ✅ umgesetzt |
-| 4 – Anwesenheit und Stunden | Anwesenheitslisten pro Termin (mobil optimiert), Ampelsystem, Teilnahmequoten, automatische Stundenberechnung, manuelle Korrekturen, vollständiges Schüler-Dashboard | geplant |
+| 4 – Anwesenheit und Stunden | Anwesenheitslisten pro Termin (mobil optimiert), Ampelsystem, Teilnahmequoten, automatische Stundenberechnung, manuelle Korrekturen, vollständiges Schüler-Dashboard | ✅ umgesetzt |
 | 5 – Auswertungen und Zertifikate | Filterbare Listen, CSV-Exporte, schulweite Statistiken, Abschlussverwaltung, PDF-Zertifikate | geplant |
 | 6 – Qualitätssicherung | Sicherheitstests, End-to-End-Tests, Responsive- und Performance-Optimierung, Fehlerbehebung | geplant |
 
@@ -57,10 +57,20 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 - [x] Lehrpersonen: Teilnehmerübersicht und -listen ihrer Module (nur lesend), Dashboard mit Modulen und nächsten Terminen
 - [x] Demo-Anmeldephase und Beispielanmeldungen im Seed, Unit-Tests für die Zuteilungsregeln
 
+## Phase 4 im Detail
+
+- [x] Anwesenheitserfassung pro Termin für Lehrpersonen und Administration, mobil optimiert: große Schaltflächen Anwesend/Abwesend/Entschuldigt, „Alle übrigen anwesend“, Speichern-Leiste bleibt sichtbar. Erfassung ab 15 Minuten vor Beginn, nachträgliche Änderungen jederzeit (Audit-Log)
+- [x] Seite „Anwesenheit“ mit den heutigen Terminen und allen offenen Listen (vergangene Termine, bei denen noch nicht alle Teilnehmer erfasst sind); Zähler im Lehrer-Dashboard
+- [x] Anwesenheitsmatrix je Modul (Schüler × Termine) mit Quote, Ampel und angerechneten Stunden pro Schüler sowie Modulquote
+- [x] Automatische Stundenberechnung: „Anwesend“ zählt die volle Termindauer, „Abwesend“ und „Entschuldigt“ zählen 0 Minuten
+- [x] Teilnahmequote = anwesend ÷ (anwesend + abwesend); entschuldigte Termine zählen nicht. Ampel nach den Grenzwerten des Schuljahres, grau solange zu wenige Termine erfasst sind
+- [x] Stundenkonto „Meine Stunden“ für Schüler: Fortschritt zum Jahresziel, je Modul Quote, Ampel und Terminverlauf, Korrekturen
+- [x] Administration: „Anwesenheit & Stunden“ mit allen Stundenkonten (Suche, Klasse, Stand), Detailseite je Schüler mit manuellen Korrekturen (± Stunden mit Begründung, Benutzer und Zeitstempel)
+- [x] Demo-Anwesenheiten im Seed, Unit-Tests für Quoten, Ampel und Stundenanrechnung
+
 ## Offene Punkte für spätere Phasen
 
 - CSV-Import von Schülerlisten (Phase 2 oder 5)
 - SSO-Anbindung (OIDC/SAML) – das Datenmodell (`AuthAccount`) ist vorbereitet
 - Login-Begrenzung zusätzlich über Cloudflare-Regel oder D1 statt nur im Arbeitsspeicher
-- Automatisches Deployment bei Merge (benötigt Cloudflare-API-Token als GitHub-Secret)
 - Optionale E-Mail-Verifizierung bei Änderung der Adresse (Feld `emailVerifiedAt` vorhanden)

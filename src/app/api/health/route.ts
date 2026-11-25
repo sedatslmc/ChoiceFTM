@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     await getDb().run(sql`SELECT 1`);
-    return Response.json({ status: "ok" });
+    return Response.json({ status: "ok", commit: process.env.BUILD_COMMIT });
   } catch {
     return Response.json({ status: "error" }, { status: 503 });
   }

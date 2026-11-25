@@ -87,9 +87,11 @@ async function main() {
     ["Lernförderung Mathematik", 6, "WEEKLY", "2026-09-14", "2027-06-21", "07:10", 50, "Raum 1.02", 4, 12, "OPEN", ["teacher"], "SUPPORT", "SUPPORT"],
     ["Schulband", 1, "WEEKLY", "2026-09-17", "2027-06-24", "15:00", 90, "Musiksaal", 6, 14, "DRAFT", ["teacher"], "ELECTIVE", "NONE"],
   ];
+  const moduleSessions: ReturnType<typeof generateSessions>[] = [];
   demoModules.forEach(([title, cat, scheduleType, startDate, endDate, startTime, minutes, location, min, max, status, sups, kind, blk], i) => {
     const moduleId = sid(`module-${i}`);
     const sessions = generateSessions({ scheduleType, startDate, endDate, startTime, minutesPerSession: minutes });
+    moduleSessions.push(sessions);
     sql.push(
       insert("modules", {
         id: moduleId, number: i + 1, school_year_id: sid("year-2026"), title, description: `${title}: Demo-Modul für Tests und Vorführungen.`,
@@ -113,6 +115,7 @@ async function main() {
 
   // Offene Anmeldephase und Beispiel-Anmeldungen (Sam Schüler bleibt zum Ausprobieren frei)
   sql.push(insert("registration_phases", { id: sid("phase-main"), school_year_id: sid("year-2026"), name: "Hauptanmeldung", opens_at: now - 2 * 86400000, closes_at: now + 21 * 86400000, status: "PLANNED", created_at: now }));
+  const assigned: { student: number; module: number }[] = [];
   const seats = demoModules.map(([, , , , , , , , , max, status]) => ({ left: status === "OPEN" ? max : 0, waitPos: 0 }));
   for (let i = 0; i < 60; i++) {
     const wishes = [i % 7, (i * 3 + 1) % 7];
@@ -121,7 +124,10 @@ async function main() {
       const seat = seats[mi]!;
       if (demoModules[mi]![10] !== "OPEN") continue;
       const status = seat.left > 0 ? "ASSIGNED" : "WAITLISTED";
-      if (status === "ASSIGNED") seat.left--;
+      if (status === "ASSIGNED") {
+        seat.left--;
+        assigned.push({ student: i, module: mi });
+      }
       sql.push(
         insert("enrollments", {
           id: sid(`enrollment-${i}-${mi}`), student_id: sid(`student-${i}`), module_id: sid(`module-${mi}`), status,
@@ -130,6 +136,32 @@ async function main() {
       );
     }
   }
+
+  // Anwesenheit für vergangene Termine; der jeweils letzte Termin bleibt offen,
+  // damit Lehrpersonen eine offene Liste zum Ausprobieren haben.
+  const recorder = (mi: number) => sid(demoModules[mi]![11][0]!);
+  for (const { student, module: mi } of assigned) {
+    const past = moduleSessions[mi]!.map((s, j) => ({ ...s, j })).filter((s) => s.endsAt.getTime() < now);
+    for (const s of past.slice(0, -1)) {
+      const roll = (student * 31 + s.j * 17 + mi * 7) % 100;
+      // Einige Schüler fehlen deutlich öfter, damit alle Ampelfarben vorkommen.
+      const absentRate = student % 9 === 0 ? 40 : student % 5 === 0 ? 20 : 6;
+      const status = roll < absentRate ? "ABSENT" : roll < absentRate + 5 ? "EXCUSED" : "PRESENT";
+      sql.push(
+        insert("attendances", {
+          id: sid(`attendance-${student}-${mi}-${s.j}`), student_id: sid(`student-${student}`), module_id: sid(`module-${mi}`),
+          session_id: sid(`module-${mi}-session-${s.j}`), status, credited_minutes: status === "PRESENT" ? s.durationMinutes : 0,
+          recorded_by_id: recorder(mi), created_at: s.endsAt.getTime(), updated_at: s.endsAt.getTime(),
+        }),
+      );
+    }
+  }
+  sql.push(
+    insert("hour_adjustments", {
+      id: sid("adjustment-0"), student_id: sid("student-0"), school_year_id: sid("year-2026"), minutes: 240,
+      reason: "Projekttag Umwelt (anerkannt)", created_by_id: sid("admin"), created_at: now,
+    }),
+  );
 
   mkdirSync(".wrangler", { recursive: true });
   writeFileSync(OUT, sql.join("\n") + "\n");

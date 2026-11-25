@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { col } from "@/db/sql";
 import { getDb, schema } from "@/db";
 import { seatCounts } from "./enrollments";
 
@@ -31,8 +32,8 @@ export async function listCatalog(schoolYearId: string, studentId: string, modul
       categoryName: schema.moduleCategories.name,
       categoryColor: schema.moduleCategories.color,
       providerName: schema.providers.name,
-      sessionCount: sql<number>`(select count(*) from ${s} where ${s.moduleId} = ${m.id} and ${s.cancelled} = 0)`,
-      myStatus: sql<string | null>`(select ${schema.enrollments.status} from ${schema.enrollments} where ${schema.enrollments.moduleId} = ${m.id} and ${schema.enrollments.studentId} = ${studentId})`,
+      sessionCount: sql<number>`(select count(*) from ${s} where ${s.moduleId} = ${col(m.id)} and ${s.cancelled} = 0)`,
+      myStatus: sql<string | null>`(select ${schema.enrollments.status} from ${schema.enrollments} where ${schema.enrollments.moduleId} = ${col(m.id)} and ${schema.enrollments.studentId} = ${studentId})`,
     })
     .from(m)
     .leftJoin(schema.moduleCategories, eq(schema.moduleCategories.id, m.categoryId))

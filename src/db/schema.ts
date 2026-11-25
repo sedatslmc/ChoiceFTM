@@ -531,3 +531,8 @@ export const enrollmentsRelations = relations(enrollments, ({ one }) => ({
   student: one(users, { fields: [enrollments.studentId], references: [users.id] }),
   module: one(modules, { fields: [enrollments.moduleId], references: [modules.id] }),
 }));
+
+export const hourAdjustmentsRelations = relations(hourAdjustments, ({ one }) => ({
+  student: one(users, { fields: [hourAdjustments.studentId], references: [users.id] }),
+  createdBy: one(users, { fields: [hourAdjustments.createdById], references: [users.id] }),
+}));
