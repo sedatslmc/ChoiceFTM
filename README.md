@@ -27,7 +27,7 @@ ChoiceFTM läuft vollständig auf **Cloudflare** und ist so ausgelegt, dass es i
 | E-Mail | [Resend](https://resend.com) HTTP-API (optional) | Einladungen und Passwort-Links; ohne Schlüssel Ausgabe in der Konsole |
 | Validierung / Tests | Zod / Vitest | Gemeinsame Regeln für Server und Formulare / schnelle Unit-Tests |
 
-Die Architektur ist in [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md) beschrieben, das Deployment in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Die Architektur ist in [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md) beschrieben, das Deployment in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Gehostet wird über **Cloudflare Workers Builds**: Cloudflare baut und veröffentlicht jeden Push auf `main` automatisch, die Datenbank richtet sich beim ersten Aufruf selbst ein, und der erste Administrator wird im Browser unter `/einrichtung` angelegt.
 
 ---
 
@@ -74,7 +74,8 @@ Zusätzlich legt der Seed 60 Schüler in acht Klassen, zwei weitere Lehrpersonen
 |---|---|
 | `npm run dev` | Entwicklungsserver (mit lokalem D1/R2) |
 | `npm run preview` | Build und lokaler Test im Cloudflare-Laufzeitsystem |
-| `npm run deploy` | Build und Deployment zu Cloudflare |
+| `npm run deploy` | Build und Deployment zu Cloudflare (Kommandozeile) |
+| `npm run cf:build` / `cf:deploy` | Build- und Deploy-Befehl für Workers Builds |
 | `npm run lint` / `npm run typecheck` / `npm test` | ESLint / TypeScript / Unit-Tests |
 | `npm run db:generate` | Neue SQL-Migration aus `src/db/schema.ts` erzeugen |
 | `npm run db:migrate:local` / `db:migrate:remote` | Migrationen auf lokale bzw. Cloudflare-D1 anwenden |
@@ -89,7 +90,7 @@ Zusätzlich legt der Seed 60 Schüler in acht Klassen, zwei weitere Lehrpersonen
 ```
 drizzle/                 Versionierte SQL-Migrationen (erzeugt mit drizzle-kit)
 scripts/seed.ts          Demo- und Testdaten (erzeugt SQL für D1)
-wrangler.jsonc           Cloudflare-Konfiguration (Worker, D1, R2)
+wrangler.jsonc           Cloudflare-Konfiguration (Worker, D1)
 src/
   db/
     schema.ts            Datenbankmodell (alle Bereiche, kommentiert)

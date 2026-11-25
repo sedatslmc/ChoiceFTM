@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, eq, ne } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { ensureSchema } from "@/db/migrate";
 import type { Role } from "@/db/schema";
 import { generateToken, hashToken } from "./tokens";
 import { hasPermission, type Permission } from "./permissions";
@@ -49,6 +50,7 @@ async function setSessionCookie(token: string, expiresAt: Date) {
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
+  await ensureSchema();
 
   const db = getDb();
   const sessionId = await hashToken(token);

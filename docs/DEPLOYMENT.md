@@ -1,33 +1,46 @@
 # Deployment auf Cloudflare
 
-ChoiceFTM läuft als Cloudflare Worker mit D1-Datenbank und R2-Bucket. Alles bleibt im kostenlosen Tarif, solange die Grenzen aus [ARCHITEKTUR.md](ARCHITEKTUR.md#kostenloser-cloudflare-tarif) eingehalten werden.
+ChoiceFTM läuft als Cloudflare Worker mit D1-Datenbank (ab Phase 5 zusätzlich ein R2-Bucket für Zertifikate). Alles bleibt im kostenlosen Tarif, solange die Grenzen aus [ARCHITEKTUR.md](ARCHITEKTUR.md#kostenloser-cloudflare-tarif) eingehalten werden.
 
-## Einmalige Einrichtung
+## Empfohlen: Cloudflare Workers Builds (Git-Anbindung)
+
+Cloudflare baut und veröffentlicht die App bei jedem Push auf `main` selbst. Es wird **kein API-Token** benötigt.
+
+1. Im Cloudflare-Dashboard **Workers & Pages → Create → Import a repository** wählen und das GitHub-Repository `ChoiceFTM` verbinden.
+2. Einstellungen:
+
+   | Feld | Wert |
+   |---|---|
+   | Project name | `choiceftm` (muss mit `name` in `wrangler.jsonc` übereinstimmen) |
+   | Production branch | `main` |
+   | Build command | `npm run cf:build` |
+   | Deploy command | `npm run cf:deploy` |
+   | Non-production branch deploy command | `npx wrangler versions upload` (Standard) |
+
+3. **Save and Deploy.** Beim ersten Deployment legt Wrangler die D1-Datenbank `choiceftm` automatisch an, mit Datenhaltung in der EU (`jurisdiction: "eu"`). Das Datenbankschema richtet die App beim ersten Aufruf selbst ein (`src/db/migrate.ts`); neue Migrationen werden nach jedem Deployment ebenso automatisch angewendet.
+4. Die angezeigte Adresse (`https://choiceftm.<konto>.workers.dev`) öffnen. Solange es noch kein Konto gibt, erscheint die **Ersteinrichtung**: dort den ersten Administrator anlegen. Danach ist die Seite gesperrt. Optional kann vorher unter *Settings → Variables and Secrets* eine Variable `SETUP_CODE` gesetzt werden, die bei der Einrichtung abgefragt wird.
+5. Optional unter *Settings → Variables and Secrets*:
+   - `APP_URL`: feste Adresse für Links in E-Mails (ohne Angabe wird die aufgerufene Adresse verwendet)
+   - `MAIL_FROM` und Secret `RESEND_API_KEY`: E-Mail-Versand (siehe unten)
+
+   Diese Werte bleiben bei jedem Deployment erhalten (`keep_vars` in `wrangler.jsonc`).
+
+Falls die Datenbank nicht automatisch angelegt werden kann (fehlende Rechte des Build-Tokens), im Dashboard unter **Storage & Databases → D1 → Create** eine Datenbank mit dem Namen `choiceftm` und dem Standort *EU (Jurisdiction)* anlegen und den Build erneut starten. Sie wird über den Namen verbunden.
+
+## Alternative: Deployment über die Kommandozeile
 
 ```bash
 # 1. Bei Cloudflare anmelden (öffnet den Browser) – oder CLOUDFLARE_API_TOKEN setzen
 npx wrangler login
 
-# 2. D1-Datenbank anlegen (Standort Westeuropa)
-npx wrangler d1 create choiceftm --location=weur
-#    → die ausgegebene database_id in wrangler.jsonc bei "d1_databases" eintragen
-
-# 3. R2-Bucket anlegen (Daten bleiben in der EU)
-#    R2 muss einmalig im Cloudflare-Dashboard aktiviert werden (kostenlos, ggf. Zahlungsmittel hinterlegen).
-npx wrangler r2 bucket create choiceftm-files --jurisdiction=eu
-#    → bei EU-Jurisdiktion in wrangler.jsonc beim Bucket "jurisdiction": "eu" ergänzen
-
-# 4. Datenbankschema anlegen
-npm run db:migrate:remote
-
-# 5. Ersten Administrator anlegen (nur für eine Test-/Demo-Instanz: npm run db:seed:remote)
-#    siehe Abschnitt "Ersten Administrator anlegen"
-
-# 6. Bauen und veröffentlichen
+# 2. Bauen und veröffentlichen (legt die D1-Datenbank beim ersten Mal an)
 npm run deploy
+
+# 3. Optional: Migrationen direkt anwenden statt beim ersten Aufruf
+npm run db:migrate:remote
 ```
 
-Nach dem ersten Deployment die tatsächliche Adresse (z. B. `https://choiceftm.<konto>.workers.dev` oder eine eigene Domain) in `wrangler.jsonc` unter `vars.APP_URL` eintragen und erneut `npm run deploy` ausführen.
+Danach die Adresse öffnen und die Ersteinrichtung durchführen (siehe oben). Für eine reine Test- oder Demo-Instanz können stattdessen Demodaten eingespielt werden: `npm run db:seed:remote`.
 
 ### E-Mail-Versand (optional)
 
@@ -39,24 +52,11 @@ npx wrangler secret put RESEND_API_KEY
 
 `MAIL_FROM` in `wrangler.jsonc` auf eine Adresse der verifizierten Domain setzen. Ohne E-Mail-Versand können Administratoren Einladungs- und Passwort-Links in der Benutzerverwaltung kopieren und selbst weitergeben.
 
-### Ersten Administrator anlegen
-
-```bash
-# Passwort-Hash erzeugen
-npx tsx -e 'import("./src/lib/auth/password.ts").then(async m => console.log(await m.hashPassword(process.argv[1])))' 'Ein-sicheres-Passwort1'
-
-# Konto in D1 anlegen (Hash einsetzen)
-npx wrangler d1 execute choiceftm --remote --command \
-  "INSERT INTO users (id, email, first_name, last_name, role, status, password_hash) VALUES (lower(hex(randomblob(16))), 'admin@schule.example', 'Vorname', 'Nachname', 'ADMIN', 'ACTIVE', '<HASH>');"
-```
-
-Alle weiteren Konten legt der Administrator in der Oberfläche an.
-
 ## Laufender Betrieb
 
 | Aufgabe | Befehl |
 |---|---|
-| Neue Version veröffentlichen | `npm run db:migrate:remote && npm run deploy` |
+| Neue Version veröffentlichen | Push bzw. Merge nach `main` (Workers Builds) oder `npm run deploy` |
 | Logs live ansehen | `npx wrangler tail` |
 | Datenbank sichern | `npx wrangler d1 export choiceftm --remote --output=backup.sql` |
 | Auf früheren Zeitpunkt zurücksetzen | `npx wrangler d1 time-travel restore choiceftm --timestamp=<ISO-Zeit>` |
@@ -65,7 +65,3 @@ Alle weiteren Konten legt der Administrator in der Oberfläche an.
 
 - **Rate Limiting:** unter *Security → WAF → Rate limiting rules* eine kostenlose Regel für Pfad `/login` (z. B. 20 Anfragen pro Minute und IP).
 - **Eigene Domain:** unter *Workers → choiceftm → Settings → Domains & Routes*.
-
-## Automatisches Deployment (optional)
-
-Die GitHub-Action in `.github/workflows/ci.yml` prüft jeden Pull Request. Für automatische Deployments bei Merge nach `main` kann ein Job mit `cloudflare/wrangler-action` ergänzt werden; dafür werden die Repository-Secrets `CLOUDFLARE_API_TOKEN` (Rechte: *Workers Scripts: Edit*, *D1: Edit*) und `CLOUDFLARE_ACCOUNT_ID` benötigt.

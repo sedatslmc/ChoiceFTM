@@ -37,7 +37,7 @@ Die Anwendung ist auf die Grenzen des kostenlosen Tarifs ausgelegt:
 
 ## Datenmodell
 
-Das vollständige Modell steht kommentiert in `src/db/schema.ts`. Es deckt bereits alle Bereiche der Spezifikation (Kapitel 11) ab, damit spätere Phasen ohne Umbau darauf aufsetzen können. Migrationen liegen als SQL in `drizzle/` und werden mit Wrangler angewendet.
+Das vollständige Modell steht kommentiert in `src/db/schema.ts`. Es deckt bereits alle Bereiche der Spezifikation (Kapitel 11) ab, damit spätere Phasen ohne Umbau darauf aufsetzen können. Migrationen liegen als SQL in `drizzle/`. `npm run db:generate` bündelt sie zusätzlich nach `src/db/migrations.generated.ts`; der Worker wendet ausstehende Migrationen beim ersten Aufruf selbst an (`src/db/migrate.ts`, gleiche Tabelle `d1_migrations` wie `wrangler d1 migrations apply`). So braucht das Deployment über Workers Builds keinen eigenen Datenbank-Zugang.
 
 | Bereich | Tabellen |
 |---|---|

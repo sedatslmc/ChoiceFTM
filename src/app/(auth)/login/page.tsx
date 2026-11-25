@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { needsSetup } from "@/lib/setup";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Anmelden" };
@@ -8,6 +10,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; passwort?: string }>;
 }) {
+  // Frische Installation ohne Konten: zur Ersteinrichtung.
+  if (await needsSetup()) redirect("/einrichtung");
   const { next, passwort } = await searchParams;
   return (
     <>

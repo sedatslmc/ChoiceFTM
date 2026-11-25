@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { ensureSchema } from "@/db/migrate";
 import { audit, clientIp as requestIp } from "@/lib/audit";
 import { sendMail } from "@/lib/mail";
 import { checkRateLimit, registerAttempt, resetAttempts } from "@/lib/rate-limit";
@@ -24,8 +25,10 @@ async function clientIp(): Promise<string> {
   return (await requestIp()) ?? "unknown";
 }
 
-const findUserByEmail = (email: string) =>
-  getDb().query.users.findFirst({ where: eq(schema.users.email, email) });
+async function findUserByEmail(email: string) {
+  await ensureSchema();
+  return getDb().query.users.findFirst({ where: eq(schema.users.email, email) });
+}
 
 // ─── Anmeldung ──────────────────────────────────────────────────────────────
 
