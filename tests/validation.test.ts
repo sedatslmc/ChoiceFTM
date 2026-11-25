@@ -39,3 +39,46 @@ describe("Stundenhilfen", () => {
     expect(progressPercent(0, 0)).toBe(100);
   });
 });
+
+import { moduleSchema } from "@/lib/validation/modules";
+
+describe("Modulvalidierung", () => {
+  const base = {
+    schoolYearId: "y1",
+    title: "Basketball",
+    kind: "ELECTIVE",
+    block: "BLOCK_1",
+    scheduleType: "WEEKLY",
+    startDate: "2026-09-15",
+    endDate: "2027-06-29",
+    startTime: "14:00",
+    sessionHours: "2",
+    minParticipants: "6",
+    maxParticipants: "12",
+    successMinAttendance: "80",
+    supervisorIds: "t1",
+  };
+
+  it("akzeptiert ein gültiges Modul und rechnet Stunden in Minuten um", () => {
+    const r = moduleSchema.safeParse({ ...base, sessionHours: "1,5", cost: "12,50" });
+    expect(r.success).toBe(true);
+    expect(r.data?.minutesPerSession).toBe(90);
+    expect(r.data?.costCents).toBe(1250);
+    expect(r.data?.supervisorIds).toEqual(["t1"]);
+  });
+
+  it("Mindestteilnehmerzahl unter 6 nur mit Ausnahme", () => {
+    expect(moduleSchema.safeParse({ ...base, minParticipants: "4" }).success).toBe(false);
+    expect(moduleSchema.safeParse({ ...base, minParticipants: "4", minParticipantsException: "on" }).success).toBe(true);
+  });
+
+  it("Maximum muss mindestens Minimum sein, wiederkehrende Module brauchen ein Enddatum", () => {
+    expect(moduleSchema.safeParse({ ...base, maxParticipants: "5" }).success).toBe(false);
+    expect(moduleSchema.safeParse({ ...base, endDate: "" }).success).toBe(false);
+    expect(moduleSchema.safeParse({ ...base, scheduleType: "ONCE", endDate: "" }).success).toBe(true);
+  });
+
+  it("verlangt mindestens eine betreuende Person", () => {
+    expect(moduleSchema.safeParse({ ...base, supervisorIds: undefined }).success).toBe(false);
+  });
+});

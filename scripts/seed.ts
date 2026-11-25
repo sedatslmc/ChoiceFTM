@@ -9,6 +9,7 @@
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { hashPassword } from "../src/lib/auth/password";
+import { generateSessions, type ScheduleType } from "../src/lib/services/schedule";
 
 const DEMO_PASSWORD = "ChoiceFTM-Demo1";
 const OUT = ".wrangler/seed.sql";
@@ -73,6 +74,42 @@ async function main() {
     user(`student-${i}`, `${local}@schueler.choiceftm.local`, first, last, "STUDENT");
     sql.push(insert("student_profiles", { user_id: sid(`student-${i}`), class_name: CLASSES[i % CLASSES.length]! }));
   }
+
+  // Demo-Module mit erzeugten Terminen (Schuljahr 2026/27)
+  type DemoModule = [title: string, cat: number, schedule: ScheduleType, start: string, end: string | null, time: string, minutes: number, location: string, min: number, max: number, status: string, supervisors: string[], kind?: string, block?: string];
+  const demoModules: DemoModule[] = [
+    ["Basketball", 0, "WEEKLY", "2026-09-15", "2027-01-26", "14:00", 120, "Turnsaal 1", 12, 24, "OPEN", ["teacher", "teacher2"], "ELECTIVE", "BLOCK_1"],
+    ["Fotografie und Bildbearbeitung", 1, "WEEKLY", "2026-09-16", "2027-01-27", "14:00", 120, "Raum 2.14", 8, 16, "OPEN", ["teacher2"], "ELECTIVE", "BLOCK_2"],
+    ["Robotik mit LEGO Spike", 2, "BIWEEKLY", "2026-09-17", "2027-06-24", "13:30", 180, "EDV-Raum 1", 6, 12, "OPEN", ["teacher3"], "ELECTIVE", "BLOCK_1"],
+    ["Erste Hilfe Grundkurs", 5, "ONCE", "2026-11-14", null, "08:30", 480, "Aula", 10, 30, "OPEN", ["external", "teacher"], "OTHER", "NONE"],
+    ["Experimentierwerkstatt Chemie", 3, "MONTHLY", "2026-10-06", "2027-06-01", "14:00", 150, "Chemiesaal", 6, 12, "CLOSED", ["teacher3"], "ELECTIVE", "BLOCK_2"],
+    ["English Conversation Club", 4, "WEEKLY", "2026-09-14", "2027-06-21", "13:15", 50, "Raum 1.08", 6, 18, "OPEN", ["teacher2"], "ELECTIVE", "BLOCK_1"],
+    ["Lernförderung Mathematik", 6, "WEEKLY", "2026-09-14", "2027-06-21", "07:10", 50, "Raum 1.02", 4, 12, "OPEN", ["teacher"], "SUPPORT", "SUPPORT"],
+    ["Schulband", 1, "WEEKLY", "2026-09-17", "2027-06-24", "15:00", 90, "Musiksaal", 6, 14, "DRAFT", ["teacher"], "ELECTIVE", "NONE"],
+  ];
+  demoModules.forEach(([title, cat, scheduleType, startDate, endDate, startTime, minutes, location, min, max, status, sups, kind, blk], i) => {
+    const moduleId = sid(`module-${i}`);
+    const sessions = generateSessions({ scheduleType, startDate, endDate, startTime, minutesPerSession: minutes });
+    sql.push(
+      insert("modules", {
+        id: moduleId, number: i + 1, school_year_id: sid("year-2026"), title, description: `${title}: Demo-Modul für Tests und Vorführungen.`,
+        category_id: sid(`cat-${cat}`), provider_id: sups.includes("external") ? sid("provider-redcross") : sid("provider-school"),
+        kind: kind ?? "ELECTIVE", block: blk ?? "NONE", schedule_type: scheduleType, start_date: startDate, end_date: endDate,
+        total_minutes: sessions.length * minutes, minutes_per_session: minutes, default_start_time: startTime, location,
+        min_participants: min, max_participants: max, min_participants_exception: min < 6, status, success_min_attendance: 80,
+        created_by_id: sid("admin"), created_at: now, updated_at: now,
+      }),
+    );
+    sups.forEach((u, j) => sql.push(insert("module_supervisors", { module_id: moduleId, user_id: sid(u), is_lead: j === 0 })));
+    sessions.forEach((s, j) =>
+      sql.push(
+        insert("module_sessions", {
+          id: sid(`module-${i}-session-${j}`), module_id: moduleId, starts_at: s.startsAt.getTime(), ends_at: s.endsAt.getTime(),
+          duration_minutes: s.durationMinutes, cancelled: false,
+        }),
+      ),
+    );
+  });
 
   mkdirSync(".wrangler", { recursive: true });
   writeFileSync(OUT, sql.join("\n") + "\n");

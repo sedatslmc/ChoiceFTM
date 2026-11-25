@@ -67,3 +67,34 @@ export function Field({
     </div>
   );
 }
+
+/** Kontrollkästchen mit Beschriftung und optionalem Hinweis. */
+export function Checkbox({
+  name,
+  label,
+  hint,
+  defaultChecked,
+  disabled,
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  defaultChecked?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-surface p-3 text-sm transition-colors hover:bg-muted/40 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+      <input
+        type="checkbox"
+        name={name}
+        defaultChecked={defaultChecked}
+        disabled={disabled}
+        className="mt-0.5 size-4 shrink-0 rounded border-input accent-[hsl(var(--primary))]"
+      />
+      <span>
+        <span className="font-medium">{label}</span>
+        {hint && <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>}
+      </span>
+    </label>
+  );
+}

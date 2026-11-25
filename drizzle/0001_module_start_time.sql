@@ -1,0 +1,1 @@
+ALTER TABLE `modules` ADD `default_start_time` text DEFAULT '14:00' NOT NULL;

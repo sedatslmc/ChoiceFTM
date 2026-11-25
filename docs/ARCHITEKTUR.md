@@ -58,6 +58,8 @@ Wichtige Entscheidungen:
 - **„Noch nicht angemeldet“** ist kein gespeicherter Status, sondern ergibt sich aus dem Fehlen einer Anmeldung.
 - **Förderstunde** ist ein Modul mit `kind = SUPPORT`. Ob sie zum Jahresziel zählt, steuert `school_years.support_counts_to_target`.
 - **Modul-ID** ist eine fortlaufende Nummer (`modules.number`) für die Anzeige; intern wird eine UUID verwendet.
+- **Termine** (`module_sessions`) werden aus Terminmodell, Zeitraum, Startzeit (`modules.default_start_time`) und Dauer erzeugt (`src/lib/services/schedule.ts`, höchstens 60). `modules.total_minutes` wird nach jeder Terminänderung aus den nicht abgesagten Terminen neu berechnet. Eingaben erfolgen in Ortszeit (`Europe/Berlin`, `src/lib/time.ts`), gespeichert wird UTC.
+- **Schreibvorgänge mit mehreren Tabellen** laufen über `db.batch([...])`, weil D1 keine interaktiven Transaktionen kennt. Ein Batch wird atomar ausgeführt.
 - **Betreuer** sind Benutzer mit Rolle `TEACHER`. Externe Betreuer haben `staff_profiles.is_external` und optional einen Anbieter (z. B. Rotes Kreuz).
 
 ## Authentifizierung

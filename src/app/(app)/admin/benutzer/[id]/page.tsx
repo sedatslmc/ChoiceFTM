@@ -16,6 +16,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserForm } from "@/components/users/user-form";
 import { AccountActions } from "@/components/users/account-actions";
+import { HourTargetForm } from "@/components/users/hour-target-form";
+import { getActiveSchoolYear } from "@/lib/services/hours";
+import { setStudentHourTargetAction } from "@/server/school-year-actions";
 
 export const metadata: Metadata = { title: "Benutzer bearbeiten" };
 
@@ -44,6 +47,13 @@ export default async function UserDetailPage({
   ]);
   if (!user) notFound();
   const isSelf = user.id === actor.id;
+
+  const year = user.role === "STUDENT" ? await getActiveSchoolYear() : undefined;
+  const hourTarget = year
+    ? await db.query.studentHourTargets.findFirst({
+        where: and(eq(schema.studentHourTargets.studentId, user.id), eq(schema.studentHourTargets.schoolYearId, year.id)),
+      })
+    : undefined;
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -94,6 +104,14 @@ export default async function UserDetailPage({
         />
         <div className="space-y-6">
           <AccountActions userId={user.id} status={user.status} isSelf={isSelf} />
+          {year && (
+            <HourTargetForm
+              action={setStudentHourTargetAction.bind(null, user.id, year.id)}
+              yearName={year.name}
+              defaultHours={year.defaultTargetHours}
+              current={hourTarget ?? null}
+            />
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Details</CardTitle>
