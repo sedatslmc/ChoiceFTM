@@ -1,0 +1,44 @@
+// Gebietsschema für Datums- und Zahlenformate (bei Bedarf z. B. auf "de-AT" oder "de-CH" ändern)
+export const LOCALE = "de-DE";
+
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+/** Minuten → Stunden mit max. 2 Nachkommastellen (z. B. 90 → 1,5). */
+export function minutesToHours(minutes: number): number {
+  return Math.round((minutes / 60) * 100) / 100;
+}
+
+export function formatHours(minutes: number): string {
+  return `${minutesToHours(minutes).toLocaleString(LOCALE, { maximumFractionDigits: 2 })} h`;
+}
+
+export function formatDate(date: Date | string | null | undefined): string {
+  if (!date) return "–";
+  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium" }).format(new Date(date));
+}
+
+export function formatDateTime(date: Date | string | null | undefined): string {
+  if (!date) return "–";
+  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(date),
+  );
+}
+
+export function fullName(user: { firstName: string; lastName: string }): string {
+  return `${user.firstName} ${user.lastName}`;
+}
+
+export function initials(user: { firstName: string; lastName: string }): string {
+  return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
+}
+
+/** Fortschritt in Prozent, auf 0–100 begrenzt. */
+export function progressPercent(done: number, target: number): number {
+  if (target <= 0) return 100;
+  return Math.min(100, Math.max(0, Math.round((done / target) * 100)));
+}
