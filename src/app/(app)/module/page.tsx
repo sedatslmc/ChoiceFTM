@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, desc, eq, inArray, like, ne, or, sql, type SQL } from "drizzle-orm";
-import { BookOpen, Plus, Search } from "lucide-react";
+import { BookOpen, Download, Plus, Search } from "lucide-react";
 import { col } from "@/db/sql";
 import { getDb, schema } from "@/db";
 import type { ModuleStatus } from "@/db/schema";
@@ -105,9 +105,19 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
         }
         actions={
           hasYears && (
-            <Link href="/module/neu" className={buttonVariants()}>
-              <Plus /> Neues Modul
-            </Link>
+            <>
+              {yearId && (
+                <a
+                  href={`/api/export/module?${new URLSearchParams(Object.entries({ jahr: yearId, kategorie: categoryId, status }).filter(([, v]) => v) as [string, string][])}`}
+                  className={buttonVariants({ variant: "secondary" })}
+                >
+                  <Download /> CSV
+                </a>
+              )}
+              <Link href="/module/neu" className={buttonVariants()}>
+                <Plus /> Neues Modul
+              </Link>
+            </>
           )
         }
       />

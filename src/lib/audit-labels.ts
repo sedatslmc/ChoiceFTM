@@ -43,6 +43,10 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "enrollment.finalize": "hat offene Anmeldungen abgeschlossen",
   "attendance.save": "hat Anwesenheit erfasst",
   "hours.adjust": "hat eine Stundenkorrektur eingetragen",
+  "completion.set": "hat einen Modulabschluss festgehalten",
+  "completion.apply": "hat Abschlussvorschläge übernommen",
+  "settings.certificate": "hat die Zertifikatseinstellungen geändert",
+  "export.csv": "hat einen CSV-Export erstellt",
   "setup.complete": "hat ChoiceFTM eingerichtet",
 };
 

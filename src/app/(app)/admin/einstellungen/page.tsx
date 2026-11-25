@@ -9,6 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { CategoryManager } from "@/components/settings/category-manager";
 import { ProviderList } from "@/components/settings/provider-list";
 import { ProviderForm } from "@/components/settings/provider-form";
+import { CertificateSettingsForm } from "@/components/settings/certificate-settings-form";
+import { getCertificateSettings } from "@/lib/services/settings";
 
 export const metadata: Metadata = { title: "Einstellungen" };
 
@@ -17,7 +19,7 @@ export default async function SettingsPage() {
   const db = getDb();
   const { providers: p, moduleCategories: c, modules: m, staffProfiles: st } = schema;
 
-  const [providers, categories] = await Promise.all([
+  const [providers, categories, certificate] = await Promise.all([
     db
       .select({
         id: p.id,
@@ -38,11 +40,12 @@ export default async function SettingsPage() {
       .leftJoin(m, eq(m.categoryId, c.id))
       .groupBy(c.id)
       .orderBy(asc(c.name)),
+    getCertificateSettings(),
   ]);
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="Einstellungen" description="Anbieter und Modulkategorien. Schuljahresbezogene Einstellungen (Stundenziel, Ampel) findest du beim jeweiligen Schuljahr." />
+      <PageHeader title="Einstellungen" description="Anbieter, Modulkategorien und Zertifikate. Schuljahresbezogene Einstellungen (Stundenziel, Ampel) findest du beim jeweiligen Schuljahr." />
       <div className="space-y-6">
         <Card>
           <CardHeader>
@@ -66,6 +69,15 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <CategoryManager categories={categories} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Zertifikate</CardTitle>
+            <CardDescription>Angaben, die auf jedem Teilnahmezertifikat stehen. Zertifikate werden beim Öffnen frisch erzeugt, Änderungen gelten also sofort.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CertificateSettingsForm settings={certificate} />
           </CardContent>
         </Card>
       </div>

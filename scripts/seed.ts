@@ -142,11 +142,25 @@ async function main() {
   const recorder = (mi: number) => sid(demoModules[mi]![11][0]!);
   for (const { student, module: mi } of assigned) {
     const past = moduleSessions[mi]!.map((s, j) => ({ ...s, j })).filter((s) => s.endsAt.getTime() < now);
-    for (const s of past.slice(0, -1)) {
+    const ended = past.length === moduleSessions[mi]!.length;
+    for (const s of ended ? past : past.slice(0, -1)) {
       const roll = (student * 31 + s.j * 17 + mi * 7) % 100;
       // Einige Schüler fehlen deutlich öfter, damit alle Ampelfarben vorkommen.
       const absentRate = student % 9 === 0 ? 40 : student % 5 === 0 ? 20 : 6;
       const status = roll < absentRate ? "ABSENT" : roll < absentRate + 5 ? "EXCUSED" : "PRESENT";
+      if (ended && past.length === 1) {
+        // Abgeschlossenes Einzeltermin-Modul: Abschluss und Zertifikat für die Demo
+        const passed = status === "PRESENT";
+        sql.push(
+          insert("module_completions", {
+            id: sid(`completion-${student}-${mi}`), student_id: sid(`student-${student}`), module_id: sid(`module-${mi}`),
+            status: passed ? "PASSED" : status === "ABSENT" ? "FAILED" : "OPEN", confirmed_by_id: recorder(mi),
+            confirmed_at: now, completed_at: passed || status === "ABSENT" ? now : null, updated_at: now,
+          }),
+        );
+        if (passed)
+          sql.push(insert("certificates", { id: sid(`certificate-${student}-${mi}`), serial: `FTM-2026-DEMO${String(student).padStart(2, "0")}`, student_id: sid(`student-${student}`), module_id: sid(`module-${mi}`), created_at: now }));
+      }
       sql.push(
         insert("attendances", {
           id: sid(`attendance-${student}-${mi}-${s.j}`), student_id: sid(`student-${student}`), module_id: sid(`module-${mi}`),
@@ -162,6 +176,8 @@ async function main() {
       reason: "Projekttag Umwelt (anerkannt)", created_by_id: sid("admin"), created_at: now,
     }),
   );
+
+  sql.push(insert("app_settings", { key: "certificate", value: JSON.stringify({ schoolName: "Demo-Gymnasium ChoiceFTM", place: "Musterstadt", signerTitle: "Schulleitung", showHours: true }), updated_at: now }));
 
   mkdirSync(".wrangler", { recursive: true });
   writeFileSync(OUT, sql.join("\n") + "\n");

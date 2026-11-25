@@ -19,7 +19,7 @@ ChoiceFTM läuft vollständig auf **Cloudflare** und ist so ausgelegt, dass es i
 | Framework | [Next.js 15](https://nextjs.org) (App Router, React 19) | Frontend und Backend in einem Projekt, Server Components und Server Actions, keine unnötigen Seitenneuladungen |
 | Hosting | [Cloudflare Workers](https://developers.cloudflare.com/workers/) über [OpenNext](https://opennext.js.org/cloudflare) | Läuft weltweit nah an den Nutzern, kein Server zu betreiben |
 | Datenbank | [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite) | Relationale Datenbank direkt in Cloudflare, kostenloses Kontingent reicht für eine Schule |
-| Dateien | [Cloudflare R2](https://developers.cloudflare.com/r2/) | Zertifikats-PDFs und Logos (ab Phase 5) |
+| PDF | [pdf-lib](https://pdf-lib.js.org) | Zertifikate werden beim Abruf erzeugt, ohne Dateispeicher |
 | ORM | [Drizzle ORM](https://orm.drizzle.team) | Typsicher, sehr klein, native D1-Unterstützung, SQL-Migrationen |
 | Sprache | TypeScript (strict) | Typsicherheit von der Datenbank bis zur Oberfläche |
 | UI | Tailwind CSS 3, eigene Komponenten (`src/components/ui`), Lucide-Icons, Geist-Schrift | Einheitliches Designsystem, Hell-/Dunkelmodus, responsive |
@@ -33,7 +33,7 @@ Die Architektur ist in [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md) beschrieben,
 
 ## Schnellstart (lokale Entwicklung)
 
-**Voraussetzungen:** Node.js ≥ 20.11 (empfohlen 22, siehe `.nvmrc`). Ein Cloudflare-Konto ist für die lokale Entwicklung **nicht** nötig: Wrangler simuliert D1 und R2 lokal im Ordner `.wrangler/`.
+**Voraussetzungen:** Node.js ≥ 20.11 (empfohlen 22, siehe `.nvmrc`). Ein Cloudflare-Konto ist für die lokale Entwicklung **nicht** nötig: Wrangler simuliert D1 lokal im Ordner `.wrangler/`.
 
 ```bash
 # 1. Abhängigkeiten installieren
@@ -72,7 +72,7 @@ Zusätzlich legt der Seed 60 Schüler in acht Klassen, zwei weitere Lehrpersonen
 
 | Befehl | Zweck |
 |---|---|
-| `npm run dev` | Entwicklungsserver (mit lokalem D1/R2) |
+| `npm run dev` | Entwicklungsserver (mit lokalem D1) |
 | `npm run preview` | Build und lokaler Test im Cloudflare-Laufzeitsystem |
 | `npm run deploy` | Build und Deployment zu Cloudflare (Kommandozeile) |
 | `npm run build` | Cloudflare-Build (Next.js + OpenNext), auch Build-Befehl von Workers Builds |
@@ -132,4 +132,4 @@ Wie Branches, Commits, Pull Requests und Datenbankänderungen ablaufen, steht in
 
 ## Datenschutz
 
-ChoiceFTM verarbeitet personenbezogene Daten von Schülerinnen und Schülern. Es werden nur die für den Betrieb notwendigen Daten gespeichert (Name, E-Mail, Klasse, Rolle, Anmeldungen, Anwesenheiten). Hinweise zu DSGVO (EU-Standort für D1 und R2), Protokollierung und Sicherungen stehen in [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md#sicherheit-und-datenschutz).
+ChoiceFTM verarbeitet personenbezogene Daten von Schülerinnen und Schülern. Es werden nur die für den Betrieb notwendigen Daten gespeichert (Name, E-Mail, Klasse, Rolle, Anmeldungen, Anwesenheiten). Hinweise zu DSGVO (EU-Standort für D1), Protokollierung und Sicherungen stehen in [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md#sicherheit-und-datenschutz).

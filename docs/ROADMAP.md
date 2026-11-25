@@ -8,7 +8,7 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 | 2 – Schuljahre und Module | Schuljahrverwaltung, Einstellungen (Stundenziel, Ampel-Grenzwerte, Förderstunde), Modulverwaltung, Anbieter und Betreuer, Terminverwaltung (einmalig, wöchentlich, 14-tägig, monatlich, individuell), Teilnehmerkapazitäten | ✅ umgesetzt |
 | 3 – Anmeldung und Zuteilung | Anmeldezeiträume/-phasen, Modulübersicht für Schüler, Anmeldung mit Kapazitätskontrolle (First come, first served), Warteliste, manuelle Zuteilung, Liste nicht zugeteilter Schüler | ✅ umgesetzt |
 | 4 – Anwesenheit und Stunden | Anwesenheitslisten pro Termin (mobil optimiert), Ampelsystem, Teilnahmequoten, automatische Stundenberechnung, manuelle Korrekturen, vollständiges Schüler-Dashboard | ✅ umgesetzt |
-| 5 – Auswertungen und Zertifikate | Filterbare Listen, CSV-Exporte, schulweite Statistiken, Abschlussverwaltung, PDF-Zertifikate | geplant |
+| 5 – Auswertungen und Zertifikate | Filterbare Listen, CSV-Exporte, schulweite Statistiken, Abschlussverwaltung, PDF-Zertifikate | ✅ umgesetzt |
 | 6 – Qualitätssicherung | Sicherheitstests, End-to-End-Tests, Responsive- und Performance-Optimierung, Fehlerbehebung | geplant |
 
 ## Phase 1 im Detail
@@ -68,9 +68,21 @@ ChoiceFTM wird in sechs klar abgegrenzten Phasen entwickelt. Jede Phase ist ein 
 - [x] Administration: „Anwesenheit & Stunden“ mit allen Stundenkonten (Suche, Klasse, Stand), Detailseite je Schüler mit manuellen Korrekturen (± Stunden mit Begründung, Benutzer und Zeitstempel)
 - [x] Demo-Anwesenheiten im Seed, Unit-Tests für Quoten, Ampel und Stundenanrechnung
 
+## Phase 5 im Detail
+
+- [x] Abschluss je Modul („Erfolgreich teilgenommen“, „Nicht erfolgreich abgeschlossen“, „Noch offen“): Vorschlag aus der Anwesenheit nach dem Erfolgskriterium des Moduls, sobald alle Termine erfasst sind; Lehrperson oder Administration bestätigt einzeln oder übernimmt alle Vorschläge
+- [x] PDF-Zertifikate für erfolgreich abgeschlossene Module: Schülername, Modul, Schuljahr, Zeitraum, Betreuung bzw. externe Institution, besuchte Stunden (abschaltbar), Ausstellungsdatum, Zertifikatsnummer, Ort/Datum und Unterschriftsfeld. Schulname, Ort und Unterschriftsbeschriftung unter Einstellungen
+- [x] Zertifikate werden beim Abruf erzeugt (pdf-lib, Standardschriften) und nicht gespeichert, dadurch ist kein R2-Speicher nötig
+- [x] Administration: „Zertifikate“ mit allen erfolgreich absolvierten Modulen pro Schüler, Filter nach Schuljahr, Klasse, Modul und Name
+- [x] Schüler: „Teilnahme & Zertifikate“ mit allen Abschlüssen und PDF-Download
+- [x] „Auswertungen“ (Administration schulweit, Lehrpersonen für ihre Module): Kennzahlen, Belegung, freie Plätze, Teilnahmequote mit Ampel, besuchte Stunden und Abschlüsse je Modul; Filter nach Schuljahr, Betreuer, Kategorie und Status
+- [x] CSV-Exporte (Semikolon, UTF-8, für Excel) mit den aktiven Filtern: Modulliste, Teilnehmerliste pro Modul, Stundenübersicht pro Schüler, nicht zugeteilte Schüler, erfolgreich absolvierte Module, Anwesenheitsauswertung, schulweite Auswertung. Schutz vor Formel-Injection, jeder Export wird protokolliert
+- [x] Demo-Abschlüsse und -Zertifikate im Seed, Unit-Tests für Abschlussregeln, CSV und PDF
+
 ## Offene Punkte für spätere Phasen
 
-- CSV-Import von Schülerlisten (Phase 2 oder 5)
+- CSV-Import von Schülerlisten
+- Schullogo auf dem Zertifikat (braucht einen Dateispeicher, z. B. R2)
 - SSO-Anbindung (OIDC/SAML) – das Datenmodell (`AuthAccount`) ist vorbereitet
 - Login-Begrenzung zusätzlich über Cloudflare-Regel oder D1 statt nur im Arbeitsspeicher
 - Optionale E-Mail-Verifizierung bei Änderung der Adresse (Feld `emailVerifiedAt` vorhanden)

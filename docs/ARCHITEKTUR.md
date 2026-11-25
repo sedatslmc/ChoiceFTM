@@ -2,7 +2,7 @@
 
 ## Überblick
 
-ChoiceFTM ist eine einzelne Next.js-Anwendung (App Router), die Oberfläche und Backend vereint. Sie läuft als **Cloudflare Worker** (gebaut mit OpenNext). Alle Daten liegen in **Cloudflare D1** (SQLite), Dateien in **Cloudflare R2**. Auf die Datenbank wird ausschließlich serverseitig über Drizzle ORM zugegriffen.
+ChoiceFTM ist eine einzelne Next.js-Anwendung (App Router), die Oberfläche und Backend vereint. Sie läuft als **Cloudflare Worker** (gebaut mit OpenNext). Alle Daten liegen in **Cloudflare D1** (SQLite). Zertifikate werden als PDF beim Abruf erzeugt, ein Dateispeicher (R2) ist daher nicht nötig. Auf die Datenbank wird ausschließlich serverseitig über Drizzle ORM zugegriffen.
 
 ```
 Browser ──► Cloudflare Worker (Next.js über OpenNext)
@@ -13,7 +13,7 @@ Browser ──► Cloudflare Worker (Next.js über OpenNext)
              └─ src/lib                     Auth, Rechte, Services, Validierung
                     │                 │
                     ▼                 ▼
-          D1-Datenbank (Binding DB)   R2-Bucket (Binding FILES)
+          D1-Datenbank (Binding DB)
 ```
 
 - **Lesen** geschieht in Server Components direkt über Drizzle. Dadurch gelangen keine unnötigen Daten in den Browser und es gibt keine zusätzliche API-Schicht.
@@ -30,7 +30,6 @@ Die Anwendung ist auf die Grenzen des kostenlosen Tarifs ausgelegt:
 | Worker-Größe 3 MB (komprimiert) | ca. 1,2 MB |
 | 100 000 Anfragen pro Tag | reicht für mehrere tausend aktive Nutzer täglich |
 | D1: 5 GB Speicher, 5 Mio. gelesene / 100 000 geschriebene Zeilen pro Tag | Indizes auf allen Filter- und Fremdschlüsselspalten halten gelesene Zeilen gering |
-| R2: 10 GB Speicher | Zertifikats-PDFs sind wenige KB groß |
 | **10 ms CPU-Zeit pro Anfrage** | normale Seitenaufrufe liegen darunter; siehe Hinweis |
 
 **Hinweis zur CPU-Zeit:** Das sichere Hashen von Passwörtern ist absichtlich rechenintensiv. Anmeldung und Passwortänderung benötigen daher mehr CPU-Zeit als normale Seitenaufrufe. Cloudflare toleriert gelegentliche Überschreitungen, garantiert sie im kostenlosen Tarif aber nicht. Falls Anmeldungen mit „Exceeded CPU limit“ abbrechen, gibt es zwei Wege: den Workers-Paid-Tarif (5 USD/Monat, 30 s CPU-Zeit) oder eine geringere Iterationszahl in `src/lib/auth/password.ts` (zulasten der Sicherheit). Bestehende Passwörter bleiben in beiden Fällen gültig, weil die Iterationszahl im Hash gespeichert ist.
@@ -46,7 +45,7 @@ Das vollständige Modell steht kommentiert in `src/db/schema.ts`. Es deckt berei
 | Module | `modules`, `module_categories`, `providers`, `module_supervisors`, `module_sessions` (Termine) |
 | Anmeldung | `enrollments` (Status: angemeldet, zugeordnet, Warteliste, nicht zugeteilt, abgemeldet) |
 | Anwesenheit & Stunden | `attendances` (pro Termin und Schüler), `hour_adjustments` (manuelle Korrekturen mit Benutzer und Zeitstempel) |
-| Abschluss | `module_completions`, `certificates` (PDF in R2, Schlüssel in `document_key`) |
+| Abschluss | `module_completions`, `certificates` (Nummer; das PDF wird beim Abruf erzeugt) |
 | Protokoll | `audit_logs` |
 
 Wichtige Entscheidungen:
@@ -58,6 +57,8 @@ Wichtige Entscheidungen:
 - **„Noch nicht angemeldet“** ist kein gespeicherter Status, sondern ergibt sich aus dem Fehlen einer Anmeldung.
 - **Förderstunde** ist ein Modul mit `kind = SUPPORT`. Ob sie zum Jahresziel zählt, steuert `school_years.support_counts_to_target`.
 - **Anwesenheit und Stunden.** Pro Termin und Schüler genau ein Eintrag in `attendances` (eindeutig über `session_id` + `student_id`, Speichern ist ein Upsert). `credited_minutes` wird beim Speichern festgehalten: volle Termindauer bei *Anwesend*, sonst 0. Absolvierte Stunden = Summe `credited_minutes` + Summe `hour_adjustments`. Teilnahmequote = anwesend ÷ (anwesend + abwesend), *Entschuldigt* zählt weder für noch gegen die Quote. Die Ampel nutzt die Grenzwerte des Schuljahres und bleibt grau, solange weniger als die Mindestzahl an Terminen erfasst ist (Regeln in `src/lib/attendance-rules.ts`).
+- **Abschlüsse und Zertifikate.** `module_completions` hält den bestätigten Abschluss je Schüler und Modul. Ein Abschluss „Erfolgreich“ legt in derselben Transaktion einen Eintrag in `certificates` (eindeutige Nummer) an, eine Rücknahme entfernt ihn. Das PDF entsteht bei jedem Abruf unter `/api/zertifikate/<id>` neu (`src/lib/certificate-pdf.ts`), `document_key` bleibt leer. So braucht ChoiceFTM keinen R2-Speicher, und geänderte Einstellungen gelten sofort.
+- **CSV-Exporte** laufen über `/api/export/<art>` mit denselben Filterparametern wie die Seiten. Jede Art ist an eine Berechtigung gebunden, Lehrpersonen erhalten nur Daten ihrer Module.
 - **Korrelierte Unterabfragen** in Select-Feldern nutzen `col()` aus `src/db/sql.ts`, weil Drizzle ohne Join den Tabellennamen weglässt und `"id"` sonst auf die innere Tabelle zeigen würde.
 - **Modul-ID** ist eine fortlaufende Nummer (`modules.number`) für die Anzeige; intern wird eine UUID verwendet.
 - **Termine** (`module_sessions`) werden aus Terminmodell, Zeitraum, Startzeit (`modules.default_start_time`) und Dauer erzeugt (`src/lib/services/schedule.ts`, höchstens 60). `modules.total_minutes` wird nach jeder Terminänderung aus den nicht abgesagten Terminen neu berechnet. Eingaben erfolgen in Ortszeit (`Europe/Berlin`, `src/lib/time.ts`), gespeichert wird UTC.
@@ -95,5 +96,5 @@ Drei Rollen: `ADMIN`, `TEACHER` (Lehrperson/Betreuer), `STUDENT`.
 - Sicherheits-Header (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, HSTS) in `next.config.ts`.
 - Kein Open Redirect beim Login (`next` nur als relativer Pfad).
 - Protokollierung wichtiger Änderungen in `audit_logs` (wer, was, wann, IP).
-- **DSGVO:** Gespeichert werden nur betriebsnotwendige Daten. Für den Betrieb festzulegen: D1-Datenbank mit Standort-Hinweis Westeuropa anlegen (`--location=weur`), R2-Bucket mit EU-Jurisdiktion (`--jurisdiction=eu`), Löschfristen für archivierte Schuljahre und ein Auftragsverarbeitungsvertrag mit Cloudflare (im Dashboard verfügbar).
+- **DSGVO:** Gespeichert werden nur betriebsnotwendige Daten. Für den Betrieb festzulegen: D1-Datenbank in der EU-Jurisdiktion (in `wrangler.jsonc` gesetzt), Löschfristen für archivierte Schuljahre und ein Auftragsverarbeitungsvertrag mit Cloudflare (im Dashboard verfügbar).
 - **Sicherungen:** D1 bietet „Time Travel“ (Wiederherstellung auf jeden Zeitpunkt der letzten 7 Tage im kostenlosen Tarif). Zusätzlich empfiehlt sich ein regelmäßiger Export mit `wrangler d1 export`.

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardCheck, Pencil, Users } from "lucide-react";
+import { ArrowLeft, Award, ClipboardCheck, Pencil, Users } from "lucide-react";
 import { asc, eq, sql } from "drizzle-orm";
 import { col } from "@/db/sql";
 import { getDb, schema } from "@/db";
@@ -195,6 +195,9 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
                 </Link>
                 <Link href={`/module/${id}/anwesenheit`} className={buttonVariants({ variant: "secondary", className: "w-full" })}>
                   <ClipboardCheck /> Anwesenheit
+                </Link>
+                <Link href={`/module/${id}/abschluss`} className={buttonVariants({ variant: "secondary", className: "w-full sm:col-span-2 lg:col-span-1 xl:col-span-2" })}>
+                  <Award /> Abschluss & Zertifikate
                 </Link>
               </div>
             </CardContent>

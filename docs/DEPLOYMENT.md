@@ -1,6 +1,6 @@
 # Deployment auf Cloudflare
 
-ChoiceFTM läuft als Cloudflare Worker mit D1-Datenbank (ab Phase 5 zusätzlich ein R2-Bucket für Zertifikate). Alles bleibt im kostenlosen Tarif, solange die Grenzen aus [ARCHITEKTUR.md](ARCHITEKTUR.md#kostenloser-cloudflare-tarif) eingehalten werden.
+ChoiceFTM läuft als Cloudflare Worker mit D1-Datenbank. Einen R2-Bucket braucht es nicht, Zertifikate werden beim Abruf als PDF erzeugt. Alles bleibt im kostenlosen Tarif, solange die Grenzen aus [ARCHITEKTUR.md](ARCHITEKTUR.md#kostenloser-cloudflare-tarif) eingehalten werden.
 
 ## Empfohlen: Cloudflare Workers Builds (Git-Anbindung)
 

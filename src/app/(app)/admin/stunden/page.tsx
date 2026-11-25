@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { asc } from "drizzle-orm";
-import { ClipboardCheck, Clock, Search, Users } from "lucide-react";
+import { ClipboardCheck, Clock, Download, Search, Users } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
 import { getActiveSchoolYear, listStudentHours } from "@/lib/services/hours";
@@ -56,9 +56,17 @@ export default async function HoursOverviewPage({ searchParams }: { searchParams
         title="Anwesenheit & Stunden"
         description={`Stundenkonten aller Schüler im Schuljahr ${year.name}.`}
         actions={
-          <Link href="/anwesenheit" className={buttonVariants({ variant: "secondary" })}>
-            <ClipboardCheck /> Anwesenheit erfassen
-          </Link>
+          <>
+            <a
+              href={`/api/export/stunden?${new URLSearchParams(Object.entries({ jahr: year.id, klasse: className, q }).filter(([, v]) => v) as [string, string][])}`}
+              className={buttonVariants({ variant: "secondary" })}
+            >
+              <Download /> CSV
+            </a>
+            <Link href="/anwesenheit" className={buttonVariants({ variant: "secondary" })}>
+              <ClipboardCheck /> Anwesenheit erfassen
+            </Link>
+          </>
         }
       />
 

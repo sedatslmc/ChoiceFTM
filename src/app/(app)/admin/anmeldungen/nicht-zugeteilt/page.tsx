@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, asc, desc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
-import { ArrowLeft, PartyPopper, Search } from "lucide-react";
-import { col } from "@/db/sql";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { ArrowLeft, Download, PartyPopper, Search } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
-import { seatCounts } from "@/lib/services/enrollments";
+import { listUnderAssigned, seatCounts } from "@/lib/services/enrollments";
 import { formatHours } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -26,37 +25,11 @@ export default async function UnassignedPage({ searchParams }: { searchParams: P
   const year = years.find((y) => y.id === sp.jahr) ?? years.find((y) => y.status === "ACTIVE") ?? years[0];
   if (!year) return null;
 
-  const u = schema.users;
-  const p = schema.studentProfiles;
-  const e = schema.enrollments;
   const m = schema.modules;
-  const t = schema.studentHourTargets;
   const q = sp.q?.trim() ?? "";
-  const pattern = `%${q.replace(/[%_]/g, "")}%`;
-  const kindFilter = year.supportCountsToTarget ? sql`1 = 1` : sql`${m.kind} <> 'SUPPORT'`;
-
-  const target = sql<number>`coalesce((select ${t.targetHours} from ${t} where ${t.studentId} = ${col(u.id)} and ${t.schoolYearId} = ${year.id}), ${year.defaultTargetHours}) * 60`;
-  const assigned = sql<number>`coalesce((select sum(${m.totalMinutes}) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${col(u.id)} and ${m.schoolYearId} = ${year.id} and ${e.status} = 'ASSIGNED' and ${kindFilter}), 0)`;
-  const pendingCount = sql<number>`(select count(*) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${col(u.id)} and ${m.schoolYearId} = ${year.id} and ${e.status} in ('REGISTERED', 'WAITLISTED'))`;
-  const rejectedCount = sql<number>`(select count(*) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${col(u.id)} and ${m.schoolYearId} = ${year.id} and ${e.status} = 'NOT_ASSIGNED')`;
-
   const [rows, classes, mods] = await Promise.all([
-    db
-      .select({ id: u.id, firstName: u.firstName, lastName: u.lastName, className: p.className, target, assigned, pending: pendingCount, rejected: rejectedCount })
-      .from(u)
-      .leftJoin(p, eq(p.userId, u.id))
-      .where(
-        and(
-          eq(u.role, "STUDENT"),
-          eq(u.status, "ACTIVE"),
-          sp.klasse ? eq(p.className, sp.klasse) : undefined,
-          q ? or(like(u.firstName, pattern), like(u.lastName, pattern), like(sql`${u.firstName} || ' ' || ${u.lastName}`, pattern)) : undefined,
-          sql`${assigned} < ${target}`,
-        ),
-      )
-      .orderBy(asc(p.className), asc(u.lastName), asc(u.firstName))
-      .limit(500),
-    db.selectDistinct({ className: p.className }).from(p).orderBy(asc(p.className)),
+    listUnderAssigned(year, { className: sp.klasse || undefined, q: sp.q }),
+    db.selectDistinct({ className: schema.studentProfiles.className }).from(schema.studentProfiles).orderBy(asc(schema.studentProfiles.className)),
     db
       .select({ id: m.id, title: m.title, max: m.maxParticipants, totalMinutes: m.totalMinutes })
       .from(m)
@@ -77,6 +50,14 @@ export default async function UnassignedPage({ searchParams }: { searchParams: P
       <PageHeader
         title="Nicht ausreichend zugeteilt"
         description={`Schüler, deren zugeordnete Module im Schuljahr ${year.name} das Stundenziel noch nicht abdecken${year.supportCountsToTarget ? "" : " (ohne Förderstunde)"}.`}
+        actions={
+          <a
+            href={`/api/export/nicht-zugeteilt?${new URLSearchParams(Object.entries({ jahr: year.id, klasse: sp.klasse, q }).filter(([, v]) => v) as [string, string][])}`}
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            <Download /> CSV exportieren
+          </a>
+        }
       />
       <Card>
         <form className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center" role="search">

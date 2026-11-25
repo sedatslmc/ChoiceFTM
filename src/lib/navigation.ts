@@ -21,8 +21,8 @@ export const NAVIGATION: Record<Role, NavItem[]> = {
     { label: "Termine", href: "/termine", icon: "calendar" },
     { label: "Anmeldungen & Zuteilung", href: "/admin/anmeldungen", icon: "enrollments" },
     { label: "Anwesenheit & Stunden", href: "/admin/stunden", icon: "attendance" },
-    { label: "Auswertungen", href: "/admin/auswertungen", icon: "reports", phase: 5 },
-    { label: "Zertifikate", href: "/admin/zertifikate", icon: "certificates", phase: 5 },
+    { label: "Auswertungen", href: "/auswertungen", icon: "reports" },
+    { label: "Zertifikate", href: "/admin/zertifikate", icon: "certificates" },
     { label: "Einstellungen", href: "/admin/einstellungen", icon: "settings" },
   ],
   TEACHER: [
@@ -31,14 +31,14 @@ export const NAVIGATION: Record<Role, NavItem[]> = {
     { label: "Termine", href: "/termine", icon: "calendar" },
     { label: "Teilnehmer", href: "/teilnehmer", icon: "students" },
     { label: "Anwesenheit", href: "/anwesenheit", icon: "attendance" },
-    { label: "Auswertungen", href: "/lehrperson/auswertungen", icon: "reports", phase: 5 },
+    { label: "Auswertungen", href: "/auswertungen", icon: "reports" },
   ],
   STUDENT: [
     { label: "Mein Dashboard", href: "/dashboard", icon: "dashboard" },
     { label: "Module entdecken", href: "/schueler/module", icon: "discover" },
     { label: "Meine Anmeldungen", href: "/schueler/anmeldungen", icon: "enrollments" },
     { label: "Meine Stunden", href: "/schueler/stunden", icon: "hours" },
-    { label: "Teilnahme & Zertifikate", href: "/schueler/zertifikate", icon: "certificates", phase: 5 },
+    { label: "Teilnahme & Zertifikate", href: "/schueler/zertifikate", icon: "certificates" },
   ],
 };
 

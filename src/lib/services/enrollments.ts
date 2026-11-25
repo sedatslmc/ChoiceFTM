@@ -1,7 +1,8 @@
 import "server-only";
 
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { col } from "@/db/sql";
 import { allocateByArrival, phaseState } from "@/lib/registration-rules";
 
 /** Status, die einen Platz belegen bzw. als aktive Anmeldung gelten. */
@@ -116,4 +117,38 @@ export async function fillSeats(moduleId: string, actorId: string | null, includ
 /** Geplante Minuten aus zugeordneten Modulen pro Schüler (für die Liste „nicht ausreichend zugeteilt“). */
 export function countsToTargetSql(supportCounts: boolean) {
   return supportCounts ? sql`1 = 1` : sql`${schema.modules.kind} <> 'SUPPORT'`;
+}
+
+/**
+ * Schüler, deren zugeordnete Module das Stundenziel des Schuljahres nicht
+ * abdecken (Förderstunde nur, wenn sie zum Ziel zählt).
+ */
+export async function listUnderAssigned(
+  year: { id: string; defaultTargetHours: number; supportCountsToTarget: boolean },
+  filter: { className?: string; q?: string } = {},
+) {
+  const db = getDb();
+  const { users: u, studentProfiles: p, enrollments: e, modules: m, studentHourTargets: t } = schema;
+  const q = filter.q?.trim() ?? "";
+  const pattern = `%${q.replace(/[%_]/g, "")}%`;
+  const kindFilter = year.supportCountsToTarget ? sql`1 = 1` : sql`${m.kind} <> 'SUPPORT'`;
+  const target = sql<number>`coalesce((select ${t.targetHours} from ${t} where ${t.studentId} = ${col(u.id)} and ${t.schoolYearId} = ${year.id}), ${year.defaultTargetHours}) * 60`;
+  const assigned = sql<number>`coalesce((select sum(${m.totalMinutes}) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${col(u.id)} and ${m.schoolYearId} = ${year.id} and ${e.status} = 'ASSIGNED' and ${kindFilter}), 0)`;
+  const pendingCount = sql<number>`(select count(*) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${col(u.id)} and ${m.schoolYearId} = ${year.id} and ${e.status} in ('REGISTERED', 'WAITLISTED'))`;
+  const rejectedCount = sql<number>`(select count(*) from ${e} join ${m} on ${m.id} = ${e.moduleId} where ${e.studentId} = ${col(u.id)} and ${m.schoolYearId} = ${year.id} and ${e.status} = 'NOT_ASSIGNED')`;
+  return db
+    .select({ id: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email, className: p.className, target, assigned, pending: pendingCount, rejected: rejectedCount })
+    .from(u)
+    .leftJoin(p, eq(p.userId, u.id))
+    .where(
+      and(
+        eq(u.role, "STUDENT"),
+        eq(u.status, "ACTIVE"),
+        filter.className ? eq(p.className, filter.className) : undefined,
+        q ? or(like(u.firstName, pattern), like(u.lastName, pattern), like(sql`${u.firstName} || ' ' || ${u.lastName}`, pattern)) : undefined,
+        sql`${assigned} < ${target}`,
+      ),
+    )
+    .orderBy(asc(p.className), asc(u.lastName), asc(u.firstName))
+    .limit(2000);
 }

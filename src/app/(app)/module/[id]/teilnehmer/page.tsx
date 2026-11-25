@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
-import { ArrowLeft, Users } from "lucide-react";
+import { ArrowLeft, Download, Users } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { getDb, schema } from "@/db";
 import { requirePermission } from "@/lib/auth/session";
 import { getManageableModule } from "@/lib/services/modules";
@@ -81,6 +82,9 @@ export default async function ParticipantsPage({ params }: { params: Promise<{ i
           <p className="mt-1 text-sm text-muted-foreground">
             {mod.title} · Modul #{mod.number}
           </p>
+          <a href={`/api/export/teilnehmer?modul=${id}&jahr=${mod.schoolYearId}`} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>
+            <Download /> CSV exportieren
+          </a>
         </div>
         <div className="flex gap-6 text-sm tabular">
           <div>
