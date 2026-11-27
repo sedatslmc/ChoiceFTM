@@ -1,46 +1,26 @@
 import type { Role } from "@/db/schema";
 
-/**
- * Rollenbasierte Navigation (Kapitel 12 der Spezifikation).
- * `phase` kennzeichnet Bereiche, die erst in einer späteren Phase umgesetzt
- * werden; sie erscheinen ausgegraut mit Hinweis. Ist ein Bereich fertig,
- * wird `phase` entfernt.
- */
-export type NavIcon =
-  | "dashboard" | "calendar" | "modules" | "students" | "teachers" | "enrollments"
-  | "attendance" | "reports" | "certificates" | "settings" | "discover" | "hours" | "profile" | "users";
+export type NavIcon = "dashboard" | "modules" | "mine" | "users" | "calendar" | "reports" | "profile";
+export type NavItem = { label: string; href: string; icon: NavIcon };
 
-export type NavItem = { label: string; href: string; icon: NavIcon; phase?: number };
-
+/** Rollenbasierte Navigation: jede Rolle sieht nur, was sie auch darf. */
 export const NAVIGATION: Record<Role, NavItem[]> = {
   ADMIN: [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-    { label: "Benutzer", href: "/admin/benutzer", icon: "users" },
-    { label: "Schuljahre", href: "/admin/schuljahre", icon: "calendar" },
     { label: "Module", href: "/module", icon: "modules" },
-    { label: "Termine", href: "/termine", icon: "calendar" },
-    { label: "Anmeldungen & Zuteilung", href: "/admin/anmeldungen", icon: "enrollments" },
-    { label: "Anwesenheit & Stunden", href: "/admin/stunden", icon: "attendance" },
+    { label: "Benutzer", href: "/benutzer", icon: "users" },
+    { label: "Schuljahre", href: "/schuljahre", icon: "calendar" },
     { label: "Auswertungen", href: "/auswertungen", icon: "reports" },
-    { label: "Zertifikate", href: "/admin/zertifikate", icon: "certificates" },
-    { label: "Einstellungen", href: "/admin/einstellungen", icon: "settings" },
   ],
   TEACHER: [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
     { label: "Meine Module", href: "/module", icon: "modules" },
-    { label: "Termine", href: "/termine", icon: "calendar" },
-    { label: "Teilnehmer", href: "/teilnehmer", icon: "students" },
-    { label: "Anwesenheit", href: "/anwesenheit", icon: "attendance" },
-    { label: "Auswertungen", href: "/auswertungen", icon: "reports" },
   ],
   STUDENT: [
-    { label: "Mein Dashboard", href: "/dashboard", icon: "dashboard" },
-    { label: "Module entdecken", href: "/schueler/module", icon: "discover" },
-    { label: "Meine Anmeldungen", href: "/schueler/anmeldungen", icon: "enrollments" },
-    { label: "Meine Stunden", href: "/schueler/stunden", icon: "hours" },
-    { label: "Teilnahme & Zertifikate", href: "/schueler/zertifikate", icon: "certificates" },
+    { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
+    { label: "Modulangebot", href: "/module", icon: "modules" },
+    { label: "Meine Module", href: "/meine-module", icon: "mine" },
   ],
 };
 
-/** Gemeinsame Einträge für alle Rollen (unten in der Seitenleiste). */
 export const ACCOUNT_NAVIGATION: NavItem[] = [{ label: "Mein Profil", href: "/profil", icon: "profile" }];

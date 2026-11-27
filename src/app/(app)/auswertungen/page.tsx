@@ -1,222 +1,146 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
-import { Award, BarChart3, BookOpen, Clock, Download, Percent, Users } from "lucide-react";
-import { getDb, schema } from "@/db";
-import { MODULE_STATUSES, type ModuleStatus } from "@/db/schema";
-import { requirePermission } from "@/lib/auth/session";
-import { moduleReport, summarize } from "@/lib/services/reports";
-import { pickSchoolYear } from "@/lib/services/years";
-import { MODULE_STATUS_LABELS, MODULE_STATUS_TONES } from "@/lib/modules-ui";
+import { Download } from "lucide-react";
+import { requireUser } from "@/lib/auth/session";
+import { getYears, studentTotals, yearFromParam } from "@/lib/data";
+import { LIGHT_LABELS, type Light } from "@/lib/rules";
 import { formatHours } from "@/lib/utils";
-import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LightBadge } from "@/components/app/badges";
+import { YearSelect } from "@/components/app/year-select";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Select } from "@/components/ui/input";
-import { StatCard } from "@/components/ui/stat-card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { Light } from "@/components/attendance/light";
 
 export const metadata: Metadata = { title: "Auswertungen" };
 
-type Search = { jahr?: string; betreuer?: string; status?: string; kategorie?: string };
+const EXPORTS = [
+  ["module", "Module", "Alle Module mit Eckdaten und Belegung"],
+  ["teilnehmer", "Teilnehmer je Modul", "Alle Anmeldungen mit Stunden und Quote"],
+  ["stunden", "Stunden je Schüler", "Gebucht, absolviert, offen, Quote"],
+  ["nicht-zugeteilt", "Nicht zugeteilte Schüler", "Unter dem Stundenziel gebucht oder ohne Modul"],
+  ["erfolgreich", "Erfolgreiche Module je Schüler", "Abgeschlossene Module mit Quote ≥ 80 %"],
+  ["anwesenheit", "Anwesenheitsübersicht", "Jeder vergangene Termin je Teilnehmer"],
+] as const;
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const user = await requirePermission("reports.ownModules");
-  const isAdmin = user.role === "ADMIN";
-  const sp = await searchParams;
-  const { years, year } = await pickSchoolYear(sp.jahr);
-  if (!year) {
-    return (
-      <>
-        <PageHeader title="Auswertungen" />
-        <Card>
-          <EmptyState icon={BarChart3} title="Noch kein Schuljahr" />
-        </Card>
-      </>
-    );
-  }
-  const filter = {
-    supervisorId: isAdmin ? sp.betreuer || undefined : undefined,
-    status: MODULE_STATUSES.find((s) => s === sp.status) as ModuleStatus | undefined,
-    categoryId: sp.kategorie || undefined,
-  };
-  const db = getDb();
-  const [rows, supervisors, categories] = await Promise.all([
-    moduleReport(year, user, filter),
-    isAdmin
-      ? db
-          .selectDistinct({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName })
-          .from(schema.moduleSupervisors)
-          .innerJoin(schema.users, eq(schema.users.id, schema.moduleSupervisors.userId))
-          .orderBy(asc(schema.users.lastName))
-      : Promise.resolve([]),
-    db.select({ id: schema.moduleCategories.id, name: schema.moduleCategories.name }).from(schema.moduleCategories).orderBy(asc(schema.moduleCategories.name)),
-  ]);
-  const sum = summarize(rows);
-  const qs = new URLSearchParams(
-    Object.entries({ jahr: year.id, betreuer: filter.supervisorId, status: filter.status, kategorie: filter.categoryId }).filter(([, v]) => v) as [string, string][],
-  ).toString();
-
-  const exports = [
-    { kind: "module", label: "Modulliste", always: true },
-    { kind: "anwesenheit", label: "Anwesenheitsauswertung", always: true },
-    { kind: "schulweit", label: "Schulweite Auswertung", always: false },
-    { kind: "stunden", label: "Stundenübersicht pro Schüler", always: false },
-    { kind: "nicht-zugeteilt", label: "Nicht zugeteilte Schüler", always: false },
-    { kind: "abschluesse", label: "Erfolgreich absolvierte Module", always: false },
-  ].filter((x) => x.always || isAdmin);
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ jahr?: string; ampel?: string }> }) {
+  await requireUser("ADMIN");
+  const { jahr, ampel } = await searchParams;
+  const year = await yearFromParam(jahr);
+  if (!year) return <PageHeader title="Auswertungen" description="Noch kein Schuljahr angelegt." />;
+  const totals = await studentTotals(year);
+  const lights = (["green", "yellow", "red", "neutral"] as Light[]).map((l) => ({ l, n: totals.filter((t) => t.light === l).length }));
+  const filter = lights.some((x) => x.l === ampel) ? (ampel as Light) : undefined;
+  const shown = filter ? totals.filter((t) => t.light === filter) : totals;
+  const insufficient = totals.filter((t) => t.insufficient);
+  const q = `jahr=${year.id}`;
 
   return (
     <>
       <PageHeader
         title="Auswertungen"
-        description={isAdmin ? `Schulweite Übersicht für das Schuljahr ${year.name}.` : `Deine Module im Schuljahr ${year.name}.`}
+        description={`Schuljahr ${year.name} · Stundenziel ${year.targetHours} h · ${totals.length} Schüler`}
+        actions={<YearSelect years={await getYears()} current={year.id} path="/auswertungen" />}
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard label="Module" value={String(sum.modules)} icon={BookOpen} hint={`${sum.activeModules} offen oder geschlossen`} />
-        <StatCard label="Teilnehmer" value={String(sum.assigned)} icon={Users} hint={`${sum.free} freie Plätze in offenen Modulen`} />
-        <StatCard label="Besuchte Stunden" value={formatHours(sum.creditedMinutes)} icon={Clock} hint={`Gesamtumfang der Module: ${formatHours(sum.offeredMinutes)}`} />
-        <StatCard label="Teilnahmequote" value={sum.quota === null ? "–" : `${sum.quota} %`} icon={Percent} hint={`${sum.passed} erfolgreiche Abschlüsse`} />
-      </div>
-      {sum.belowMinimum > 0 && (
-        <p className="mt-3 text-sm text-warning">
-          {sum.belowMinimum} {sum.belowMinimum === 1 ? "Modul hat" : "Module haben"} weniger Teilnehmer als das Minimum.
-        </p>
-      )}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>CSV-Exporte</CardTitle>
+          <CardDescription>Für Excel, mit Semikolon getrennt.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {EXPORTS.map(([key, label, hint]) => (
+            <a key={key} href={`/api/export/${key}?${q}`} className="flex items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/40">
+              <Download className="mt-0.5 size-4 shrink-0 text-primary" />
+              <span>
+                <span className="block text-sm font-medium">{label}</span>
+                <span className="block text-xs text-muted-foreground">{hint}</span>
+              </span>
+            </a>
+          ))}
+        </CardContent>
+      </Card>
 
-      <Card className="mt-6">
-        <form className="grid grid-cols-2 gap-3 border-b p-4 sm:flex sm:flex-wrap sm:items-center">
-          <Select name="jahr" defaultValue={year.id} aria-label="Schuljahr" className="sm:w-32">
-            {years.map((y) => (
-              <option key={y.id} value={y.id}>
-                {y.name}
-              </option>
-            ))}
-          </Select>
-          {isAdmin && (
-            <Select name="betreuer" defaultValue={filter.supervisorId ?? ""} aria-label="Betreuer" className="sm:w-48">
-              <option value="">Alle Betreuer</option>
-              {supervisors.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.lastName}, {s.firstName}
-                </option>
-              ))}
-            </Select>
-          )}
-          <Select name="kategorie" defaultValue={filter.categoryId ?? ""} aria-label="Kategorie" className="sm:w-44">
-            <option value="">Alle Kategorien</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-          <Select name="status" defaultValue={filter.status ?? ""} aria-label="Status" className="sm:w-40">
-            <option value="">Alle Status</option>
-            {MODULE_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {MODULE_STATUS_LABELS[s]}
-              </option>
-            ))}
-          </Select>
-          <Button type="submit" variant="secondary" className="col-span-2 sm:col-span-1">
-            Filtern
-          </Button>
-        </form>
-        {rows.length === 0 ? (
-          <EmptyState icon={BarChart3} title="Keine Module im Filter" />
+      <Card className="mb-6" id="zuteilung">
+        <CardHeader>
+          <CardTitle>Nicht ausreichend zugeteilt ({insufficient.length})</CardTitle>
+          <CardDescription>Schüler, deren gebuchte Module zusammen weniger als {year.targetHours} Stunden ergeben.</CardDescription>
+        </CardHeader>
+        {insufficient.length === 0 ? (
+          <CardContent className="text-sm text-muted-foreground">Alle Schüler haben genug Stunden gebucht.</CardContent>
         ) : (
-          <>
-            <div className="hidden lg:block">
-              <Table>
-                <THead>
-                  <tr>
-                    <TH>Modul</TH>
-                    <TH>Status</TH>
-                    <TH className="text-right">Belegung</TH>
-                    <TH className="text-right">Frei</TH>
-                    <TH className="text-right">Erfasst</TH>
-                    <TH>Quote</TH>
-                    <TH className="text-right">Stunden</TH>
-                    <TH className="text-right">Erfolgreich</TH>
-                  </tr>
-                </THead>
-                <TBody>
-                  {rows.map((r) => (
-                    <TR key={r.id}>
-                      <TD>
-                        <Link href={`/module/${r.id}/anwesenheit`} className="font-medium hover:text-primary">
-                          {r.title}
-                        </Link>
-                        <span className="block text-xs text-muted-foreground">{r.supervisors ?? "Keine Betreuung"}</span>
-                      </TD>
-                      <TD>
-                        <Badge tone={MODULE_STATUS_TONES[r.status]}>{MODULE_STATUS_LABELS[r.status]}</Badge>
-                      </TD>
-                      <TD className="tabular text-right">
-                        <span className={r.assigned < r.min && r.status !== "DRAFT" ? "text-warning" : undefined}>{r.assigned}</span>
-                        <span className="text-muted-foreground"> / {r.max}</span>
-                      </TD>
-                      <TD className="tabular text-right text-muted-foreground">{r.free}</TD>
-                      <TD className="tabular text-right text-muted-foreground">
-                        {r.recordedSessions} / {r.pastSessions}
-                      </TD>
-                      <TD>
-                        <Light light={r.light} quota={r.quota} />
-                      </TD>
-                      <TD className="tabular text-right">{formatHours(Number(r.creditedMinutes))}</TD>
-                      <TD className="tabular text-right">
-                        <Link href={`/module/${r.id}/abschluss`} className="hover:text-primary">
-                          {r.passed}
-                        </Link>
-                      </TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            </div>
-            <ul className="divide-y lg:hidden">
-              {rows.map((r) => (
-                <li key={r.id}>
-                  <Link href={`/module/${r.id}/anwesenheit`} className="block px-4 py-3 active:bg-muted">
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="truncate font-medium">{r.title}</span>
-                      <Light light={r.light} quota={r.quota} className="shrink-0" />
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground tabular">
-                      {MODULE_STATUS_LABELS[r.status]} · {r.assigned}/{r.max} belegt · {r.recordedSessions}/{r.pastSessions} erfasst · {r.passed} erfolgreich
-                    </span>
-                  </Link>
-                </li>
+          <Table>
+            <THead>
+              <TR>
+                <TH>Name</TH>
+                <TH>Klasse</TH>
+                <TH>Module</TH>
+                <TH>Gebucht</TH>
+                <TH>Fehlt</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {insufficient.map((t) => (
+                <TR key={t.id}>
+                  <TD>
+                    <Link href={`/benutzer/${t.id}`} className="font-medium hover:text-primary">
+                      {t.lastName}, {t.firstName}
+                    </Link>
+                  </TD>
+                  <TD>{t.className ?? "–"}</TD>
+                  <TD>{t.modules === 0 ? <Badge tone="danger">keins</Badge> : t.modules}</TD>
+                  <TD className="tabular">{formatHours(t.plannedMinutes)}</TD>
+                  <TD className="tabular text-danger">{formatHours(year.targetHours * 60 - t.plannedMinutes)}</TD>
+                </TR>
               ))}
-            </ul>
-          </>
+            </TBody>
+          </Table>
         )}
       </Card>
 
-      <Card className="mt-6">
+      <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Download className="size-4 text-primary" /> CSV-Exporte
-          </CardTitle>
-          <CardDescription>Die Exporte berücksichtigen Schuljahr und Filter dieser Seite. Die Dateien öffnen sich direkt in Excel oder LibreOffice.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {exports.map((x) => (
-            <a key={x.kind} href={`/api/export/${x.kind}?${qs}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              <Download /> {x.label}
-            </a>
-          ))}
-          {isAdmin && (
-            <Link href="/admin/zertifikate" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              <Award /> Zu den Zertifikaten
+          <CardTitle>Stunden und Anwesenheit je Schüler</CardTitle>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Link href={`/auswertungen?${q}`} className={buttonVariants({ size: "sm", variant: filter ? "ghost" : "secondary" })}>
+              Alle ({totals.length})
             </Link>
-          )}
-        </CardContent>
+            {lights.map(({ l, n }) => (
+              <Link key={l} href={`/auswertungen?${q}&ampel=${l}`} className={buttonVariants({ size: "sm", variant: filter === l ? "secondary" : "ghost" })}>
+                {LIGHT_LABELS[l]} ({n})
+              </Link>
+            ))}
+          </div>
+        </CardHeader>
+        <Table>
+          <THead>
+            <TR>
+              <TH>Name</TH>
+              <TH className="hidden sm:table-cell">Klasse</TH>
+              <TH>Absolviert</TH>
+              <TH className="hidden md:table-cell">Offen</TH>
+              <TH>Quote</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {shown.map((t) => (
+              <TR key={t.id}>
+                <TD>
+                  <Link href={`/benutzer/${t.id}`} className="font-medium hover:text-primary">
+                    {t.lastName}, {t.firstName}
+                  </Link>
+                </TD>
+                <TD className="hidden sm:table-cell">{t.className ?? "–"}</TD>
+                <TD className="tabular">{formatHours(t.completedMinutes)}</TD>
+                <TD className="tabular hidden md:table-cell">{formatHours(t.openMinutes)}</TD>
+                <TD>
+                  <LightBadge light={t.light} quota={t.quota} />
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
       </Card>
     </>
   );

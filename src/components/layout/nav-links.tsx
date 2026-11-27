@@ -2,28 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Award, BarChart3, BookOpen, CalendarDays, ClipboardCheck, Clock, Compass, GraduationCap,
-  LayoutDashboard, ListChecks, Settings, UserCircle, Users, UsersRound,
-} from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, LayoutDashboard, ListChecks, UserCircle, Users } from "lucide-react";
 import type { NavIcon, NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, React.ComponentType<{ className?: string }>> = {
   dashboard: LayoutDashboard,
-  calendar: CalendarDays,
   modules: BookOpen,
-  students: GraduationCap,
-  teachers: UsersRound,
-  enrollments: ListChecks,
-  attendance: ClipboardCheck,
-  reports: BarChart3,
-  certificates: Award,
-  settings: Settings,
-  discover: Compass,
-  hours: Clock,
-  profile: UserCircle,
+  mine: ListChecks,
   users: Users,
+  calendar: CalendarDays,
+  reports: BarChart3,
+  profile: UserCircle,
 };
 
 export function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
@@ -33,22 +23,6 @@ export function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?:
       {items.map((item) => {
         const Icon = ICONS[item.icon];
         const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
-        if (item.phase) {
-          return (
-            <li key={item.href}>
-              <span
-                className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-muted/60"
-                title={`Wird in Phase ${item.phase} umgesetzt`}
-              >
-                <Icon className="size-[18px] shrink-0" />
-                <span className="flex-1 truncate">{item.label}</span>
-                <span className="rounded-md border px-1.5 text-[10px] font-medium uppercase tracking-wide">
-                  P{item.phase}
-                </span>
-              </span>
-            </li>
-          );
-        }
         return (
           <li key={item.href}>
             <Link

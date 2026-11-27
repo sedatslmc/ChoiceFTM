@@ -6,7 +6,7 @@ import { col } from "@/db/sql";
 
 describe("col", () => {
   const db = drizzle({} as never, { schema });
-  const { modules: m, moduleSessions: s } = schema;
+  const { modules: m, sessions: s } = schema;
 
   it("qualifiziert äußere Spalten in korrelierten Unterabfragen", () => {
     const q = db

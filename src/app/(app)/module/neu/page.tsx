@@ -1,45 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { requirePermission } from "@/lib/auth/session";
-import { loadModuleFormOptions } from "@/lib/services/modules";
-import { createModuleAction } from "@/server/module-actions";
-import { PageHeader } from "@/components/ui/page-header";
+import { requireUser } from "@/lib/auth/session";
+import { getActiveYear } from "@/lib/data";
 import { Alert } from "@/components/ui/alert";
-import { ModuleForm } from "@/components/modules/module-form";
+import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { ModuleForm } from "../module-form";
+import { teacherOptions } from "../teachers";
 
 export const metadata: Metadata = { title: "Neues Modul" };
 
 export default async function NewModulePage() {
-  const user = await requirePermission("modules.createOwn");
-  const isAdmin = user.role === "ADMIN";
-  const options = await loadModuleFormOptions();
-  const defaultYear = options.schoolYears.find((y) => y.status === "ACTIVE") ?? options.schoolYears[0];
-
+  const user = await requireUser("ADMIN", "TEACHER");
+  const year = await getActiveYear();
   return (
-    <div className="mx-auto max-w-4xl">
-      <Link href="/module" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Alle Module
-      </Link>
-      <PageHeader
-        title="Neues Modul"
-        description={
-          isAdmin
-            ? "Termine werden aus Rhythmus, Zeitraum und Dauer automatisch erzeugt und lassen sich danach einzeln anpassen."
-            : "Das Modul wird als Entwurf gespeichert. Die Administration prüft und veröffentlicht es."
-        }
-      />
-      {options.schoolYears.length === 0 ? (
-        <Alert tone="warning">Es gibt noch kein offenes Schuljahr. Bitte zuerst ein Schuljahr anlegen.</Alert>
+    <>
+      <PageHeader title="Neues Modul" description={year ? `Schuljahr ${year.name}` : undefined} />
+      {!year ? (
+        <Alert tone="warning">
+          Es gibt noch kein Schuljahr.{" "}
+          {user.role === "ADMIN" ? <Link href="/schuljahre/neu" className="underline">Jetzt anlegen</Link> : "Bitte wende dich an die Administration."}
+        </Alert>
       ) : (
-        <ModuleForm
-          action={createModuleAction}
-          mode="create"
-          isAdmin={isAdmin}
-          defaults={{ schoolYearId: defaultYear?.id, supervisorIds: isAdmin ? [] : [user.id], leadSupervisorId: isAdmin ? undefined : user.id }}
-          {...options}
-        />
+        <Card className="max-w-4xl">
+          <CardContent className="pt-6 sm:pt-6">
+            <ModuleForm teachers={user.role === "ADMIN" ? await teacherOptions() : undefined} />
+          </CardContent>
+        </Card>
       )}
-    </div>
+    </>
   );
 }

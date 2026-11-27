@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { setupAction } from "@/server/setup-actions";
+import { setupAction } from "@/server/auth-actions";
 import { Alert } from "@/components/ui/alert";
 import { Field, Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";

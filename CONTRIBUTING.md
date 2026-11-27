@@ -3,7 +3,7 @@
 ## Ablauf
 
 1. Aktuellen Stand holen: `git checkout main && git pull`
-2. Branch anlegen: `phase-N-kurzbeschreibung` für Roadmap-Phasen, sonst `feature/…`, `fix/…` oder `docs/…`
+2. Branch anlegen: `feature/…`, `fix/…` oder `docs/…`
 3. Änderungen umsetzen, dabei:
    - `npm run lint`, `npm run typecheck` und `npm test` müssen grün sein; bei Änderungen an Seiten oder Abläufen zusätzlich `npm run test:e2e` (läuft auch in der CI)
    - neue Geschäftslogik bekommt Tests in `tests/`
@@ -12,15 +12,14 @@
 ## Konventionen
 
 - **Sprache:** Oberfläche, Dokumentation und Commit-Beschreibungen auf Deutsch; Code-Bezeichner (Variablen, Funktionen, Datenbankfelder) auf Englisch.
-- **URLs** sind deutsch (`/admin/benutzer`, `/passwort-vergessen`).
+- **URLs** sind deutsch (`/benutzer`, `/meine-module`).
 - **Datenbankzugriff** über `getDb()` aus `@/db` (Drizzle).
 - **Zeitdauern** werden in Minuten gespeichert (`…Minutes`), Stundenziele in ganzen Stunden (`…Hours`). Umrechnung nur in der Anzeige (`src/lib/utils.ts`).
 - **Berechtigungen** werden ausschließlich serverseitig geprüft:
-  - Seiten: `requireUser()` / `requirePermission("…")`
-  - Server Actions: `assertPermission("…")` und bei Objekten zusätzlich `canManageModule` / `canViewStudentData`
-  - Neue Berechtigungen werden in `src/lib/auth/permissions.ts` ergänzt.
+  - Seiten: `requireUser("ADMIN", …)` (leitet um)
+  - Server Actions und API-Routen: `assertUser("ADMIN", …)` (wirft) und bei Modulen zusätzlich `canManageModule`
+- **Rechenregeln** (Stunden, Quote, Ampel, Anmeldezeitraum, Termine) stehen ausschließlich in `src/lib/rules.ts`.
 - **Server Actions** liegen in `src/server/`. Hilfsfunktionen, die nicht vom Browser aufrufbar sein dürfen, gehören **nicht** in eine `"use server"`-Datei, sondern nach `src/lib/` (mit `import "server-only"`).
-- **Wichtige Änderungen** werden mit `audit({...})` protokolliert.
 - **UI:** vorhandene Komponenten aus `src/components/ui` verwenden; Farben nur über die Design-Tokens (`bg-surface`, `text-muted-foreground`, `bg-success-soft` …), damit der Dunkelmodus funktioniert.
 
 ## Datenbankänderungen

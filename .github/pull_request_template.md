@@ -1,6 +1,6 @@
 ## Worum geht es?
 
-<!-- Kurze Beschreibung der Änderung und der zugehörigen Roadmap-Phase -->
+<!-- Kurze Beschreibung der Änderung -->
 
 ## Änderungen
 

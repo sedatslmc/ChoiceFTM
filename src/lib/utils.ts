@@ -18,24 +18,24 @@ export function formatHours(minutes: number): string {
   return `${minutesToHours(minutes).toLocaleString(LOCALE, { maximumFractionDigits: 2 })} h`;
 }
 
-export function formatDate(date: Date | string | null | undefined): string {
+export function formatDate(date: Date | string | number | null | undefined): string {
   if (!date) return "–";
   return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: TIME_ZONE }).format(new Date(date));
 }
 
-export function formatDateTime(date: Date | string | null | undefined): string {
+export function formatDateTime(date: Date | string | number | null | undefined): string {
   if (!date) return "–";
   return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(
     new Date(date),
   );
 }
 
-export function formatTime(date: Date | string): string {
+export function formatTime(date: Date | string | number): string {
   return new Intl.DateTimeFormat(LOCALE, { timeStyle: "short", timeZone: TIME_ZONE }).format(new Date(date));
 }
 
 /** z. B. "Di., 15.09.2026" */
-export function formatDayShort(date: Date | string): string {
+export function formatDayShort(date: Date | string | number): string {
   return new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: TIME_ZONE }).format(
     new Date(date),
   );
