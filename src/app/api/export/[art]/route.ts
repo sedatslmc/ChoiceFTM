@@ -83,7 +83,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
         break;
       }
       case "anwesenheit": {
-        headers = ["Modul-Nr.", "Modul", "Datum", "Uhrzeit", "Dauer (min)", "Nachname", "Vorname", "Klasse", "Status"];
+        headers = ["Modul-Nr.", "Modul", "Datum", "Von", "Bis", "Dauer (min)", "Nachname", "Vorname", "Klasse", "Status"];
         const filter = mod ? sql`m.id = ${mod.id}` : sql`m.school_year_id = ${year.id}`;
         const data = await getDb().all<{
           number: number; title: string; startsAt: number; duration: number; lastName: string; firstName: string; className: string | null; present: number | null;
@@ -99,7 +99,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
           ORDER BY m.number, s.starts_at, u.last_name, u.first_name`);
         rows = data.map((r) => {
           const { day, time } = utcToZoned(new Date(r.startsAt));
-          return [r.number, r.title, day, time, r.duration, r.lastName, r.firstName, r.className, r.present === null ? "nicht erfasst" : r.present ? "anwesend" : "abwesend"];
+          return [r.number, r.title, day, time, utcToZoned(new Date(r.startsAt + r.duration * 60000)).time, r.duration, r.lastName, r.firstName, r.className, r.present === null ? "nicht erfasst" : r.present ? "anwesend" : "abwesend"];
         });
         break;
       }

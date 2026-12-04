@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { ArrowRight, Radio } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { enrollmentStats, moduleParticipants, type LiveSession } from "@/lib/data";
-import { formatHours, formatTime } from "@/lib/utils";
+import { formatHours, formatTimeRange } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -22,7 +22,6 @@ export async function LivePanel({ session, yearId }: { session: LiveSession; yea
   ]);
   const byStudent = new Map(records.map((r) => [r.studentId, r.present]));
   const statsBy = new Map(stats.map((s) => [s.studentId, s]));
-  const end = session.startsAt + session.durationMinutes * 60000;
   const started = Date.now() >= session.startsAt;
   const present = records.filter((r) => r.present).length;
 
@@ -34,7 +33,7 @@ export async function LivePanel({ session, yearId }: { session: LiveSession; yea
         </Badge>
         <span className="font-semibold">{session.title}</span>
         <span className="text-sm text-muted-foreground">
-          {formatTime(session.startsAt)} – {formatTime(end)}
+          {formatTimeRange(session.startsAt, session.durationMinutes)}
           {session.location ? ` · ${session.location}` : ""}
         </span>
         <Link href={`/module/${session.moduleId}`} className={buttonVariants({ size: "sm", variant: "ghost", className: "ml-auto" })}>

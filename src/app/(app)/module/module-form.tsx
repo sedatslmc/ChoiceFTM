@@ -144,11 +144,11 @@ export function ModuleForm({ module, teachers, canChooseTeacher, selfId }: { mod
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Uhrzeit" htmlFor="time" error={e.time}>
-              <Input id="time" name="time" type="time" defaultValue={val("time", "14:00")} required />
+            <Field label="Von" htmlFor="time" error={e.time}>
+              <Input id="time" name="time" type="time" step={300} defaultValue={val("time", "14:00")} required />
             </Field>
-            <Field label="Dauer in Minuten" htmlFor="durationMinutes" error={e.durationMinutes}>
-              <Input id="durationMinutes" name="durationMinutes" type="number" min={5} step={5} defaultValue={val("durationMinutes", 90)} required />
+            <Field label="Bis" htmlFor="endTime" error={e.endTime}>
+              <Input id="endTime" name="endTime" type="time" step={300} defaultValue={val("endTime", "15:30")} required />
             </Field>
           </div>
           {schedule === "CUSTOM" && (

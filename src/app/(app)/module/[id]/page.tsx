@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth/session";
 import { enrollmentStats, getModule, moduleParticipants, moduleSessions } from "@/lib/data";
 import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
 import { todayInSchool, utcToZoned } from "@/lib/time";
-import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, fullName } from "@/lib/utils";
+import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
 import { deleteSessionAction, staffUnenrollAction } from "@/server/module-actions";
 import { ActionButton } from "@/components/app/action-button";
 import { LightBadge, RegistrationBadge } from "@/components/app/badges";
@@ -154,7 +154,7 @@ export default async function ModulePage({
                       <TR key={s.id}>
                         <TD className="whitespace-nowrap">{formatDayShort(new Date(s.startsAt))}</TD>
                         <TD className="whitespace-nowrap text-muted-foreground">
-                          {formatTime(new Date(s.startsAt))} · {s.durationMinutes} min
+                          {formatTimeRange(s.startsAt, s.durationMinutes)}
                         </TD>
                         {manage && (
                           <TD>
@@ -201,7 +201,11 @@ export default async function ModulePage({
                   + Termin hinzufügen
                 </summary>
                 <div className="px-5 pb-5 sm:px-6">
-                  <AddSessionForm moduleId={mod.id} defaultDuration={sessions[0]?.durationMinutes ?? 90} />
+                  <AddSessionForm
+                    moduleId={mod.id}
+                    defaultFrom={sessions[0] ? formatTime(sessions[0].startsAt) : "14:00"}
+                    defaultTo={sessions[0] ? formatTime(sessions[0].startsAt + sessions[0].durationMinutes * 60000) : "15:30"}
+                  />
                 </div>
               </details>
             )}

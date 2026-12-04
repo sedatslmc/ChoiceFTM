@@ -6,7 +6,7 @@ import { FormMessage } from "@/components/app/form-message";
 import { Field, Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 
-export function AddSessionForm({ moduleId, defaultDuration }: { moduleId: string; defaultDuration: number }) {
+export function AddSessionForm({ moduleId, defaultFrom, defaultTo }: { moduleId: string; defaultFrom: string; defaultTo: string }) {
   const [state, action] = useActionState(addSessionAction, {});
   const e = state.errors ?? {};
   return (
@@ -17,11 +17,11 @@ export function AddSessionForm({ moduleId, defaultDuration }: { moduleId: string
         <Field label="Datum" htmlFor="day" error={e.day} className="col-span-2 sm:col-span-1">
           <Input id="day" name="day" type="date" required />
         </Field>
-        <Field label="Uhrzeit" htmlFor="time" error={e.time}>
-          <Input id="time" name="time" type="time" defaultValue="14:00" required />
+        <Field label="Von" htmlFor="time" error={e.time}>
+          <Input id="time" name="time" type="time" step={300} defaultValue={defaultFrom} required />
         </Field>
-        <Field label="Minuten" htmlFor="durationMinutes" error={e.durationMinutes}>
-          <Input id="durationMinutes" name="durationMinutes" type="number" min={5} step={5} defaultValue={defaultDuration} required />
+        <Field label="Bis" htmlFor="endTime" error={e.endTime}>
+          <Input id="endTime" name="endTime" type="time" step={300} defaultValue={defaultTo} required />
         </Field>
         <SubmitButton variant="secondary" className="col-span-2 sm:col-span-1">
           Termin hinzufügen

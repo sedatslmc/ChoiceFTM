@@ -8,6 +8,7 @@
  *   Ampel               = grün ab 80 %, gelb ab 60 %, rot darunter, neutral ohne Termin
  *   Erfolgreich         = Modul abgeschlossen und Quote ≥ 80 %
  *   Anmeldung           = jederzeit, außer die Lehrperson setzt einen Zeitraum
+ *   Termindauer         = Uhrzeit "bis" − Uhrzeit "von" (gespeichert in Minuten)
  *
  * "Stattgefunden" heißt: Für den Termin ist die Anwesenheit des Schülers erfasst.
  */
@@ -163,6 +164,12 @@ export function parseDates(input: string): { dates: string[]; invalid: string[] 
     (ok ? dates : invalid).push(ok ? iso : raw);
   }
   return { dates, invalid };
+}
+
+/** Minuten zwischen zwei Uhrzeiten HH:MM am selben Tag (negativ, wenn "bis" vor "von" liegt). */
+export function minutesBetween(from: string, to: string): number {
+  const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return m(to) - m(from);
 }
 
 // Live-Termin ─────────────────────────────────────────────────────────────────

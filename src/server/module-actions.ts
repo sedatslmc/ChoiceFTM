@@ -9,7 +9,7 @@ import { SCHEDULES } from "@/db/schema";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, nextModuleNumber } from "@/lib/data";
-import { canEnroll, canWithdraw, checkSeat, parseDates, planSessions, semester2Start } from "@/lib/rules";
+import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
 import { addDays, todayInSchool, utcToZoned, zonedToUtc } from "@/lib/time";
 import { daySchema, formValues, intSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
 
@@ -61,11 +61,15 @@ const moduleSchema = z
     message: "Das Ende der Anmeldung muss nach dem Beginn liegen.",
   });
 
-const planSchema = z.object({
-  time: timeSchema,
-  durationMinutes: intSchema("Dauer", 5, 600),
-  dates: z.string().optional(),
-});
+/** Von-bis-Uhrzeit eines Termins → Beginn und Dauer in Minuten. */
+const timeRangeShape = { time: timeSchema, endTime: timeSchema };
+function withDuration<T extends { time: string; endTime: string }>(schema: z.ZodType<T>) {
+  return schema
+    .refine((d) => minutesBetween(d.time, d.endTime) >= 5, { path: ["endTime"], message: "„Bis“ muss nach „Von“ liegen." })
+    .transform((d) => ({ ...d, durationMinutes: minutesBetween(d.time, d.endTime) }));
+}
+
+const planSchema = withDuration(z.object({ ...timeRangeShape, dates: z.string().optional() }));
 
 async function loadManagedModule(user: SessionUser, moduleId: string) {
   const mod = await getDb().query.modules.findFirst({ where: eq(schema.modules.id, moduleId) });
@@ -160,9 +164,7 @@ export async function deleteModuleAction(moduleId: string): Promise<void> {
 export async function addSessionAction(_: ActionState, formData: FormData): Promise<ActionState> {
   const user = await assertUser("ADMIN", "TEACHER");
   const mod = await loadManagedModule(user, String(formData.get("moduleId")));
-  const parsed = z
-    .object({ day: daySchema("Datum"), time: timeSchema, durationMinutes: intSchema("Dauer", 5, 600) })
-    .safeParse(Object.fromEntries(formData));
+  const parsed = withDuration(z.object({ day: daySchema("Datum"), ...timeRangeShape })).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
   await getDb()
     .insert(schema.sessions)
