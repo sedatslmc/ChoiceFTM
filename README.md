@@ -7,9 +7,11 @@ Digitale Verwaltung schulischer Wahlmodule: Module anbieten, Schüler anmelden, 
 ## Funktionen
 
 - **Drei Rollen:** Administrator, Lehrperson, Schüler, jeweils mit eigenem Dashboard
-- **Schuljahre** mit Stundenziel (Standard 175 h) und Anmeldezeitraum; ältere Jahre bleiben als Historie
+- **Schuljahre** mit Stundenziel (Standard 175 h) und zwei Semestern; ältere Jahre bleiben als Historie
+- **Selbstregistrierung** für Schüler mit der Schul-E-Mail (vorname.nachname@student.htldornbirn.at)
 - **Module** mit eindeutiger Nummer, Lehrperson oder externem Partner, Ort, Kontakt, Kosten, 6 bis 36 Plätzen; Termine einmalig, wöchentlich oder an individuellen Daten
-- **Anmeldung** im Anmeldezeitraum mit automatischer Platzprüfung; danach ändert nur der Administrator
+- **Anmeldung** pro Semester, grundsätzlich jederzeit, optional mit Zeitraum der Lehrperson, mit automatischer Platzprüfung
+- **Lehrpersonen** verwalten ihre Module selbst (auch mit 2. Lehrperson), tragen Schüler ein und sehen bei laufendem Termin automatisch die **Live-Ansicht** zur Anwesenheit
 - **Anwesenheit** je Termin: Anwesend oder Abwesend
 - **Stundenberechnung:** absolvierte und offene Stunden, Anwesenheitsquote, Ampel (grün ab 80 %, gelb ab 60 %, rot darunter)
 - **Zertifikate** als PDF für Module mit mindestens 80 % Anwesenheit

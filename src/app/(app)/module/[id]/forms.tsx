@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { addSessionAction, adminEnrollAction } from "@/server/module-actions";
+import { addSessionAction, staffEnrollAction } from "@/server/module-actions";
 import { FormMessage } from "@/components/app/form-message";
 import { Field, Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -31,8 +31,8 @@ export function AddSessionForm({ moduleId, defaultDuration }: { moduleId: string
   );
 }
 
-export function AdminEnrollForm({ moduleId, students }: { moduleId: string; students: { id: string; label: string }[] }) {
-  const [state, action] = useActionState(adminEnrollAction, {});
+export function StaffEnrollForm({ moduleId, students }: { moduleId: string; students: { id: string; label: string }[] }) {
+  const [state, action] = useActionState(staffEnrollAction, {});
   return (
     <form action={action} className="space-y-3">
       <FormMessage state={state} />

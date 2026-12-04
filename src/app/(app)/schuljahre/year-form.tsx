@@ -8,7 +8,7 @@ import { Checkbox, Field, Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 
-export function YearForm({ year, localTimes }: { year?: SchoolYear; localTimes: { start: string; end: string } }) {
+export function YearForm({ year }: { year?: SchoolYear }) {
   const [state, action] = useActionState(saveSchoolYearAction, {});
   const e = state.errors ?? {};
   const v = state.values ?? {};
@@ -31,25 +31,18 @@ export function YearForm({ year, localTimes }: { year?: SchoolYear; localTimes: 
           <Input id="endDate" name="endDate" type="date" defaultValue={val("endDate", year?.endDate)} required />
         </Field>
       </div>
-      <fieldset className="space-y-3 rounded-xl border p-4">
-        <legend className="px-1 text-sm font-medium">Anmeldezeitraum für Schüler</legend>
-        <p className="text-xs text-muted-foreground">
-          In diesem Zeitraum können sich Schüler selbst an- und abmelden. Danach ändert nur noch die Administration die Anmeldungen.
-          Leer lassen, wenn die Anmeldung noch nicht freigeschaltet ist.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Von" htmlFor="registrationStart" error={e.registrationStart}>
-            <Input id="registrationStart" name="registrationStart" type="datetime-local" defaultValue={val("registrationStart", localTimes.start)} />
-          </Field>
-          <Field label="Bis" htmlFor="registrationEnd" error={e.registrationEnd}>
-            <Input id="registrationEnd" name="registrationEnd" type="datetime-local" defaultValue={val("registrationEnd", localTimes.end)} />
-          </Field>
-        </div>
-      </fieldset>
+      <Field
+        label="Beginn des 2. Semesters (optional)"
+        htmlFor="semester2Start"
+        error={e.semester2Start}
+        hint="Module, die ab diesem Tag beginnen, gehören zum 2. Semester. Leer = Mitte des Schuljahres."
+      >
+        <Input id="semester2Start" name="semester2Start" type="date" defaultValue={val("semester2Start", year?.semester2Start ?? undefined)} className="sm:max-w-xs" />
+      </Field>
       <Checkbox
         name="active"
         label="Aktives Schuljahr"
-        hint="Neue Module, Dashboards und Anmeldungen beziehen sich auf das aktive Schuljahr. Ältere bleiben als Historie erhalten."
+        hint="Neue Module und die Übersichten beziehen sich auf das aktive Schuljahr. Ältere bleiben als Historie erhalten."
         defaultChecked={v.active ? v.active === "on" : (year?.active ?? true)}
       />
       <SubmitButton pendingText="Speichern …">{year ? "Speichern" : "Schuljahr anlegen"}</SubmitButton>

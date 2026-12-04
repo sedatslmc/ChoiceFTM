@@ -13,7 +13,7 @@ Cloudflare baut und veröffentlicht die App bei jedem Merge auf `main` selbst.
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
 
-Beim ersten Deployment legt Wrangler die D1-Datenbank **`choiceftm-v2`** automatisch an (Standort EU). Das Schema richtet die App beim ersten Aufruf selbst ein (`src/db/migrate.ts`), spätere Migrationen ebenso.
+Datenbankänderungen kommen als Migrationen (`drizzle/`), die die App beim ersten Aufruf nach dem Deployment selbst anwendet; vorhandene Daten bleiben dabei erhalten. Beim ersten Deployment legt Wrangler die D1-Datenbank **`choiceftm-v2`** automatisch an (Standort EU). Das Schema richtet die App beim ersten Aufruf selbst ein (`src/db/migrate.ts`), spätere Migrationen ebenso.
 
 > Die frühere Datenbank `choiceftm` (vor dem schlanken Neuaufbau) wird nicht mehr verwendet und bleibt unverändert erhalten. Sie kann im Dashboard unter *Storage & Databases → D1* gelöscht werden, sobald sie nicht mehr gebraucht wird.
 
@@ -23,10 +23,10 @@ Falls die Datenbank nicht automatisch angelegt werden kann, im Dashboard unter *
 
 ## Erste Schritte nach der Einrichtung
 
-1. **Schuljahr** anlegen (Stundenziel, Anmeldezeitraum, „aktiv“).
-2. **Lehrpersonen** und **Schüler** anlegen (Schüler auch mehrere auf einmal, z. B. aus Excel kopiert) und die Startpasswörter weitergeben.
+1. **Schuljahr** anlegen (Stundenziel, optional Beginn des 2. Semesters, „aktiv“).
+2. **Lehrpersonen** anlegen. **Schüler** registrieren sich selbst unter `/registrieren` mit ihrer Schul-E-Mail.
 3. **Module** anlegen (Admin oder Lehrperson); die Termine werden dabei erzeugt.
-4. Anmeldung öffnen. Schüler melden sich an, Lehrpersonen erfassen die Anwesenheit.
+4. Schüler melden sich an (grundsätzlich jederzeit), Lehrpersonen erfassen die Anwesenheit in der Live-Ansicht.
 
 ## Laufender Betrieb
 

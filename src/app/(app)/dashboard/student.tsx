@@ -3,8 +3,9 @@ import { Award } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
 import { enrollmentStats, upcomingSessions } from "@/lib/data";
-import { openMinutes, quota, registrationStatus, trafficLight } from "@/lib/rules";
-import { formatDateTime, formatHours, progressPercent } from "@/lib/utils";
+import { openMinutes, quota, semesterOf, trafficLight } from "@/lib/rules";
+import { formatHours, progressPercent } from "@/lib/utils";
+import { todayInSchool } from "@/lib/time";
 import { LightBadge } from "@/components/app/badges";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,17 +25,16 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
   const planned = stats.reduce((s, r) => s + r.plannedMinutes, 0);
   const q = quota(completed, held);
   const pct = progressPercent(completed, year.targetHours * 60);
-  const regOpen = registrationStatus(year) === "open";
+  const semester = semesterOf(todayInSchool(), year);
   const missing = year.targetHours * 60 - planned;
 
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold tracking-tight">Hallo {user.firstName}</h1>
 
-      {regOpen && (
+      {missing > 0 && (
         <Alert tone="info" className="mb-6">
-          Die Anmeldung ist offen bis {formatDateTime(year.registrationEnd)}.
-          {missing > 0 ? ` Dir fehlen noch ${formatHours(missing)} an gebuchten Modulen.` : " Du hast genug Module gebucht."}{" "}
+          Dir fehlen noch {formatHours(missing)} an gebuchten Modulen. Du bist im {semester}. Semester.{" "}
           <Link href="/module" className="font-medium underline">
             Module wählen
           </Link>
@@ -78,7 +78,7 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
                   <Link href={`/module/${s.moduleId}`} className="min-w-0 hover:text-primary">
                     <span className="block truncate text-sm font-medium">{s.title}</span>
                     <span className="text-xs text-muted-foreground">
-                      {formatHours(s.presentMinutes)} besucht von {formatHours(s.plannedMinutes)}
+                      {semesterOf(s.startDate, year)}. Semester · {formatHours(s.presentMinutes)} besucht von {formatHours(s.plannedMinutes)}
                     </span>
                   </Link>
                   <span className="flex items-center gap-2">

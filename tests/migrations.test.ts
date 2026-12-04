@@ -7,3 +7,29 @@ describe("gebündelte Migrationen", () => {
     expect(MIGRATIONS).toEqual(readMigrations());
   });
 });
+
+describe("Migrationen erhalten bestehende Daten", async () => {
+  const { default: Database } = await import("better-sqlite3");
+  it("Schuljahre, Module, Anmeldungen und Anwesenheit bleiben nach allen Migrationen erhalten", () => {
+    const db = new Database(":memory:");
+    db.pragma("foreign_keys = ON");
+    const [first, ...rest] = readMigrations();
+    const run = (sql: string) => sql.split("--> statement-breakpoint").forEach((s) => db.exec(s));
+    run(first!.sql);
+    db.exec(`
+      INSERT INTO users (id, email, first_name, last_name, role, password_hash, login_key) VALUES
+        ('t', 't@x', 'T', 'L', 'TEACHER', 'h', 'k'), ('s', 's@x', 'S', 'S', 'STUDENT', 'h', 'k');
+      INSERT INTO school_years (id, name, start_date, end_date, registration_start, registration_end, active)
+        VALUES ('y', '2026/27', '2026-09-01', '2027-07-01', 1, 2, 1);
+      INSERT INTO modules (id, number, school_year_id, teacher_id, title, start_date, end_date) VALUES ('m', 1, 'y', 't', 'Fußball', '2026-10-01', '2026-12-01');
+      INSERT INTO sessions (id, module_id, starts_at, duration_minutes) VALUES ('x', 'm', 1000, 90);
+      INSERT INTO enrollments (id, student_id, module_id) VALUES ('e', 's', 'm');
+      INSERT INTO attendances (session_id, student_id, present) VALUES ('x', 's', 1);
+    `);
+    for (const m of rest) run(m.sql);
+    expect(db.prepare("SELECT name, semester2_start FROM school_years").get()).toEqual({ name: "2026/27", semester2_start: null });
+    expect(db.prepare("SELECT title, co_teacher_id, registration_start FROM modules").get()).toEqual({ title: "Fußball", co_teacher_id: null, registration_start: null });
+    expect(db.prepare("SELECT count(*) AS n FROM enrollments").get()).toEqual({ n: 1 });
+    expect(db.prepare("SELECT present FROM attendances").get()).toEqual({ present: 1 });
+  });
+});

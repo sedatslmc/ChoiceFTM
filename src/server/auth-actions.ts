@@ -9,6 +9,7 @@ import { hashPassword, verifyDummyPassword, verifyPassword } from "@/lib/auth/pa
 import { assertUser, endLogin, startLogin } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { needsSetup } from "@/lib/setup";
+import { isStudentEmail, STUDENT_EMAIL_DOMAIN } from "@/lib/student-email";
 import { emailSchema, formValues, nameSchema, passwordSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
 
 const MAX_FAILED = 5;
@@ -110,4 +111,38 @@ export async function changePasswordAction(_: ActionState, formData: FormData): 
     .where(eq(schema.users.id, me.id));
   await startLogin({ id: me.id, loginKey });
   return { ok: true, message: "Passwort geändert. Andere Geräte wurden abgemeldet." };
+}
+
+/**
+ * Selbstregistrierung für Schüler: nur mit Schul-E-Mail-Adresse, Name wird aus der Adresse
+ * übernommen (im Formular änderbar), eigenes Passwort. Danach direkt angemeldet.
+ */
+export async function registerAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z
+    .object({
+      email: emailSchema.refine(isStudentEmail, `Bitte deine Schul-E-Mail-Adresse verwenden (vorname.nachname@${STUDENT_EMAIL_DOMAIN}).`),
+      firstName: nameSchema("Vorname"),
+      lastName: nameSchema("Nachname"),
+      className: z.string().trim().max(20).optional().transform((v) => v || null),
+      password: passwordSchema,
+      confirm: z.string(),
+    })
+    .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Die Passwörter stimmen nicht überein." })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
+
+  await ensureSchema();
+  const db = getDb();
+  const { confirm: _c, password, ...data } = parsed.data;
+  void _c;
+  if (await db.query.users.findFirst({ where: eq(schema.users.email, data.email) }))
+    return { errors: { email: "Für diese Adresse gibt es schon ein Konto. Bitte melde dich an." }, values: formValues(formData) };
+  const [user] = await db
+    .insert(schema.users)
+    .values({ ...data, role: "STUDENT", passwordHash: await hashPassword(password) })
+    .onConflictDoNothing()
+    .returning();
+  if (!user) return { errors: { email: "Für diese Adresse gibt es schon ein Konto. Bitte melde dich an." }, values: formValues(formData) };
+  await startLogin(user);
+  redirect("/dashboard");
 }

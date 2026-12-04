@@ -7,6 +7,7 @@
  *   Anwesenheitsquote   = besuchte Stunden ÷ stattgefundene Modulstunden × 100
  *   Ampel               = grün ab 80 %, gelb ab 60 %, rot darunter, neutral ohne Termin
  *   Erfolgreich         = Modul abgeschlossen und Quote ≥ 80 %
+ *   Anmeldung           = jederzeit, außer die Lehrperson setzt einen Zeitraum
  *
  * "Stattgefunden" heißt: Für den Termin ist die Anwesenheit des Schülers erfasst.
  */
@@ -58,31 +59,61 @@ export function insufficientlyAssigned(plannedMinutes: number, targetHours: numb
   return plannedMinutes < targetHours * 60;
 }
 
-// Anmeldezeitraum ─────────────────────────────────────────────────────────────
+// Semester ──────────────────────────────────────────────────────────────────
 
-export type RegistrationWindow = { registrationStart: number | null; registrationEnd: number | null };
-export type RegistrationStatus = "not-set" | "upcoming" | "open" | "closed";
+export type Semester = 1 | 2;
 
-export function registrationStatus(w: RegistrationWindow, now = Date.now()): RegistrationStatus {
-  if (w.registrationStart === null || w.registrationEnd === null) return "not-set";
-  if (now < w.registrationStart) return "upcoming";
-  if (now > w.registrationEnd) return "closed";
+/** Beginn des 2. Semesters: eingestellt oder die Mitte des Schuljahres. */
+export function semester2Start(year: { startDate: string; endDate: string; semester2Start: string | null }): string {
+  if (year.semester2Start) return year.semester2Start;
+  const a = Date.parse(year.startDate);
+  const b = Date.parse(year.endDate);
+  return new Date(a + Math.round((b - a) / 2 / 86400000) * 86400000).toISOString().slice(0, 10);
+}
+
+/** Semester eines Moduls (nach seinem Beginn) bzw. eines Tages. */
+export function semesterOf(day: string, year: { startDate: string; endDate: string; semester2Start: string | null }): Semester {
+  return day >= semester2Start(year) ? 2 : 1;
+}
+
+// Anmeldung ───────────────────────────────────────────────────────────────────
+
+/**
+ * Anmeldung zu einem Modul:
+ *  - Ohne Zeitraum der Lehrperson jederzeit möglich, solange das Modul nicht vorbei ist.
+ *  - Mit Zeitraum nur innerhalb dieses Zeitraums.
+ *  - Abmelden geht ebenso, aber nur, solange für den Schüler noch keine Anwesenheit erfasst ist.
+ * Lehrpersonen und Administratoren dürfen immer ein- und austragen (prüft der Aufrufer).
+ */
+export type RegistrationRule = {
+  /** Letzter Tag des Moduls (JJJJ-MM-TT) */
+  endDate: string;
+  registrationStart: number | null;
+  registrationEnd: number | null;
+};
+export type RegistrationStatus = "open" | "upcoming" | "closed" | "ended";
+
+export function registrationStatus(m: RegistrationRule, today: string, now = Date.now()): RegistrationStatus {
+  if (m.endDate < today) return "ended";
+  if (m.registrationStart !== null && now < m.registrationStart) return "upcoming";
+  if (m.registrationEnd !== null && now > m.registrationEnd) return "closed";
   return "open";
 }
 
 export const REGISTRATION_LABELS: Record<RegistrationStatus, string> = {
-  "not-set": "Nicht freigeschaltet",
-  upcoming: "Beginnt bald",
-  open: "Geöffnet",
-  closed: "Geschlossen",
+  open: "Anmeldung offen",
+  upcoming: "Anmeldung beginnt bald",
+  closed: "Anmeldung geschlossen",
+  ended: "Beendet",
 };
 
-/**
- * Darf sich ein Schüler jetzt an- oder abmelden? Nur im Anmeldezeitraum.
- * Administratoren dürfen immer ändern (das prüft der Aufrufer).
- */
-export function canStudentChange(w: RegistrationWindow, now = Date.now()): boolean {
-  return registrationStatus(w, now) === "open";
+export function canEnroll(m: RegistrationRule, today: string, now = Date.now()): boolean {
+  return registrationStatus(m, today, now) === "open";
+}
+
+/** Abmelden: Anmeldung offen und noch keine Anwesenheit erfasst. */
+export function canWithdraw(m: RegistrationRule, today: string, hasAttendance: boolean, now = Date.now()): boolean {
+  return canEnroll(m, today, now) && !hasAttendance;
 }
 
 export type SeatCheck = { ok: true } | { ok: false; reason: string };
@@ -132,4 +163,13 @@ export function parseDates(input: string): { dates: string[]; invalid: string[] 
     (ok ? dates : invalid).push(ok ? iso : raw);
   }
   return { dates, invalid };
+}
+
+// Live-Termin ─────────────────────────────────────────────────────────────────
+
+/** Ein Termin gilt als "live" ab 15 Minuten vor Beginn bis zu seinem Ende. */
+export const LIVE_LEAD_MINUTES = 15;
+
+export function isLive(s: { startsAt: number; durationMinutes: number }, now = Date.now()): boolean {
+  return now >= s.startsAt - LIVE_LEAD_MINUTES * 60000 && now <= s.startsAt + s.durationMinutes * 60000;
 }

@@ -24,7 +24,7 @@ export default async function NewModulePage() {
       ) : (
         <Card className="max-w-4xl">
           <CardContent className="pt-6 sm:pt-6">
-            <ModuleForm teachers={user.role === "ADMIN" ? await teacherOptions() : undefined} />
+            <ModuleForm teachers={await teacherOptions()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} />
           </CardContent>
         </Card>
       )}

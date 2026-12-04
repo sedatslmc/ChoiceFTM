@@ -12,12 +12,12 @@ export function LightBadge({ light, quota }: { light: Light; quota: number | nul
   );
 }
 
-const REG_TONE = { "not-set": "neutral", upcoming: "warning", open: "success", closed: "outline" } as const;
+const REG_TONE = { open: "success", upcoming: "warning", closed: "outline", ended: "neutral" } as const;
 
 export function RegistrationBadge({ status }: { status: RegistrationStatus }) {
   return (
     <Badge tone={REG_TONE[status]} dot>
-      Anmeldung: {REGISTRATION_LABELS[status]}
+      {REGISTRATION_LABELS[status]}
     </Badge>
   );
 }

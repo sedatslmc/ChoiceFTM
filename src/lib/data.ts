@@ -4,7 +4,7 @@ import { cache } from "react";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { SchoolYear } from "@/db/schema";
-import { insufficientlyAssigned, isSuccessful, moduleFinished, openMinutes, quota, trafficLight, type Light } from "./rules";
+import { insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight, type Light } from "./rules";
 
 /**
  * Lesende Abfragen. Summen (Stunden, Quoten) rechnet die Datenbank in wenigen
@@ -40,6 +40,8 @@ export type ModuleRow = {
   minParticipants: number;
   maxParticipants: number;
   costCents: number | null;
+  registrationStart: number | null;
+  registrationEnd: number | null;
   teacherId: string;
   teacherName: string;
   enrolled: number;
@@ -49,17 +51,18 @@ export type ModuleRow = {
 };
 
 export async function listModules(yearId: string, opts: { teacherId?: string } = {}): Promise<ModuleRow[]> {
-  const teacherFilter = opts.teacherId ? sql`AND m.teacher_id = ${opts.teacherId}` : sql``;
+  const teacherFilter = opts.teacherId ? sql`AND (m.teacher_id = ${opts.teacherId} OR m.co_teacher_id = ${opts.teacherId})` : sql``;
   return getDb().all<ModuleRow>(sql`
     SELECT m.id, m.number, m.title, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
            m.schedule, m.min_participants AS minParticipants, m.max_participants AS maxParticipants,
-           m.cost_cents AS costCents, m.teacher_id AS teacherId,
-           u.first_name || ' ' || u.last_name AS teacherName,
+           m.cost_cents AS costCents, m.registration_start AS registrationStart, m.registration_end AS registrationEnd,
+           m.teacher_id AS teacherId,
+           u.first_name || ' ' || u.last_name || coalesce(' & ' || c.first_name || ' ' || c.last_name, '') AS teacherName,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM sessions s WHERE s.module_id = m.id) AS sessionCount,
            (SELECT coalesce(sum(s.duration_minutes), 0) FROM sessions s WHERE s.module_id = m.id) AS plannedMinutes,
            (SELECT min(s.starts_at) FROM sessions s WHERE s.module_id = m.id AND s.starts_at >= ${Date.now()}) AS nextSession
-    FROM modules m JOIN users u ON u.id = m.teacher_id
+    FROM modules m JOIN users u ON u.id = m.teacher_id LEFT JOIN users c ON c.id = m.co_teacher_id
     WHERE m.school_year_id = ${yearId} ${teacherFilter}
     ORDER BY m.number`);
 }
@@ -67,7 +70,7 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
 export async function getModule(id: string) {
   return getDb().query.modules.findFirst({
     where: eq(schema.modules.id, id),
-    with: { teacher: true, schoolYear: true },
+    with: { teacher: true, coTeacher: true, schoolYear: true },
   });
 }
 
@@ -212,7 +215,7 @@ export async function moduleParticipants(moduleId: string): Promise<Participant[
 /** Kommende Termine (für Dashboards), optional nur eigene Module bzw. eigene Anmeldungen. */
 export async function upcomingSessions(yearId: string, opts: { teacherId?: string; studentId?: string }, limit = 6) {
   const extra = opts.teacherId
-    ? sql`AND m.teacher_id = ${opts.teacherId}`
+    ? sql`AND (m.teacher_id = ${opts.teacherId} OR m.co_teacher_id = ${opts.teacherId})`
     : opts.studentId
       ? sql`AND m.id IN (SELECT module_id FROM enrollments WHERE student_id = ${opts.studentId})`
       : sql``;
@@ -225,7 +228,7 @@ export async function upcomingSessions(yearId: string, opts: { teacherId?: strin
 
 /** Vergangene Termine eigener Module, bei denen noch nicht für alle Teilnehmer Anwesenheit erfasst ist. */
 export async function openAttendanceChecks(yearId: string, teacherId?: string) {
-  const extra = teacherId ? sql`AND m.teacher_id = ${teacherId}` : sql``;
+  const extra = teacherId ? sql`AND (m.teacher_id = ${teacherId} OR m.co_teacher_id = ${teacherId})` : sql``;
   return getDb().all<{ id: string; moduleId: string; title: string; startsAt: number; enrolled: number; recorded: number }>(sql`
     SELECT s.id, m.id AS moduleId, m.title, s.starts_at AS startsAt,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
@@ -247,4 +250,17 @@ export async function isEnrolled(studentId: string, moduleId: string): Promise<b
     .where(and(eq(schema.enrollments.studentId, studentId), eq(schema.enrollments.moduleId, moduleId)))
     .limit(1);
   return row.length > 0;
+}
+
+export type LiveSession = { id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number };
+
+/** Termine eigener Module, die gerade laufen (ab 15 Minuten vor Beginn bis zum Ende). */
+export async function liveSessions(teacherId: string, now = Date.now()): Promise<LiveSession[]> {
+  return getDb().all<LiveSession>(sql`
+    SELECT s.id, m.id AS moduleId, m.title, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes
+    FROM sessions s JOIN modules m ON m.id = s.module_id
+    WHERE (m.teacher_id = ${teacherId} OR m.co_teacher_id = ${teacherId})
+      AND s.starts_at - ${LIVE_LEAD_MINUTES * 60000} <= ${now}
+      AND s.starts_at + s.duration_minutes * 60000 >= ${now}
+    ORDER BY s.starts_at`);
 }

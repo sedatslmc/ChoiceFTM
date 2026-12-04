@@ -6,8 +6,8 @@
  *   school_years ──< modules
  *
  * - users          Benutzer (Administrator, Lehrperson, Schüler)
- * - school_years   Schuljahre mit Stundenziel und Anmeldezeitraum
- * - modules        Wahlmodule, gehören zu einem Schuljahr und einer Lehrperson
+ * - school_years   Schuljahre mit Stundenziel und zwei Semestern
+ * - modules        Wahlmodule eines Semesters, mit Lehrperson und optionalem Anmeldezeitraum
  * - sessions       Termine eines Moduls (Datum, Uhrzeit, Dauer)
  * - enrollments    Anmeldung: welcher Schüler ist in welchem Modul
  * - attendances    Anwesenheit: war ein Schüler bei einem Termin da (ja/nein)
@@ -71,9 +71,8 @@ export const schoolYears = sqliteTable("school_years", {
   endDate: text("end_date").notNull(),
   /** Jährliches Stundenziel, Standard 175 */
   targetHours: integer("target_hours").notNull().default(175),
-  /** Anmeldezeitraum (ms). Leer = noch nicht freigeschaltet. */
-  registrationStart: integer("registration_start"),
-  registrationEnd: integer("registration_end"),
+  /** Beginn des 2. Semesters (JJJJ-MM-TT). Leer = Mitte des Schuljahres. */
+  semester2Start: text("semester2_start"),
   /** Genau ein Schuljahr ist aktiv; ältere bleiben als Historie erhalten. */
   active: integer("active", { mode: "boolean" }).notNull().default(false),
 });
@@ -93,6 +92,8 @@ export const modules = sqliteTable(
     teacherId: text("teacher_id")
       .notNull()
       .references(() => users.id),
+    /** Optionale zweite Lehrperson mit denselben Rechten */
+    coTeacherId: text("co_teacher_id").references(() => users.id),
     title: text("title").notNull(),
     description: text("description").notNull().default(""),
     /** Externer Partner, z. B. "Rotes Kreuz" (leer = schulintern) */
@@ -106,6 +107,12 @@ export const modules = sqliteTable(
     maxParticipants: integer("max_participants").notNull().default(36),
     /** Optionaler Kostenbeitrag in Cent */
     costCents: integer("cost_cents"),
+    /**
+     * Optionaler Anmeldezeitraum der Lehrperson (ms). Leer = Anmeldung jederzeit,
+     * solange das Modul nicht vorbei ist.
+     */
+    registrationStart: integer("registration_start"),
+    registrationEnd: integer("registration_end"),
     createdAt: createdAt(),
   },
   (t) => [index("modules_year_idx").on(t.schoolYearId), index("modules_teacher_idx").on(t.teacherId)],
@@ -165,12 +172,14 @@ export const attendances = sqliteTable(
 
 export const usersRelations = relations(users, ({ many }) => ({
   enrollments: many(enrollments),
-  modules: many(modules),
+  modules: many(modules, { relationName: "teacher" }),
+  coModules: many(modules, { relationName: "coTeacher" }),
 }));
 export const schoolYearsRelations = relations(schoolYears, ({ many }) => ({ modules: many(modules) }));
 export const modulesRelations = relations(modules, ({ one, many }) => ({
   schoolYear: one(schoolYears, { fields: [modules.schoolYearId], references: [schoolYears.id] }),
-  teacher: one(users, { fields: [modules.teacherId], references: [users.id] }),
+  teacher: one(users, { fields: [modules.teacherId], references: [users.id], relationName: "teacher" }),
+  coTeacher: one(users, { fields: [modules.coTeacherId], references: [users.id], relationName: "coTeacher" }),
   sessions: many(sessions),
   enrollments: many(enrollments),
 }));

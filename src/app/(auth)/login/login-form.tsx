@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { loginAction } from "@/server/auth-actions";
 import { Alert } from "@/components/ui/alert";
@@ -39,9 +40,13 @@ export function LoginForm({ next }: { next?: string }) {
       <SubmitButton className="w-full" size="lg" pendingText="Anmelden …">
         Anmelden
       </SubmitButton>
-      <p className="pt-2 text-center text-xs text-muted-foreground">
-        Passwort vergessen? Die Administration setzt es dir zurück. Single Sign-on über das Schulkonto kann später ergänzt werden.
+      <p className="pt-2 text-center text-sm text-muted-foreground">
+        Schüler ohne Konto?{" "}
+        <Link href="/registrieren" className="font-medium text-primary hover:underline">
+          Jetzt registrieren
+        </Link>
       </p>
+      <p className="text-center text-xs text-muted-foreground">Passwort vergessen? Die Administration setzt es dir zurück.</p>
     </form>
   );
 }

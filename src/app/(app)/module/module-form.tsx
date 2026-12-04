@@ -4,8 +4,15 @@ import { useActionState, useState } from "react";
 import type { Module, Schedule } from "@/db/schema";
 import { createModuleAction, updateModuleAction } from "@/server/module-actions";
 import { FormMessage } from "@/components/app/form-message";
+import { utcToZoned } from "@/lib/time";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+
+function toLocalInput(ms: number | null | undefined): string {
+  if (ms == null) return "";
+  const { day, time } = utcToZoned(new Date(ms));
+  return `${day}T${time}`;
+}
 
 const SCHEDULE_LABELS: Record<Schedule, string> = {
   ONCE: "Einmalig",
@@ -15,7 +22,11 @@ const SCHEDULE_LABELS: Record<Schedule, string> = {
 
 type Teacher = { id: string; name: string };
 
-export function ModuleForm({ module, teachers }: { module?: Module; teachers?: Teacher[] }) {
+/**
+ * `teachers`: alle möglichen Lehrpersonen. `canChooseTeacher`: nur Admins wählen die zuständige
+ * Lehrperson; legt eine Lehrperson ein Modul an, ist sie selbst zuständig.
+ */
+export function ModuleForm({ module, teachers, canChooseTeacher, selfId }: { module?: Module; teachers: Teacher[]; canChooseTeacher: boolean; selfId: string }) {
   const [state, action] = useActionState(module ? updateModuleAction : createModuleAction, {});
   const e = state.errors ?? {};
   const v = state.values ?? {};
@@ -36,7 +47,7 @@ export function ModuleForm({ module, teachers }: { module?: Module; teachers?: T
           <Textarea id="description" name="description" rows={4} defaultValue={val("description", module?.description)} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          {teachers && (
+          {canChooseTeacher && (
             <Field label="Verantwortliche Lehrperson" htmlFor="teacherId" error={e.teacherId}>
               <Select id="teacherId" name="teacherId" defaultValue={val("teacherId", module?.teacherId)}>
                 <option value="">Bitte wählen</option>
@@ -48,6 +59,18 @@ export function ModuleForm({ module, teachers }: { module?: Module; teachers?: T
               </Select>
             </Field>
           )}
+          <Field label="2. Lehrperson (optional)" htmlFor="coTeacherId" error={e.coTeacherId} hint="Hat dieselben Rechte für dieses Modul.">
+            <Select id="coTeacherId" name="coTeacherId" defaultValue={val("coTeacherId", module?.coTeacherId)}>
+              <option value="">Keine</option>
+              {teachers
+                .filter((t) => canChooseTeacher || t.id !== (module?.teacherId ?? selfId))
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+            </Select>
+          </Field>
           <Field label="Externer Partner (optional)" htmlFor="partner" error={e.partner} hint="z. B. Rotes Kreuz. Leer = schulintern.">
             <Input id="partner" name="partner" defaultValue={val("partner", module?.partner)} />
           </Field>
@@ -94,6 +117,21 @@ export function ModuleForm({ module, teachers }: { module?: Module; teachers?: T
           </Field>
         </div>
       </section>
+
+      <details className="rounded-xl border p-4" open={Boolean(module?.registrationStart || module?.registrationEnd || v.registrationStart || e.registrationEnd)}>
+        <summary className="cursor-pointer text-sm font-semibold">Anmeldezeitraum festlegen (optional)</summary>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Ohne Angabe können sich Schüler jederzeit anmelden, bis das Modul vorbei ist. Mit Zeitraum nur in diesem Zeitraum.
+        </p>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <Field label="Anmeldung ab" htmlFor="registrationStart" error={e.registrationStart}>
+            <Input id="registrationStart" name="registrationStart" type="datetime-local" defaultValue={val("registrationStart", toLocalInput(module?.registrationStart))} />
+          </Field>
+          <Field label="Anmeldung bis" htmlFor="registrationEnd" error={e.registrationEnd}>
+            <Input id="registrationEnd" name="registrationEnd" type="datetime-local" defaultValue={val("registrationEnd", toLocalInput(module?.registrationEnd))} />
+          </Field>
+        </div>
+      </details>
 
       {!module && (
         <section className="space-y-4 rounded-xl border bg-muted/30 p-4">

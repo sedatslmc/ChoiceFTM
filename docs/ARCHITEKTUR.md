@@ -20,7 +20,7 @@ flowchart LR
 | `src/app/(app)` | Alle Seiten nach dem Login: Übersicht (je Rolle), Module, Personen, Schuljahr, Profil |
 | `src/app/api` | CSV-Exporte, PDF-Zertifikate, Health-Check |
 | `src/server` | Server Actions: alles, was Daten ändert (Formulare und Knöpfe) |
-| `src/lib/rules.ts` | **Alle Rechenregeln** an einer Stelle (Stunden, Quote, Ampel, Anmeldezeitraum, Termine) |
+| `src/lib/rules.ts` | **Alle Rechenregeln** an einer Stelle (Stunden, Quote, Ampel, Semester, Anmeldung, Live-Termin, Termine) |
 | `src/lib/data.ts` | Lesende Datenbankabfragen (Summen rechnet die Datenbank) |
 | `src/lib/auth` | Passwort-Hashing, signiertes Login-Cookie, Rollen |
 | `src/db` | Datenbankschema (Drizzle) und automatische Migration |
@@ -32,13 +32,16 @@ flowchart LR
 
 | | Administrator | Lehrperson | Schüler |
 |---|:-:|:-:|:-:|
-| Schuljahre, Stundenziel, Anmeldezeitraum | ✓ | | |
-| Benutzer anlegen, ändern, deaktivieren | ✓ | | |
-| Module anlegen und bearbeiten | alle | eigene | |
+| Schuljahre, Stundenziel, Semesterbeginn | ✓ | | |
+| Konto anlegen | alle Rollen | | selbst registrieren mit Schul-E-Mail |
+| Personen ändern, deaktivieren, Passwort zurücksetzen | ✓ | | |
+| Module anlegen und bearbeiten | alle | eigene (ist selbst zuständig, optional 2. Lehrperson) | |
+| Anmeldezeitraum eines Moduls festlegen | alle | eigene | |
+| Modul fürs 2. Semester übernehmen | alle | eigene | |
 | Termine hinzufügen und löschen | alle | eigene | |
 | Teilnehmerlisten und Quoten sehen | alle | eigene Module | |
-| Anwesenheit erfassen | alle | eigene Module | |
-| Schüler ein- und austragen | jederzeit | | sich selbst, nur im Anmeldezeitraum |
+| Anwesenheit erfassen (Live-Ansicht) | alle | eigene Module | |
+| Schüler ein- und austragen | jederzeit | eigene Module, jederzeit | sich selbst, solange die Anmeldung offen ist |
 | Modulangebot ansehen | ✓ | eigene | ✓ |
 | Eigene Stunden, Quote, Zertifikate | | | ✓ |
 | Dashboard | Gesamtüberblick | eigene Module | eigener Fortschritt |
@@ -46,7 +49,9 @@ flowchart LR
 
 Jede Seite, Server Action und API-Route prüft die Rolle **auf dem Server** (`requireUser` / `assertUser`). Die Navigation zeigt jeder Rolle nur ihre Bereiche.
 
-**Login:** E-Mail und Passwort (PBKDF2-SHA256). Das Login-Cookie enthält Benutzer-ID und Ablaufzeit und ist mit einem geheimen Schlüssel des Benutzers signiert (`login_key`). Wird der Schlüssel erneuert (Passwortänderung, Deaktivierung, Rollenwechsel), sind alle alten Logins sofort ungültig. Nach 5 Fehlversuchen ist das Konto 15 Minuten gesperrt. Single Sign-on lässt sich später ergänzen, indem ein SSO-Anbieter nach erfolgreicher Prüfung ebenfalls `startLogin(user)` aufruft.
+**Login:** E-Mail und Passwort (PBKDF2-SHA256). Das Login-Cookie enthält Benutzer-ID und Ablaufzeit und ist mit einem geheimen Schlüssel des Benutzers signiert (`login_key`). Wird der Schlüssel erneuert (Passwortänderung, Deaktivierung, Rollenwechsel), sind alle alten Logins sofort ungültig. Nach 5 Fehlversuchen ist das Konto 15 Minuten gesperrt. Single Sign-on (z. B. Microsoft-Schulkonto) lässt sich später ergänzen, indem der Anbieter nach erfolgreicher Prüfung ebenfalls `startLogin(user)` aufruft.
+
+**Selbstregistrierung:** Schüler erstellen ihr Konto unter `/registrieren` selbst, nur mit einer Adresse der Form `vorname.nachname@student.htldornbirn.at` (Vor- und Nachname werden aus der Adresse übernommen) und einem eigenen Passwort. Niemand muss Schüler einzeln einladen. Für den Prototyp wird die Adresse nicht per E-Mail bestätigt; ein Einmal-Code per E-Mail oder der Microsoft-Login wären der nächste Schritt.
 
 ## 3. Datenbank
 
@@ -81,15 +86,15 @@ erDiagram
     text start_date
     text end_date
     int target_hours "Standard 175"
-    int registration_start
-    int registration_end
+    text semester2_start "Beginn 2. Semester, leer = Jahresmitte"
     bool active "genau eines aktiv"
   }
   modules {
     text id PK
     int number UK "lesbare Modul-ID"
     text school_year_id FK
-    text teacher_id FK
+    text teacher_id FK "zuständige Lehrperson"
+    text co_teacher_id FK "optionale 2. Lehrperson"
     text title
     text description
     text partner "externer Anbieter, optional"
@@ -101,6 +106,8 @@ erDiagram
     int min_participants "Standard 6"
     int max_participants "Standard 36"
     int cost_cents "optional"
+    int registration_start "optional, sonst jederzeit"
+    int registration_end "optional"
   }
   sessions {
     text id PK
@@ -120,6 +127,7 @@ erDiagram
   }
 ```
 
+- **Semester:** Ein Modul gehört zu dem Semester, in dem es beginnt. Eine Anmeldung gilt damit für ein Semester; im nächsten Semester wählen die Schüler neu. Lehrpersonen können ein Modul mit einem Klick fürs 2. Semester übernehmen.
 - **Externe Angebote** (z. B. Rotes Kreuz) sind normale Module mit ausgefülltem Feld `partner`. Eine Lehrperson der Schule bleibt verantwortlich.
 - Eine Anmeldung ist pro Schüler und Modul eindeutig (`UNIQUE(student_id, module_id)`).
 - Eine Anwesenheit ist pro Termin und Schüler eindeutig (Primärschlüssel aus beiden).
@@ -130,15 +138,15 @@ erDiagram
 
 ```mermaid
 flowchart TD
-  A[Admin legt Anmeldezeitraum im Schuljahr fest<br/>oder klickt „Jetzt öffnen“] --> B[Schüler öffnet Modulangebot]
-  B --> C{Anmeldezeitraum offen?}
-  C -- nein --> X[Hinweis: Anmeldung geschlossen<br/>nur Admin kann ändern]
+  R[Schüler registriert sich selbst<br/>mit Schul-E-Mail] --> B[Schüler öffnet „Module wählen“<br/>sortiert nach Semester]
+  B --> C{Anmeldung für dieses Modul offen?<br/>ohne Zeitraum: bis das Modul vorbei ist<br/>mit Zeitraum der Lehrperson: nur darin}
+  C -- nein --> X[Hinweis: beginnt bald oder geschlossen]
   C -- ja --> D{Freier Platz?<br/>Angemeldet unter Höchstzahl}
   D -- nein --> Y[„Das Modul ist bereits voll.“]
-  D -- ja --> E[Anmeldung gespeichert]
+  D -- ja --> E[Anmeldung gespeichert, gilt für dieses Semester]
   E --> F[Schüler erscheint in der Teilnehmerliste der Lehrperson]
-  E --> G[Abmelden möglich, solange der Zeitraum offen ist]
-  H[Nach dem Zeitraum] --> I[Admin trägt ein oder aus<br/>auch über die Höchstzahl hinaus, mit Warnung]
+  E --> G[Abmelden möglich, bis die erste Anwesenheit erfasst ist]
+  H[Lehrperson oder Admin] --> I[trägt jederzeit ein oder aus<br/>auch über die Höchstzahl hinaus, mit Warnung]
 ```
 
 Die Platzprüfung und das Speichern passieren in **einer** SQL-Anweisung (`INSERT … SELECT … WHERE count(*) < max`). So kann ein Modul auch bei gleichzeitigen Anmeldungen nicht überbucht werden.
@@ -149,12 +157,15 @@ Die Platzprüfung und das Speichern passieren in **einer** SQL-Anweisung (`INSER
 flowchart TD
   A[Modul wird angelegt] --> B[Termine werden erzeugt<br/>einmalig · wöchentlich · individuelle Daten]
   B --> C[Termintag erreicht]
-  C --> D[Lehrperson öffnet „Erfassen“]
+  C --> L[Ab 15 Minuten vor Beginn erscheint bei der Lehrperson<br/>automatisch die Live-Ansicht]
+  L --> D[1. Anwesenheit kontrollieren<br/>2. Überblick: Angemeldete, heute anwesend, bisherige Quoten]
   D --> E[Pro Teilnehmer: Anwesend oder Abwesend<br/>„Alle anwesend“ als Abkürzung]
   E --> F[Gespeichert; nachträgliche Korrektur möglich]
   F --> G[Stunden, Quote und Ampel aktualisieren sich sofort]
-  C -. noch nicht erfasst .-> H[Dashboard der Lehrperson:<br/>„Offene Anwesenheitskontrollen“]
+  C -. später noch nicht erfasst .-> H[Übersicht der Lehrperson:<br/>„Anwesenheit eintragen“]
 ```
+
+Die Übersicht der Lehrperson prüft jede Minute, ob ein Termin beginnt, und zeigt die Live-Ansicht dann von selbst. Auf allen anderen Seiten erinnert ein Hinweis oben an den laufenden Termin.
 
 ## 6. Stundenberechnung
 

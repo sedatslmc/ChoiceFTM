@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut, UserCircle } from "lucide-react";
+import { ChevronDown, LogOut, Radio, UserCircle } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { activeHref, NAVIGATION } from "@/lib/navigation";
@@ -87,7 +87,8 @@ function Tabs({ role, className }: { role: Role; className?: string }) {
 }
 
 /** App-Rahmen: eine schlanke Kopfzeile mit wenigen Reitern statt einer Seitenleiste. */
-export function AppShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
+export function AppShell({ user, live, children }: { user: ShellUser; live?: { title: string }; children: React.ReactNode }) {
+  const pathname = usePathname();
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md">
@@ -102,6 +103,11 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
           </div>
         </div>
         <Tabs role={user.role} className="border-t px-4 py-2 sm:hidden" />
+        {live && pathname !== "/dashboard" && (
+          <Link href="/dashboard" className="flex items-center justify-center gap-2 bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+            <Radio className="size-4 animate-pulse" /> {live.title} läuft gerade · Anwesenheit kontrollieren
+          </Link>
+        )}
       </header>
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
     </div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  canStudentChange, checkSeat, insufficientlyAssigned, isSuccessful, moduleFinished, openMinutes, parseDates, planSessions,
-  quota, registrationStatus, trafficLight,
+  canEnroll, canWithdraw, checkSeat, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
+  planSessions, quota, registrationStatus, semester2Start, semesterOf, trafficLight,
 } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 
@@ -38,18 +38,50 @@ describe("Stunden und Quote", () => {
 });
 
 describe("Anmeldung", () => {
-  const w = { registrationStart: 1000, registrationEnd: 2000 };
-  it("ist nur im Zeitraum offen", () => {
-    expect(registrationStatus({ registrationStart: null, registrationEnd: null })).toBe("not-set");
-    expect(registrationStatus(w, 500)).toBe("upcoming");
-    expect(registrationStatus(w, 1500)).toBe("open");
-    expect(registrationStatus(w, 2500)).toBe("closed");
-    expect(canStudentChange(w, 1500)).toBe(true);
-    expect(canStudentChange(w, 2500)).toBe(false);
+  const free = { endDate: "2026-12-20", registrationStart: null, registrationEnd: null };
+  const window = { endDate: "2026-12-20", registrationStart: 1000, registrationEnd: 2000 };
+  it("ist ohne Zeitraum jederzeit offen, bis das Modul vorbei ist", () => {
+    expect(registrationStatus(free, "2026-10-01")).toBe("open");
+    expect(registrationStatus(free, "2026-12-20")).toBe("open");
+    expect(registrationStatus(free, "2026-12-21")).toBe("ended");
+  });
+  it("folgt dem Zeitraum der Lehrperson, wenn einer gesetzt ist", () => {
+    expect(registrationStatus(window, "2026-10-01", 500)).toBe("upcoming");
+    expect(registrationStatus(window, "2026-10-01", 1500)).toBe("open");
+    expect(registrationStatus(window, "2026-10-01", 2500)).toBe("closed");
+    expect(canEnroll(window, "2026-10-01", 1500)).toBe(true);
+    expect(canEnroll(window, "2026-10-01", 2500)).toBe(false);
+  });
+  it("Abmelden nur, solange keine Anwesenheit erfasst ist", () => {
+    expect(canWithdraw(free, "2026-10-01", false)).toBe(true);
+    expect(canWithdraw(free, "2026-10-01", true)).toBe(false);
   });
   it("prüft freie Plätze", () => {
     expect(checkSeat(35, 36).ok).toBe(true);
     expect(checkSeat(36, 36).ok).toBe(false);
+  });
+});
+
+describe("Semester", () => {
+  const year = { startDate: "2026-09-01", endDate: "2027-07-01", semester2Start: null };
+  it("2. Semester beginnt ohne Angabe in der Mitte des Schuljahres", () => {
+    expect(semester2Start(year)).toBe("2027-01-31");
+    expect(semesterOf("2026-10-01", year)).toBe(1);
+    expect(semesterOf("2027-02-15", year)).toBe(2);
+  });
+  it("nimmt den eingestellten Beginn", () => {
+    expect(semesterOf("2027-02-01", { ...year, semester2Start: "2027-02-08" })).toBe(1);
+    expect(semesterOf("2027-02-08", { ...year, semester2Start: "2027-02-08" })).toBe(2);
+  });
+});
+
+describe("Live-Termin", () => {
+  const s = { startsAt: 60 * 60000, durationMinutes: 90 };
+  it("ist live ab 15 Minuten vor Beginn bis zum Ende", () => {
+    expect(isLive(s, 40 * 60000)).toBe(false);
+    expect(isLive(s, 45 * 60000)).toBe(true);
+    expect(isLive(s, 150 * 60000)).toBe(true);
+    expect(isLive(s, 151 * 60000)).toBe(false);
   });
 });
 

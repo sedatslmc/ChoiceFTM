@@ -8,7 +8,6 @@ import { getDb, schema } from "@/db";
 import { ROLES } from "@/db/schema";
 import { hashPassword } from "@/lib/auth/password";
 import { assertUser } from "@/lib/auth/session";
-import { zonedToUtc } from "@/lib/time";
 import {
   checkboxSchema, daySchema, emailSchema, formValues, intSchema, nameSchema, passwordSchema, toFieldErrors,
   type ActionState,
@@ -16,29 +15,22 @@ import {
 
 // Schuljahre ──────────────────────────────────────────────────────────────────
 
-const optionalDateTime = z
-  .string()
-  .optional()
-  .transform((v) => (v && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? zonedToUtc(v.slice(0, 10), v.slice(11)).getTime() : null));
-
 const yearSchema = z
   .object({
     name: z.string().trim().min(1, "Name ist erforderlich.").max(40),
     startDate: daySchema("Beginn"),
     endDate: daySchema("Ende"),
     targetHours: intSchema("Stundenziel", 1, 2000),
-    registrationStart: optionalDateTime,
-    registrationEnd: optionalDateTime,
+    semester2Start: z
+      .string()
+      .optional()
+      .transform((v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)),
     active: checkboxSchema,
   })
   .refine((d) => d.endDate > d.startDate, { path: ["endDate"], message: "Das Ende muss nach dem Beginn liegen." })
-  .refine((d) => (d.registrationStart === null) === (d.registrationEnd === null), {
-    path: ["registrationEnd"],
-    message: "Bitte Beginn und Ende des Anmeldezeitraums angeben (oder beide leer lassen).",
-  })
-  .refine((d) => d.registrationStart === null || d.registrationEnd! > d.registrationStart, {
-    path: ["registrationEnd"],
-    message: "Das Ende muss nach dem Beginn liegen.",
+  .refine((d) => d.semester2Start === null || (d.semester2Start > d.startDate && d.semester2Start < d.endDate), {
+    path: ["semester2Start"],
+    message: "Der Beginn des 2. Semesters muss innerhalb des Schuljahres liegen.",
   });
 
 export async function saveSchoolYearAction(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -65,24 +57,6 @@ export async function saveSchoolYearAction(_: ActionState, formData: FormData): 
   revalidatePath("/", "layout");
   if (!id) redirect(`/schuljahre/${yearId}?gespeichert=1`);
   return { ok: true, message: "Gespeichert." };
-}
-
-/** Anmeldung sofort öffnen (bis Schuljahresende) bzw. sofort schließen. */
-export async function setRegistrationAction(yearId: string, open: boolean): Promise<void> {
-  await assertUser("ADMIN");
-  const db = getDb();
-  const year = await db.query.schoolYears.findFirst({ where: eq(schema.schoolYears.id, yearId) });
-  if (!year) return;
-  const now = Date.now();
-  await db
-    .update(schema.schoolYears)
-    .set(
-      open
-        ? { registrationStart: now, registrationEnd: Math.max(year.registrationEnd ?? 0, zonedToUtc(year.endDate, "23:59").getTime()) }
-        : { registrationEnd: now, registrationStart: Math.min(year.registrationStart ?? now, now) },
-    )
-    .where(eq(schema.schoolYears.id, yearId));
-  revalidatePath("/", "layout");
 }
 
 // Benutzer ────────────────────────────────────────────────────────────────────
