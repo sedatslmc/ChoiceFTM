@@ -1,6 +1,4 @@
-# Lokale Variablen für `npm run dev` / `npm run preview` (wie Secrets in Cloudflare).
+# Lokale Variablen für `npm run dev` / `npm run preview` (wie Variablen in Cloudflare).
 # Kopieren nach .dev.vars
-APP_URL="http://localhost:3000"
-# Optional: E-Mail-Versand über Resend (https://resend.com, kostenloses Kontingent).
-# Ohne Schlüssel werden E-Mails in der Server-Konsole ausgegeben.
-# RESEND_API_KEY=""
+# Optional: Code, der bei der Ersteinrichtung (/einrichtung) abgefragt wird.
+# SETUP_CODE=""

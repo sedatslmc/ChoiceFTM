@@ -14,3 +14,7 @@ npm-debug.log*
 .wrangler/
 .open-next/
 dist-check/
+
+# Playwright
+/test-results/
+/playwright-report/

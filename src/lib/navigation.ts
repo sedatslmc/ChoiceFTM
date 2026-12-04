@@ -1,46 +1,31 @@
 import type { Role } from "@/db/schema";
 
+export type NavItem = { label: string; href: string };
+
 /**
- * Rollenbasierte Navigation (Kapitel 12 der Spezifikation).
- * `phase` kennzeichnet Bereiche, die erst in einer späteren Phase umgesetzt
- * werden; sie erscheinen ausgegraut mit Hinweis. Ist ein Bereich fertig,
- * wird `phase` entfernt.
+ * Bewusst wenige Reiter: jede Rolle sieht nur das Nötigste.
+ * Alles Weitere (Schuljahr, Exporte, Zertifikate) liegt auf der Übersicht.
  */
-export type NavIcon =
-  | "dashboard" | "calendar" | "modules" | "students" | "teachers" | "enrollments"
-  | "attendance" | "reports" | "certificates" | "settings" | "discover" | "hours" | "profile" | "users";
-
-export type NavItem = { label: string; href: string; icon: NavIcon; phase?: number };
-
 export const NAVIGATION: Record<Role, NavItem[]> = {
   ADMIN: [
-    { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-    { label: "Benutzer", href: "/admin/benutzer", icon: "users" },
-    { label: "Schuljahre", href: "/admin/schuljahre", icon: "calendar" },
-    { label: "Module", href: "/module", icon: "modules" },
-    { label: "Termine", href: "/termine", icon: "calendar" },
-    { label: "Anmeldungen & Zuteilung", href: "/admin/anmeldungen", icon: "enrollments" },
-    { label: "Anwesenheit & Stunden", href: "/admin/stunden", icon: "attendance" },
-    { label: "Auswertungen", href: "/admin/auswertungen", icon: "reports", phase: 5 },
-    { label: "Zertifikate", href: "/admin/zertifikate", icon: "certificates", phase: 5 },
-    { label: "Einstellungen", href: "/admin/einstellungen", icon: "settings" },
+    { label: "Übersicht", href: "/dashboard" },
+    { label: "Module", href: "/module" },
+    { label: "Personen", href: "/benutzer" },
   ],
-  TEACHER: [
-    { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-    { label: "Meine Module", href: "/module", icon: "modules" },
-    { label: "Termine", href: "/termine", icon: "calendar" },
-    { label: "Teilnehmer", href: "/teilnehmer", icon: "students" },
-    { label: "Anwesenheit", href: "/anwesenheit", icon: "attendance" },
-    { label: "Auswertungen", href: "/lehrperson/auswertungen", icon: "reports", phase: 5 },
-  ],
+  TEACHER: [{ label: "Meine Module", href: "/dashboard" }],
   STUDENT: [
-    { label: "Mein Dashboard", href: "/dashboard", icon: "dashboard" },
-    { label: "Module entdecken", href: "/schueler/module", icon: "discover" },
-    { label: "Meine Anmeldungen", href: "/schueler/anmeldungen", icon: "enrollments" },
-    { label: "Meine Stunden", href: "/schueler/stunden", icon: "hours" },
-    { label: "Teilnahme & Zertifikate", href: "/schueler/zertifikate", icon: "certificates", phase: 5 },
+    { label: "Übersicht", href: "/dashboard" },
+    { label: "Module wählen", href: "/module" },
   ],
 };
 
-/** Gemeinsame Einträge für alle Rollen (unten in der Seitenleiste). */
-export const ACCOUNT_NAVIGATION: NavItem[] = [{ label: "Mein Profil", href: "/profil", icon: "profile" }];
+/** Aktiver Reiter: längster passender Pfad (Modul-Detailseiten gehören zu "Module"). */
+export function activeHref(items: NavItem[], pathname: string): string | undefined {
+  const match = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const hit = items.filter((i) => match(i.href)).sort((a, b) => b.href.length - a.href.length)[0];
+  if (hit) return hit.href;
+  // Unterseiten ohne eigenen Reiter (Schuljahre, Modul einer Lehrperson) zählen zur Übersicht bzw. zu Module.
+  if (pathname.startsWith("/module")) return items.find((i) => i.href === "/module")?.href ?? items[0]?.href;
+  if (pathname.startsWith("/schuljahre")) return "/dashboard";
+  return undefined;
+}

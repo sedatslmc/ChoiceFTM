@@ -1,207 +1,326 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardCheck, Pencil, Users } from "lucide-react";
-import { asc, eq, sql } from "drizzle-orm";
-import { col } from "@/db/sql";
+import { and, asc, eq, notInArray } from "drizzle-orm";
+import { ClipboardCheck, Download, Pencil, Trash2 } from "lucide-react";
 import { getDb, schema } from "@/db";
-import { requirePermission } from "@/lib/auth/session";
-import { getManageableModule } from "@/lib/services/modules";
-import { seatCounts } from "@/lib/services/enrollments";
-import { MODULE_BLOCK_LABELS, MODULE_KIND_LABELS, MODULE_STATUS_LABELS, MODULE_STATUS_TONES } from "@/lib/modules-ui";
-import { SCHEDULE_LABELS } from "@/lib/services/schedule";
-import { PARTICIPANT_DEFAULTS } from "@/lib/validation/modules";
-import { CATEGORY_BADGE } from "@/lib/category-colors";
-import { utcToZoned } from "@/lib/time";
-import { cn, formatCurrency, formatDate, formatHours, formatTime, formatWeekday, fullName } from "@/lib/utils";
+import { canManageModule } from "@/lib/auth/permissions";
+import { requireUser } from "@/lib/auth/session";
+import { enrollmentStats, getModule, moduleParticipants, moduleSessions } from "@/lib/data";
+import { canStudentChange, registrationStatus } from "@/lib/rules";
+import { todayInSchool, utcToZoned } from "@/lib/time";
+import { formatCurrency, formatDate, formatDayShort, formatHours, formatTime, fullName } from "@/lib/utils";
+import { adminUnenrollAction, deleteSessionAction } from "@/server/module-actions";
+import { ActionButton } from "@/components/app/action-button";
+import { LightBadge, RegistrationBadge } from "@/components/app/badges";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar } from "@/components/ui/avatar";
-import { SessionManager, type SessionRow } from "@/components/modules/session-manager";
-import { DeleteModule } from "@/components/modules/delete-module";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { EnrollButton } from "../enroll-button";
+import { AddSessionForm, AdminEnrollForm } from "./forms";
 
 export const metadata: Metadata = { title: "Modul" };
 
-export default async function ModulePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ angelegt?: string }> }) {
-  const user = await requirePermission("modules.createOwn");
+const SCHEDULE = { ONCE: "Einmalig", WEEKLY: "Wöchentlich", CUSTOM: "Individuelle Termine" } as const;
+
+export default async function ModulePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ angelegt?: string; gespeichert?: string }>;
+}) {
+  const user = await requireUser();
   const { id } = await params;
-  const { angelegt } = await searchParams;
-  const mod = await getManageableModule(id, user);
+  const mod = await getModule(id);
   if (!mod) notFound();
+  const manage = canManageModule(user, mod);
   const isAdmin = user.role === "ADMIN";
+  if (user.role === "TEACHER" && !manage) notFound();
 
-  const s = schema.moduleSessions;
-  const a = schema.attendances;
-  const sessions = await getDb()
-    .select({
-      id: s.id,
-      startsAt: s.startsAt,
-      durationMinutes: s.durationMinutes,
-      location: s.location,
-      cancelled: s.cancelled,
-      hasAttendance: sql<number>`exists (select 1 from ${a} where ${a.sessionId} = ${col(s.id)})`,
-    })
-    .from(s)
-    .where(eq(s.moduleId, id))
-    .orderBy(asc(s.startsAt));
+  const [sessions, participants] = await Promise.all([moduleSessions(mod.id), moduleParticipants(mod.id)]);
+  const stats = await enrollmentStats(mod.schoolYearId, manage ? { moduleId: mod.id } : { moduleId: mod.id, studentId: user.id });
+  const statsByStudent = new Map(stats.map((s) => [s.studentId, s]));
+  const myStats = user.role === "STUDENT" ? statsByStudent.get(user.id) : undefined;
+  const plannedMinutes = sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
+  const today = todayInSchool();
+  const { angelegt, gespeichert } = await searchParams;
 
-  const seats = (await seatCounts([id])).get(id)!;
-  const now = Date.now();
-  const rows: SessionRow[] = sessions.map((x) => ({
-    id: x.id,
-    day: utcToZoned(x.startsAt).day,
-    weekday: formatWeekday(x.startsAt),
-    dateLabel: formatDate(x.startsAt),
-    timeLabel: `${formatTime(x.startsAt)}–${formatTime(new Date(x.startsAt.getTime() + x.durationMinutes * 60000))}`,
-    hoursLabel: formatHours(x.durationMinutes),
-    location: x.location,
-    cancelled: x.cancelled,
-    past: x.startsAt.getTime() + x.durationMinutes * 60000 < now,
-    hasAttendance: Boolean(x.hasAttendance),
-  }));
-
-  const supervisors = [...mod.supervisors].sort((p, q) => Number(q.isLead) - Number(p.isLead));
-  const staffNeeded = Math.ceil(mod.maxParticipants / PARTICIPANT_DEFAULTS.studentsPerTeacher);
-  const canEditSessions = mod.schoolYear.status !== "ARCHIVED";
+  const otherStudents = isAdmin
+    ? await getDb()
+        .select({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName, className: schema.users.className })
+        .from(schema.users)
+        .where(
+          and(
+            eq(schema.users.role, "STUDENT"),
+            eq(schema.users.active, true),
+            participants.length ? notInArray(schema.users.id, participants.map((p) => p.id)) : undefined,
+          ),
+        )
+        .orderBy(asc(schema.users.lastName), asc(schema.users.firstName))
+    : [];
 
   const facts: [string, React.ReactNode][] = [
-    ["Art", MODULE_KIND_LABELS[mod.kind]],
-    ["Block", MODULE_BLOCK_LABELS[mod.block]],
-    ["Rhythmus", SCHEDULE_LABELS[mod.scheduleType]],
-    ["Zeitraum", `${formatDate(mod.startDate)}${mod.endDate && mod.endDate !== mod.startDate ? ` – ${formatDate(mod.endDate)}` : ""}`],
-    ["Gesamtumfang", <span key="u" className="tabular">{formatHours(mod.totalMinutes)}</span>],
-    ["Pro Termin", <span key="p" className="tabular">{formatHours(mod.minutesPerSession)}, ab {mod.defaultStartTime} Uhr</span>],
+    ["Lehrperson", fullName(mod.teacher)],
+    ...(mod.partner ? ([["Externer Partner", mod.partner]] as [string, string][]) : []),
+    ["Zeitraum", `${formatDate(mod.startDate)} – ${formatDate(mod.endDate)}`],
+    ["Rhythmus", `${SCHEDULE[mod.schedule]} · ${sessions.length} Termine · ${formatHours(plannedMinutes)}`],
     ["Ort", mod.location || "–"],
-    ["Teilnehmer", <span key="t" className="tabular">{mod.minParticipants}–{mod.maxParticipants}{mod.minParticipantsException ? " (Ausnahme genehmigt)" : ""}</span>],
-    ["Anbieter", mod.provider?.name ?? "Schule"],
+    ["Teilnehmer", `${participants.length} angemeldet · mindestens ${mod.minParticipants}, höchstens ${mod.maxParticipants}`],
     ["Kontakt", mod.contact || "–"],
-    ["Kosten", mod.costCents ? formatCurrency(mod.costCents) : "Kostenlos"],
-    ["Erfolgskriterium", `mind. ${mod.successMinAttendance} % Anwesenheit`],
+    ...(mod.costCents ? ([["Kosten", formatCurrency(mod.costCents)]] as [string, string][]) : []),
+    ["Schuljahr", mod.schoolYear.name],
   ];
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <Link href="/module" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> {isAdmin ? "Alle Module" : "Meine Module"}
-      </Link>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="mb-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span className="tabular">Modul #{mod.number}</span>
-            <span>·</span>
-            <span>Schuljahr {mod.schoolYear.name}</span>
-            {mod.category && <span className={cn("rounded px-1.5 py-px text-xs font-medium", CATEGORY_BADGE[mod.category.color])}>{mod.category.name}</span>}
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">{mod.title}</h1>
-            <Badge tone={MODULE_STATUS_TONES[mod.status]} dot={mod.status === "OPEN"}>
-              {MODULE_STATUS_LABELS[mod.status]}
-            </Badge>
-          </div>
-        </div>
-        <Link href={`/module/${id}/bearbeiten`} className={buttonVariants({ variant: "secondary", className: "shrink-0" })}>
-          <Pencil /> Bearbeiten
-        </Link>
-      </div>
-
-      {angelegt && (
+    <>
+      <PageHeader
+        title={mod.title}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <Badge tone="outline">Modul {mod.number}</Badge>
+            <RegistrationBadge status={registrationStatus(mod.schoolYear)} />
+          </span>
+        }
+        actions={
+          <>
+            {manage && (
+              <a href={`/api/export/teilnehmer?modul=${mod.id}`} className={buttonVariants({ variant: "secondary" })}>
+                <Download /> Teilnehmerliste
+              </a>
+            )}
+            {manage && (
+              <Link href={`/module/${mod.id}/bearbeiten`} className={buttonVariants({ variant: "secondary" })}>
+                <Pencil /> Bearbeiten
+              </Link>
+            )}
+            {user.role === "STUDENT" && canStudentChange(mod.schoolYear) && (
+              <EnrollButton
+                moduleId={mod.id}
+                enrolled={Boolean(myStats)}
+                disabled={!myStats && participants.length >= mod.maxParticipants}
+              />
+            )}
+          </>
+        }
+      />
+      {(angelegt || gespeichert) && (
         <Alert tone="success" className="mb-6">
-          Modul angelegt{rows.length ? ` mit ${rows.length} Terminen` : ""}.{" "}
-          {isAdmin ? "Setze den Status auf „Anmeldung offen“, sobald Schüler es sehen sollen." : "Es ist als Entwurf gespeichert und wird von der Administration freigegeben."}
+          {angelegt ? `Modul angelegt mit ${sessions.length} Terminen.` : "Gespeichert."}
         </Alert>
       )}
-      {mod.status === "DRAFT" && !angelegt && !isAdmin && (
-        <Alert className="mb-6">Dieses Modul ist ein Entwurf und für Schüler noch nicht sichtbar. Die Freigabe erfolgt durch die Administration.</Alert>
+      {participants.length > mod.maxParticipants && manage && (
+        <Alert tone="warning" className="mb-6">
+          Das Modul ist überbucht: {participants.length} Teilnehmer bei höchstens {mod.maxParticipants}.
+        </Alert>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
+          {mod.description && (
+            <Card>
+              <CardContent className="whitespace-pre-line pt-5 text-sm leading-relaxed sm:pt-6">{mod.description}</CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader>
-              <CardTitle>Überblick</CardTitle>
+              <CardTitle>Termine</CardTitle>
+              {manage && <CardDescription>Anwesenheit kann ab dem Tag des Termins erfasst werden.</CardDescription>}
             </CardHeader>
-            <CardContent className="space-y-5">
-              {mod.description ? <p className="whitespace-pre-line text-sm leading-relaxed">{mod.description}</p> : <p className="text-sm text-muted-foreground">Keine Beschreibung.</p>}
-              <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+            {sessions.length === 0 ? (
+              <CardContent className="text-sm text-muted-foreground">Noch keine Termine.</CardContent>
+            ) : (
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Datum</TH>
+                    <TH>Zeit</TH>
+                    {manage && <TH>Anwesenheit</TH>}
+                    {manage && <TH />}
+                  </TR>
+                </THead>
+                <TBody>
+                  {sessions.map((s) => {
+                    const reached = utcToZoned(new Date(s.startsAt)).day <= today;
+                    return (
+                      <TR key={s.id}>
+                        <TD className="whitespace-nowrap">{formatDayShort(new Date(s.startsAt))}</TD>
+                        <TD className="whitespace-nowrap text-muted-foreground">
+                          {formatTime(new Date(s.startsAt))} · {s.durationMinutes} min
+                        </TD>
+                        {manage && (
+                          <TD>
+                            {s.recorded > 0 ? (
+                              <Badge tone={s.recorded >= participants.length ? "success" : "warning"}>
+                                {s.present} von {s.recorded} anwesend
+                              </Badge>
+                            ) : reached && participants.length ? (
+                              <Badge tone="warning">offen</Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">–</span>
+                            )}
+                          </TD>
+                        )}
+                        {manage && (
+                          <TD className="text-right">
+                            <span className="inline-flex gap-1">
+                              {reached && participants.length > 0 && (
+                                <Link href={`/module/${mod.id}/termin/${s.id}`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                                  <ClipboardCheck /> Erfassen
+                                </Link>
+                              )}
+                              <ActionButton
+                                size="sm"
+                                variant="ghost"
+                                aria-label="Termin löschen"
+                                confirm="Löschen?"
+                                action={deleteSessionAction.bind(null, s.id)}
+                              >
+                                <Trash2 />
+                              </ActionButton>
+                            </span>
+                          </TD>
+                        )}
+                      </TR>
+                    );
+                  })}
+                </TBody>
+              </Table>
+            )}
+            {manage && (
+              <details className="group border-t">
+                <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-muted/40 sm:px-6 [&::-webkit-details-marker]:hidden">
+                  + Termin hinzufügen
+                </summary>
+                <div className="px-5 pb-5 sm:px-6">
+                  <AddSessionForm moduleId={mod.id} defaultDuration={sessions[0]?.durationMinutes ?? 90} />
+                </div>
+              </details>
+            )}
+          </Card>
+
+          {manage && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Teilnehmer ({participants.length})</CardTitle>
+                <CardDescription>Quote = besuchte ÷ stattgefundene Stunden. Grün ab 80 %, gelb ab 60 %, rot darunter.</CardDescription>
+              </CardHeader>
+              {participants.length === 0 ? (
+                <CardContent className="text-sm text-muted-foreground">Noch keine Anmeldungen.</CardContent>
+              ) : (
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH>Name</TH>
+                      <TH className="hidden sm:table-cell">Klasse</TH>
+                      <TH>Besucht</TH>
+                      <TH>Quote</TH>
+                      {isAdmin && <TH />}
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {participants.map((p) => {
+                      const st = statsByStudent.get(p.id);
+                      return (
+                        <TR key={p.id}>
+                          <TD className="font-medium">
+                            {isAdmin ? (
+                              <Link href={`/benutzer/${p.id}`} className="hover:text-primary">
+                                {p.lastName}, {p.firstName}
+                              </Link>
+                            ) : (
+                              `${p.lastName}, ${p.firstName}`
+                            )}
+                          </TD>
+                          <TD className="hidden sm:table-cell">{p.className ?? "–"}</TD>
+                          <TD className="tabular whitespace-nowrap">
+                            {formatHours(st?.presentMinutes ?? 0)} / {formatHours(st?.heldMinutes ?? 0)}
+                          </TD>
+                          <TD>
+                            <LightBadge light={st?.light ?? "neutral"} quota={st?.quota ?? null} />
+                            {isAdmin && st?.successful && (
+                              <a href={`/api/zertifikat/${mod.id}?schueler=${p.id}`} className="ml-2 text-xs font-medium text-primary hover:underline">
+                                Zertifikat
+                              </a>
+                            )}
+                          </TD>
+                          {isAdmin && (
+                            <TD className="text-right">
+                              <ActionButton size="sm" variant="ghost" confirm="Austragen?" action={adminUnenrollAction.bind(null, mod.id, p.id)}>
+                                Austragen
+                              </ActionButton>
+                            </TD>
+                          )}
+                        </TR>
+                      );
+                    })}
+                  </TBody>
+                </Table>
+              )}
+              {isAdmin && (
+                <details className="border-t">
+                  <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-muted/40 sm:px-6 [&::-webkit-details-marker]:hidden">
+                    + Schüler eintragen
+                  </summary>
+                  <div className="px-5 pb-5 sm:px-6">
+                  <p className="mb-2 text-xs text-muted-foreground">Als Administrator jederzeit möglich, auch nach dem Anmeldezeitraum.</p>
+                  <AdminEnrollForm
+                    moduleId={mod.id}
+                    students={otherStudents.map((s) => ({ id: s.id, label: `${s.lastName}, ${s.firstName}${s.className ? ` (${s.className})` : ""}` }))}
+                  />
+                  </div>
+                </details>
+              )}
+            </Card>
+          )}
+        </div>
+
+        <div className="space-y-6">
+          {myStats && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Deine Teilnahme</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Anwesenheitsquote</span>
+                  <LightBadge light={myStats.light} quota={myStats.quota} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Besucht</span>
+                  <span className="tabular font-medium">
+                    {formatHours(myStats.presentMinutes)} von {formatHours(myStats.heldMinutes)}
+                  </span>
+                </div>
+                {myStats.successful && (
+                  <a href={`/api/zertifikat/${mod.id}`} className={buttonVariants({ className: "w-full" })}>
+                    <Download /> Zertifikat (PDF)
+                  </a>
+                )}
+              </CardContent>
+            </Card>
+          )}
+          <Card>
+            <CardHeader>
+              <CardTitle>Eckdaten</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="space-y-3 text-sm">
                 {facts.map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3 border-b border-dashed pb-2 sm:block sm:border-0 sm:pb-0">
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="text-right font-medium sm:text-left">{v}</dd>
+                  <div key={k}>
+                    <dt className="text-xs text-muted-foreground">{k}</dt>
+                    <dd className="font-medium">{v}</dd>
                   </div>
                 ))}
               </dl>
             </CardContent>
           </Card>
-          <SessionManager
-            moduleId={id}
-            sessions={rows}
-            canEdit={canEditSessions}
-            defaultTime={mod.defaultStartTime}
-            defaultHours={String(Math.round((mod.minutesPerSession / 60) * 100) / 100).replace(".", ",")}
-          />
-        </div>
-
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Betreuung</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <ul className="space-y-3">
-                {supervisors.map((sv) => (
-                  <li key={sv.userId} className="flex items-center gap-3">
-                    <Avatar user={sv.user} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{fullName(sv.user)}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{sv.user.email}</span>
-                    </span>
-                    {sv.isLead && <Badge tone="primary">Leitung</Badge>}
-                  </li>
-                ))}
-              </ul>
-              {supervisors.length < staffNeeded && (
-                <Alert tone="warning">
-                  Bei bis zu {mod.maxParticipants} Teilnehmern werden {staffNeeded} Betreuungspersonen empfohlen (1 je {PARTICIPANT_DEFAULTS.studentsPerTeacher} Schüler).
-                </Alert>
-              )}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Teilnehmer</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-3 gap-2 text-center text-sm tabular">
-                <div className="rounded-lg bg-muted/50 py-2">
-                  <p className={cn("text-lg font-semibold", seats.assigned > mod.maxParticipants && "text-danger")}>
-                    {seats.assigned}/{mod.maxParticipants}
-                  </p>
-                  <p className="text-xs text-muted-foreground">zugeordnet</p>
-                </div>
-                <div className="rounded-lg bg-muted/50 py-2">
-                  <p className="text-lg font-semibold">{seats.registered}</p>
-                  <p className="text-xs text-muted-foreground">offen</p>
-                </div>
-                <div className="rounded-lg bg-muted/50 py-2">
-                  <p className="text-lg font-semibold">{seats.waitlisted}</p>
-                  <p className="text-xs text-muted-foreground">Warteliste</p>
-                </div>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                <Link href={`/module/${id}/teilnehmer`} className={buttonVariants({ variant: "secondary", className: "w-full" })}>
-                  <Users /> Teilnehmer
-                </Link>
-                <Link href={`/module/${id}/anwesenheit`} className={buttonVariants({ variant: "secondary", className: "w-full" })}>
-                  <ClipboardCheck /> Anwesenheit
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-          {isAdmin && <DeleteModule id={id} />}
         </div>
       </div>
-    </div>
+    </>
   );
 }

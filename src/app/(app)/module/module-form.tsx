@@ -1,0 +1,127 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import type { Module, Schedule } from "@/db/schema";
+import { createModuleAction, updateModuleAction } from "@/server/module-actions";
+import { FormMessage } from "@/components/app/form-message";
+import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
+
+const SCHEDULE_LABELS: Record<Schedule, string> = {
+  ONCE: "Einmalig",
+  WEEKLY: "Wöchentlich",
+  CUSTOM: "Individuelle Termine",
+};
+
+type Teacher = { id: string; name: string };
+
+export function ModuleForm({ module, teachers }: { module?: Module; teachers?: Teacher[] }) {
+  const [state, action] = useActionState(module ? updateModuleAction : createModuleAction, {});
+  const e = state.errors ?? {};
+  const v = state.values ?? {};
+  const val = (k: string, fallback?: string | number | null) => v[k] ?? (fallback == null ? "" : String(fallback));
+  const [schedule, setSchedule] = useState<Schedule>((v.schedule as Schedule) ?? module?.schedule ?? "WEEKLY");
+
+  return (
+    <form action={action} className="space-y-6" noValidate>
+      <FormMessage state={state} />
+      {module && <input type="hidden" name="id" value={module.id} />}
+
+      <section className="space-y-4">
+        <h2 className="text-sm font-semibold">Beschreibung</h2>
+        <Field label="Titel" htmlFor="title" error={e.title}>
+          <Input id="title" name="title" defaultValue={val("title", module?.title)} required />
+        </Field>
+        <Field label="Beschreibung" htmlFor="description" error={e.description}>
+          <Textarea id="description" name="description" rows={4} defaultValue={val("description", module?.description)} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {teachers && (
+            <Field label="Verantwortliche Lehrperson" htmlFor="teacherId" error={e.teacherId}>
+              <Select id="teacherId" name="teacherId" defaultValue={val("teacherId", module?.teacherId)}>
+                <option value="">Bitte wählen</option>
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <Field label="Externer Partner (optional)" htmlFor="partner" error={e.partner} hint="z. B. Rotes Kreuz. Leer = schulintern.">
+            <Input id="partner" name="partner" defaultValue={val("partner", module?.partner)} />
+          </Field>
+          <Field label="Ort" htmlFor="location" error={e.location}>
+            <Input id="location" name="location" defaultValue={val("location", module?.location)} />
+          </Field>
+          <Field label="Kontakt" htmlFor="contact" error={e.contact} hint="E-Mail oder Telefon für Rückfragen">
+            <Input id="contact" name="contact" defaultValue={val("contact", module?.contact)} />
+          </Field>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-sm font-semibold">Zeitraum und Teilnehmer</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Beginn" htmlFor="startDate" error={e.startDate}>
+            <Input id="startDate" name="startDate" type="date" defaultValue={val("startDate", module?.startDate)} required />
+          </Field>
+          <Field label="Ende" htmlFor="endDate" error={e.endDate}>
+            <Input id="endDate" name="endDate" type="date" defaultValue={val("endDate", module?.endDate)} required />
+          </Field>
+          <Field label="Mindestens" htmlFor="minParticipants" error={e.minParticipants}>
+            <Input id="minParticipants" name="minParticipants" type="number" min={1} defaultValue={val("minParticipants", module?.minParticipants ?? 6)} />
+          </Field>
+          <Field label="Höchstens" htmlFor="maxParticipants" error={e.maxParticipants}>
+            <Input id="maxParticipants" name="maxParticipants" type="number" min={1} defaultValue={val("maxParticipants", module?.maxParticipants ?? 36)} />
+          </Field>
+          <Field label="Kosten in € (optional)" htmlFor="cost" error={e.cost}>
+            <Input
+              id="cost"
+              name="cost"
+              inputMode="decimal"
+              defaultValue={val("cost", module?.costCents != null ? (module.costCents / 100).toFixed(2).replace(".", ",") : "")}
+            />
+          </Field>
+          <Field label="Rhythmus" htmlFor="schedule" error={e.schedule}>
+            <Select id="schedule" name="schedule" value={schedule} onChange={(ev) => setSchedule(ev.target.value as Schedule)}>
+              {(Object.keys(SCHEDULE_LABELS) as Schedule[]).map((s) => (
+                <option key={s} value={s}>
+                  {SCHEDULE_LABELS[s]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </section>
+
+      {!module && (
+        <section className="space-y-4 rounded-xl border bg-muted/30 p-4">
+          <div>
+            <h2 className="text-sm font-semibold">Termine erzeugen</h2>
+            <p className="text-xs text-muted-foreground">
+              {schedule === "ONCE" && "Ein Termin am Tag des Beginns."}
+              {schedule === "WEEKLY" && "Jede Woche am Wochentag des Beginns, bis zum Ende (höchstens 60 Termine)."}
+              {schedule === "CUSTOM" && "Ein Termin pro angegebenem Datum."} Einzelne Termine lassen sich danach hinzufügen oder löschen.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Uhrzeit" htmlFor="time" error={e.time}>
+              <Input id="time" name="time" type="time" defaultValue={val("time", "14:00")} required />
+            </Field>
+            <Field label="Dauer in Minuten" htmlFor="durationMinutes" error={e.durationMinutes}>
+              <Input id="durationMinutes" name="durationMinutes" type="number" min={5} step={5} defaultValue={val("durationMinutes", 90)} required />
+            </Field>
+          </div>
+          {schedule === "CUSTOM" && (
+            <Field label="Daten" htmlFor="dates" error={e.dates} hint="Ein Datum pro Zeile, z. B. 06.10.2026 oder 2026-10-06">
+              <Textarea id="dates" name="dates" rows={4} defaultValue={val("dates")} className="font-mono text-xs" />
+            </Field>
+          )}
+        </section>
+      )}
+
+      <SubmitButton pendingText="Speichern …">{module ? "Speichern" : "Modul anlegen"}</SubmitButton>
+    </form>
+  );
+}

@@ -19,11 +19,12 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "postdb:generate": "tsx scripts/bundle-migrations.ts",
-    "db:migrate:local": "wrangler d1 migrations apply choiceftm --local",
-    "db:migrate:remote": "wrangler d1 migrations apply choiceftm --remote",
-    "db:seed:local": "tsx scripts/seed.ts && wrangler d1 execute choiceftm --local --file=.wrangler/seed.sql",
-    "db:seed:remote": "tsx scripts/seed.ts && wrangler d1 execute choiceftm --remote --file=.wrangler/seed.sql",
-    "db:setup": "npm run db:migrate:local && npm run db:seed:local"
+    "db:migrate:local": "wrangler d1 migrations apply choiceftm-v2 --local",
+    "db:migrate:remote": "wrangler d1 migrations apply choiceftm-v2 --remote",
+    "db:seed:local": "tsx scripts/seed.ts && wrangler d1 execute choiceftm-v2 --local --file=.wrangler/seed.sql",
+    "db:seed:remote": "tsx scripts/seed.ts && wrangler d1 execute choiceftm-v2 --remote --file=.wrangler/seed.sql",
+    "db:setup": "npm run db:migrate:local && npm run db:seed:local",
+    "test:e2e": "playwright test"
   },
   "engines": {
     "node": ">=20.11"
@@ -36,6 +37,7 @@
     "geist": "^1.9.2",
     "lucide-react": "^1.80.0",
     "next": "^15.5.29",
+    "pdf-lib": "^1.17.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "server-only": "^0.0.1",
@@ -44,6 +46,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.63.0",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.6",
     "@types/react": "^19.3.1",

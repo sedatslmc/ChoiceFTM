@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { generateToken, hashToken } from "@/lib/auth/tokens";
+import { signLogin, verifyLogin } from "@/lib/auth/cookie";
 
 describe("Passwort-Hashing (PBKDF2-SHA256)", () => {
   it("erzeugt gesalzene Hashes und prüft sie korrekt", async () => {
@@ -22,13 +22,19 @@ describe("Passwort-Hashing (PBKDF2-SHA256)", () => {
   });
 });
 
-describe("Tokens", () => {
-  it("sind zufällig, URL-sicher und werden deterministisch gehasht", async () => {
-    const a = generateToken();
-    const b = generateToken();
-    expect(a).not.toBe(b);
-    expect(a).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(await hashToken(a)).toBe(await hashToken(a));
-    expect(await hashToken(a)).toHaveLength(64);
+describe("Login-Cookie", () => {
+  it("ist gültig mit dem richtigen Schlüssel und vor Ablauf", async () => {
+    const value = await signLogin("user-1", Date.now() + 60_000, "key-a");
+    expect(await verifyLogin(value, "key-a")).toBe(true);
+  });
+  it("wird mit neuem Schlüssel (abgemeldet) oder nach Ablauf ungültig", async () => {
+    const value = await signLogin("user-1", Date.now() + 60_000, "key-a");
+    expect(await verifyLogin(value, "key-b")).toBe(false);
+    expect(await verifyLogin(value, "key-a", Date.now() + 120_000)).toBe(false);
+  });
+  it("lässt sich nicht auf einen anderen Benutzer umschreiben", async () => {
+    const value = await signLogin("user-1", Date.now() + 60_000, "key-a");
+    expect(await verifyLogin(value.replace("user-1", "user-2"), "key-a")).toBe(false);
+    expect(await verifyLogin("kaputt", "key-a")).toBe(false);
   });
 });

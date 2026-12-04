@@ -1,25 +1,44 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
-import { Alert } from "@/components/ui/alert";
-import { AdminDashboard } from "./admin-dashboard";
-import { TeacherDashboard } from "./teacher-dashboard";
-import { StudentDashboard } from "./student-dashboard";
+import { yearFromParam } from "@/lib/data";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { CalendarDays } from "lucide-react";
+import { AdminDashboard } from "./admin";
+import { StudentDashboard } from "./student";
+import { TeacherDashboard } from "./teacher";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Übersicht" };
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ fehler?: string }> }) {
+/** Eine Übersicht pro Rolle: alles Wichtige auf einer Seite. */
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ jahr?: string; ampel?: string }> }) {
   const user = await requireUser();
-  const { fehler } = await searchParams;
-  return (
-    <>
-      {fehler === "keine-berechtigung" && (
-        <Alert tone="error" className="mb-6">
-          Du hast keine Berechtigung für die angeforderte Seite.
-        </Alert>
-      )}
-      {user.role === "ADMIN" && <AdminDashboard user={user} />}
-      {user.role === "TEACHER" && <TeacherDashboard user={user} />}
-      {user.role === "STUDENT" && <StudentDashboard user={user} />}
-    </>
-  );
+  const params = await searchParams;
+  const year = await yearFromParam(user.role === "ADMIN" ? params.jahr : undefined);
+  if (!year)
+    return (
+      <Card>
+        <EmptyState
+          icon={CalendarDays}
+          title={`Hallo ${user.firstName}`}
+          description={
+            user.role === "ADMIN"
+              ? "Lege zuerst ein Schuljahr an. Danach kommen Personen und Module."
+              : "Sobald die Administration ein Schuljahr anlegt, erscheint hier deine Übersicht."
+          }
+          action={
+            user.role === "ADMIN" && (
+              <Link href="/schuljahre/neu" className={buttonVariants()}>
+                Schuljahr anlegen
+              </Link>
+            )
+          }
+        />
+      </Card>
+    );
+  if (user.role === "ADMIN") return <AdminDashboard user={user} year={year} lightFilter={params.ampel} />;
+  if (user.role === "TEACHER") return <TeacherDashboard user={user} year={year} />;
+  return <StudentDashboard user={user} year={year} />;
 }
