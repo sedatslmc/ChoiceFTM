@@ -7,10 +7,10 @@ import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { enrollmentStats, getModule, moduleParticipants, moduleSessions } from "@/lib/data";
-import { canStudentChange, registrationStatus } from "@/lib/rules";
+import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
 import { todayInSchool, utcToZoned } from "@/lib/time";
-import { formatCurrency, formatDate, formatDayShort, formatHours, formatTime, fullName } from "@/lib/utils";
-import { adminUnenrollAction, deleteSessionAction } from "@/server/module-actions";
+import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, fullName } from "@/lib/utils";
+import { deleteSessionAction, staffUnenrollAction } from "@/server/module-actions";
 import { ActionButton } from "@/components/app/action-button";
 import { LightBadge, RegistrationBadge } from "@/components/app/badges";
 import { Alert } from "@/components/ui/alert";
@@ -20,7 +20,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "../enroll-button";
-import { AddSessionForm, AdminEnrollForm } from "./forms";
+import { AddSessionForm, StaffEnrollForm } from "./forms";
 
 export const metadata: Metadata = { title: "Modul" };
 
@@ -49,7 +49,7 @@ export default async function ModulePage({
   const today = todayInSchool();
   const { angelegt, gespeichert } = await searchParams;
 
-  const otherStudents = isAdmin
+  const otherStudents = manage
     ? await getDb()
         .select({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName, className: schema.users.className })
         .from(schema.users)
@@ -64,7 +64,7 @@ export default async function ModulePage({
     : [];
 
   const facts: [string, React.ReactNode][] = [
-    ["Lehrperson", fullName(mod.teacher)],
+    ["Lehrperson", mod.coTeacher ? `${fullName(mod.teacher)} & ${fullName(mod.coTeacher)}` : fullName(mod.teacher)],
     ...(mod.partner ? ([["Externer Partner", mod.partner]] as [string, string][]) : []),
     ["Zeitraum", `${formatDate(mod.startDate)} – ${formatDate(mod.endDate)}`],
     ["Rhythmus", `${SCHEDULE[mod.schedule]} · ${sessions.length} Termine · ${formatHours(plannedMinutes)}`],
@@ -72,7 +72,10 @@ export default async function ModulePage({
     ["Teilnehmer", `${participants.length} angemeldet · mindestens ${mod.minParticipants}, höchstens ${mod.maxParticipants}`],
     ["Kontakt", mod.contact || "–"],
     ...(mod.costCents ? ([["Kosten", formatCurrency(mod.costCents)]] as [string, string][]) : []),
-    ["Schuljahr", mod.schoolYear.name],
+    ["Anmeldung", mod.registrationStart || mod.registrationEnd
+      ? [mod.registrationStart && `ab ${formatDateTime(mod.registrationStart)}`, mod.registrationEnd && `bis ${formatDateTime(mod.registrationEnd)}`].filter(Boolean).join(" ")
+      : "jederzeit, bis das Modul vorbei ist"],
+    ["Schuljahr", `${mod.schoolYear.name} · ${semesterOf(mod.startDate, mod.schoolYear)}. Semester`],
   ];
 
   return (
@@ -82,7 +85,8 @@ export default async function ModulePage({
         description={
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone="outline">Modul {mod.number}</Badge>
-            <RegistrationBadge status={registrationStatus(mod.schoolYear)} />
+            <Badge tone="outline">{semesterOf(mod.startDate, mod.schoolYear)}. Semester</Badge>
+            <RegistrationBadge status={registrationStatus(mod, today)} />
           </span>
         }
         actions={
@@ -97,7 +101,7 @@ export default async function ModulePage({
                 <Pencil /> Bearbeiten
               </Link>
             )}
-            {user.role === "STUDENT" && canStudentChange(mod.schoolYear) && (
+            {user.role === "STUDENT" && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0) : canEnroll(mod, today)) && (
               <EnrollButton
                 moduleId={mod.id}
                 enrolled={Boolean(myStats)}
@@ -219,7 +223,7 @@ export default async function ModulePage({
                       <TH className="hidden sm:table-cell">Klasse</TH>
                       <TH>Besucht</TH>
                       <TH>Quote</TH>
-                      {isAdmin && <TH />}
+                      <TH />
                     </TR>
                   </THead>
                   <TBody>
@@ -248,9 +252,9 @@ export default async function ModulePage({
                               </a>
                             )}
                           </TD>
-                          {isAdmin && (
+                          {manage && (
                             <TD className="text-right">
-                              <ActionButton size="sm" variant="ghost" confirm="Austragen?" action={adminUnenrollAction.bind(null, mod.id, p.id)}>
+                              <ActionButton size="sm" variant="ghost" confirm="Austragen?" action={staffUnenrollAction.bind(null, mod.id, p.id)}>
                                 Austragen
                               </ActionButton>
                             </TD>
@@ -261,14 +265,14 @@ export default async function ModulePage({
                   </TBody>
                 </Table>
               )}
-              {isAdmin && (
+              {manage && (
                 <details className="border-t">
                   <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-muted/40 sm:px-6 [&::-webkit-details-marker]:hidden">
                     + Schüler eintragen
                   </summary>
                   <div className="px-5 pb-5 sm:px-6">
-                  <p className="mb-2 text-xs text-muted-foreground">Als Administrator jederzeit möglich, auch nach dem Anmeldezeitraum.</p>
-                  <AdminEnrollForm
+                  <p className="mb-2 text-xs text-muted-foreground">Jederzeit möglich, auch außerhalb des Anmeldezeitraums und über die Höchstzahl hinaus.</p>
+                  <StaffEnrollForm
                     moduleId={mod.id}
                     students={otherStudents.map((s) => ({ id: s.id, label: `${s.lastName}, ${s.firstName}${s.className ? ` (${s.className})` : ""}` }))}
                   />

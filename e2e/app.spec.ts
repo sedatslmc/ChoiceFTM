@@ -19,7 +19,25 @@ test.describe("Anmeldung und Rollen", () => {
     expect(res.status()).toBe(403);
   });
 
-  test("CSV-Export ohne Login ist gesperrt", async ({ request }) => {
+  test("Schüler registrieren sich selbst nur mit der Schul-E-Mail", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("link", { name: "Jetzt registrieren" }).click();
+    await page.getByLabel("Schul-E-Mail-Adresse").fill("e2e.test@gmail.com");
+    await page.getByLabel("Passwort", { exact: true }).fill("Geheim12345");
+    await page.getByLabel("Passwort wiederholen").fill("Geheim12345");
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    await expect(page.getByText(/Bitte deine Schul-E-Mail-Adresse verwenden/)).toBeVisible();
+    const email = `e2e.neu${Date.now()}@student.htldornbirn.at`;
+    await page.getByLabel("Schul-E-Mail-Adresse").fill(email);
+    await expect(page.getByLabel("Vorname")).toHaveValue("E2e");
+    await page.getByLabel("Passwort", { exact: true }).fill("Geheim12345");
+    await page.getByLabel("Passwort wiederholen").fill("Geheim12345");
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page.getByText("Hallo E2e")).toBeVisible();
+  });
+
+    test("CSV-Export ohne Login ist gesperrt", async ({ request }) => {
     const res = await request.get("/api/export/module", { maxRedirects: 0 });
     expect([307, 401]).toContain(res.status());
   });
@@ -63,22 +81,56 @@ test.describe("Administrator", () => {
 });
 
 test.describe("Lehrperson", () => {
-  test("erfasst die Anwesenheit eines Termins", async ({ page }) => {
+  test("sieht den laufenden Termin sofort als Live-Ansicht und erfasst die Anwesenheit dort", async ({ page }) => {
+    await login(page, TEACHER);
+    await expect(page.getByText("Läuft gerade")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "1. Anwesenheit kontrollieren" })).toBeVisible();
+    await page.getByRole("button", { name: "Alle anwesend" }).first().click();
+    await page.getByRole("button", { name: "Anwesenheit speichern" }).first().click();
+    await expect(page.getByText(/Anwesenheit für \d+ Teilnehmer gespeichert/)).toBeVisible();
+    // auf anderen Seiten erinnert ein Hinweis an den laufenden Termin
+    await page.goto("/module/neu");
+    await expect(page.getByRole("link", { name: /läuft gerade/ })).toBeVisible();
+  });
+
+  test("erfasst die Anwesenheit eines vergangenen Termins", async ({ page }) => {
     await login(page, TEACHER);
     await expect(page.getByText(/Anwesenheit eintragen/)).toBeVisible();
     await page.goto("/module");
-    await page.getByRole("link", { name: "Fußball-AG" }).click();
+    await page.getByRole("link", { name: "Fußball-AG", exact: true }).click();
     await page.getByRole("link", { name: "Erfassen" }).last().click();
     await page.getByRole("button", { name: "Alle anwesend" }).click();
     await page.getByRole("button", { name: "Anwesenheit speichern" }).click();
     await expect(page.getByText(/Anwesenheit für \d+ Teilnehmer gespeichert/)).toBeVisible();
   });
 
-  test("sieht nur eigene Module", async ({ page }) => {
+  test("sieht nur eigene Module, auch als 2. Lehrperson", async ({ page }) => {
     await login(page, TEACHER);
     await page.goto("/module");
-    await expect(page.getByRole("link", { name: "Fußball-AG" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Fußball-AG", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Erste Hilfe Grundkurs" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Schultheater" })).toHaveCount(0);
+  });
+
+  test("legt ein Modul an, ist selbst zuständig, setzt Anmeldezeitraum und trägt Schüler ein", async ({ page }) => {
+    await login(page, TEACHER);
+    await page.goto("/module/neu");
+    await expect(page.getByLabel("Verantwortliche Lehrperson")).toHaveCount(0);
+    await page.getByLabel("Titel").fill("E2E Schach");
+    await page.getByLabel("2. Lehrperson (optional)").selectOption({ label: "Berger, Katharina" });
+    await page.getByLabel("Beginn").fill("2027-03-01");
+    await page.getByLabel("Ende").fill("2027-03-22");
+    await page.getByText("Anmeldezeitraum festlegen (optional)").click();
+    await page.getByLabel("Anmeldung ab").fill("2027-02-01T08:00");
+    await page.getByLabel("Anmeldung bis").fill("2027-02-20T18:00");
+    await page.getByRole("button", { name: "Modul anlegen" }).click();
+    await expect(page.getByText(/Modul angelegt/)).toBeVisible();
+    await expect(page.getByText("Thomas Lehrer & Katharina Berger")).toBeVisible();
+    await expect(page.getByText("Anmeldung beginnt bald")).toBeVisible();
+    await page.getByText("+ Schüler eintragen").click();
+    await page.getByLabel("Schüler").selectOption({ index: 1 });
+    await page.getByRole("button", { name: "Eintragen" }).click();
+    await expect(page.getByRole("heading", { name: "Teilnehmer (1)" })).toBeVisible();
   });
 });
 
@@ -90,8 +142,11 @@ test.describe("Schüler", () => {
     const row = page.getByRole("row", { name: /Robotik/ });
     await row.getByRole("button", { name: "Anmelden" }).click();
     await expect(row.getByText(/angemeldet/).first()).toBeVisible();
-    await row.getByRole("button", { name: "Abmelden" }).click();
-    await expect(row.getByRole("button", { name: "Anmelden" })).toBeVisible();
+    // Abmelden auf der Modulseite (noch keine Anwesenheit erfasst)
+    await page.getByRole("link", { name: "Robotik und Programmieren" }).click();
+    await page.getByRole("button", { name: "Abmelden" }).click();
+    await expect(page.getByText(/abgemeldet/)).toBeVisible();
+    await page.goto("/module");
     await expect(page.getByRole("row", { name: /Schultheater/ }).getByRole("button", { name: "Anmelden" })).toBeDisabled();
   });
 

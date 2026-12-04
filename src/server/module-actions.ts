@@ -9,13 +9,18 @@ import { SCHEDULES } from "@/db/schema";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, nextModuleNumber } from "@/lib/data";
-import { canStudentChange, checkSeat, parseDates, planSessions } from "@/lib/rules";
-import { todayInSchool, utcToZoned, zonedToUtc } from "@/lib/time";
+import { canEnroll, canWithdraw, checkSeat, parseDates, planSessions, semester2Start } from "@/lib/rules";
+import { addDays, todayInSchool, utcToZoned, zonedToUtc } from "@/lib/time";
 import { daySchema, formValues, intSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
 
 const text = (max: number) => z.string().trim().max(max, `Höchstens ${max} Zeichen.`);
 const optionalText = (max: number) => text(max).optional().transform((v) => v || null);
 const timeSchema = z.string().regex(/^\d{2}:\d{2}$/, "Bitte eine Uhrzeit angeben.");
+/** <input type="datetime-local"> in Schulzeit → Zeitpunkt (ms), leer → null */
+const optionalDateTime = z
+  .string()
+  .optional()
+  .transform((v) => (v && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? zonedToUtc(v.slice(0, 10), v.slice(11)).getTime() : null));
 
 const moduleSchema = z
   .object({
@@ -42,11 +47,18 @@ const moduleSchema = z
         return Math.round(n * 100);
       }),
     teacherId: z.string().optional(),
+    coTeacherId: z.string().optional(),
+    registrationStart: optionalDateTime,
+    registrationEnd: optionalDateTime,
   })
   .refine((d) => d.endDate >= d.startDate, { path: ["endDate"], message: "Das Ende darf nicht vor dem Beginn liegen." })
   .refine((d) => d.maxParticipants >= d.minParticipants, {
     path: ["maxParticipants"],
     message: "Höchstens muss mindestens so groß sein wie Mindestens.",
+  })
+  .refine((d) => d.registrationStart === null || d.registrationEnd === null || d.registrationEnd > d.registrationStart, {
+    path: ["registrationEnd"],
+    message: "Das Ende der Anmeldung muss nach dem Beginn liegen.",
   });
 
 const planSchema = z.object({
@@ -61,8 +73,14 @@ async function loadManagedModule(user: SessionUser, moduleId: string) {
   return mod;
 }
 
+/** Wer ein Modul anlegt und Lehrperson ist, ist immer selbst zuständig. */
 async function resolveTeacher(user: SessionUser, teacherId: string | undefined): Promise<string | null> {
   if (user.role === "TEACHER") return user.id;
+  return staffId(teacherId);
+}
+
+/** Gültige Lehrperson bzw. Admin (aktiv, kein Schüler) oder null. */
+async function staffId(teacherId: string | undefined): Promise<string | null> {
   if (!teacherId) return null;
   const t = await getDb().query.users.findFirst({ where: eq(schema.users.id, teacherId) });
   return t && t.role !== "STUDENT" && t.active ? t.id : null;
@@ -78,9 +96,11 @@ export async function createModuleAction(_: ActionState, formData: FormData): Pr
       errors: { ...(parsed.error ? toFieldErrors(parsed.error) : {}), ...(plan.error ? toFieldErrors(plan.error) : {}) },
       values: formValues(formData),
     };
-  const { teacherId: teacherInput, cost, ...data } = parsed.data;
+  const { teacherId: teacherInput, coTeacherId: coInput, cost, ...data } = parsed.data;
   const teacherId = await resolveTeacher(user, teacherInput);
   if (!teacherId) return { errors: { teacherId: "Bitte eine Lehrperson wählen." }, values: formValues(formData) };
+  const co = await staffId(coInput);
+  const coTeacherId = co && co !== teacherId ? co : null;
 
   const { dates, invalid } = parseDates(plan.data.dates ?? "");
   if (data.schedule === "CUSTOM" && (invalid.length || !dates.length))
@@ -96,7 +116,7 @@ export async function createModuleAction(_: ActionState, formData: FormData): Pr
   const id = crypto.randomUUID();
   const sessionRows = starts.map((d) => ({ moduleId: id, startsAt: d, durationMinutes: plan.data.durationMinutes }));
   await db.batch([
-    db.insert(schema.modules).values({ ...data, id, costCents: cost, teacherId, schoolYearId: year.id, number: await nextModuleNumber() }),
+    db.insert(schema.modules).values({ ...data, id, costCents: cost, teacherId, coTeacherId, schoolYearId: year.id, number: await nextModuleNumber() }),
     // 4 Parameter pro Termin → Pakete zu 20 bleiben unter der D1-Grenze von 100
     ...chunk(sessionRows, 20).map((rows) => db.insert(schema.sessions).values(rows)),
   ] as [never, ...never[]]);
@@ -115,10 +135,12 @@ export async function updateModuleAction(_: ActionState, formData: FormData): Pr
   const mod = await loadManagedModule(user, String(formData.get("id")));
   const parsed = moduleSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
-  const { teacherId: teacherInput, cost, ...data } = parsed.data;
+  const { teacherId: teacherInput, coTeacherId: coInput, cost, ...data } = parsed.data;
   const teacherId = user.role === "ADMIN" ? await resolveTeacher(user, teacherInput) : mod.teacherId;
   if (!teacherId) return { errors: { teacherId: "Bitte eine Lehrperson wählen." }, values: formValues(formData) };
-  await getDb().update(schema.modules).set({ ...data, costCents: cost, teacherId }).where(eq(schema.modules.id, mod.id));
+  const co = await staffId(coInput);
+  const coTeacherId = co && co !== teacherId ? co : null;
+  await getDb().update(schema.modules).set({ ...data, costCents: cost, teacherId, coTeacherId }).where(eq(schema.modules.id, mod.id));
   revalidatePath("/", "layout");
   redirect(`/module/${mod.id}?gespeichert=1`);
 }
@@ -168,7 +190,7 @@ export async function enrollAction(moduleId: string): Promise<EnrollResult> {
   const db = getDb();
   const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId), with: { schoolYear: true } });
   if (!mod) return { ok: false, message: "Modul nicht gefunden." };
-  if (!canStudentChange(mod.schoolYear)) return { ok: false, message: "Die Anmeldung ist derzeit geschlossen." };
+  if (!canEnroll(mod, todayInSchool())) return { ok: false, message: "Für dieses Modul ist die Anmeldung gerade nicht möglich." };
 
   // Platzprüfung und Eintrag in einer Anweisung: Bei gleichzeitigen Anmeldungen
   // kann das Modul dadurch nicht überbucht werden.
@@ -196,22 +218,32 @@ export async function withdrawAction(moduleId: string): Promise<EnrollResult> {
   const db = getDb();
   const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId), with: { schoolYear: true } });
   if (!mod) return { ok: false, message: "Modul nicht gefunden." };
-  if (!canStudentChange(mod.schoolYear))
-    return { ok: false, message: "Der Anmeldezeitraum ist vorbei. Änderungen nimmt nur die Administration vor." };
+  const attended = await db
+    .select({ id: schema.attendances.sessionId })
+    .from(schema.attendances)
+    .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
+    .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id)))
+    .limit(1);
+  if (!canWithdraw(mod, todayInSchool(), attended.length > 0))
+    return {
+      ok: false,
+      message: attended.length
+        ? "Du hast schon an Terminen teilgenommen. Abmelden kann dich nur die Lehrperson."
+        : "Die Anmeldung ist geschlossen. Abmelden kann dich nur die Lehrperson.",
+    };
   await db.delete(schema.enrollments).where(and(eq(schema.enrollments.moduleId, mod.id), eq(schema.enrollments.studentId, user.id)));
   revalidatePath("/", "layout");
   return { ok: true, message: `Du bist von „${mod.title}“ abgemeldet.` };
 }
 
-/** Administrator trägt Schüler ein (jederzeit; auch über die Höchstzahl hinaus, mit Hinweis). */
-export async function adminEnrollAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  await assertUser("ADMIN");
-  const moduleId = String(formData.get("moduleId"));
+/** Lehrperson (eigenes Modul) oder Admin trägt Schüler ein: jederzeit, auch über die Höchstzahl hinaus (mit Hinweis). */
+export async function staffEnrollAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await assertUser("ADMIN", "TEACHER");
+  const mod = await loadManagedModule(user, String(formData.get("moduleId")));
+  const moduleId = mod.id;
   const ids = formData.getAll("studentId").map(String).filter(Boolean);
   if (!ids.length) return { errors: { studentId: "Bitte einen Schüler wählen." } };
   const db = getDb();
-  const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId) });
-  if (!mod) return { message: "Modul nicht gefunden." };
   const students = await db
     .select({ id: schema.users.id })
     .from(schema.users)
@@ -229,12 +261,43 @@ export async function adminEnrollAction(_: ActionState, formData: FormData): Pro
   };
 }
 
-export async function adminUnenrollAction(moduleId: string, studentId: string): Promise<void> {
-  await assertUser("ADMIN");
+export async function staffUnenrollAction(moduleId: string, studentId: string): Promise<void> {
+  const user = await assertUser("ADMIN", "TEACHER");
+  await loadManagedModule(user, moduleId);
   await getDb()
     .delete(schema.enrollments)
     .where(and(eq(schema.enrollments.moduleId, moduleId), eq(schema.enrollments.studentId, studentId)));
   revalidatePath("/", "layout");
+}
+
+/**
+ * Modul fürs nächste Semester übernehmen: gleiche Angaben, Termine um ganze Wochen
+ * in das 2. Semester verschoben. Anmeldungen werden nicht übernommen, Schüler wählen neu.
+ */
+export async function copyToNextSemesterAction(moduleId: string): Promise<void> {
+  const user = await assertUser("ADMIN", "TEACHER");
+  const mod = await loadManagedModule(user, moduleId);
+  const db = getDb();
+  const year = await db.query.schoolYears.findFirst({ where: eq(schema.schoolYears.id, mod.schoolYearId) });
+  if (!year) return;
+  const target = semester2Start(year);
+  // gleicher Wochentag, ganze Wochen später
+  const weeks = Math.max(1, Math.ceil((Date.parse(target) - Date.parse(mod.startDate)) / (7 * 86400000)));
+  const shift = weeks * 7;
+  const sessions = await db.select().from(schema.sessions).where(eq(schema.sessions.moduleId, mod.id));
+  const endDate = addDays(mod.endDate, shift) > year.endDate ? year.endDate : addDays(mod.endDate, shift);
+  const id = crypto.randomUUID();
+  const rows = sessions
+    .map((s) => ({ moduleId: id, startsAt: new Date(s.startsAt.getTime() + shift * 86400000), durationMinutes: s.durationMinutes }))
+    .filter((s) => utcToZoned(s.startsAt).day <= year.endDate);
+  const { id: _old, number: _n, createdAt: _c, registrationStart: _rs, registrationEnd: _re, ...rest } = mod;
+  void _old; void _n; void _c; void _rs; void _re;
+  await db.batch([
+    db.insert(schema.modules).values({ ...rest, id, number: await nextModuleNumber(), startDate: addDays(mod.startDate, shift), endDate }),
+    ...chunk(rows, 20).map((r) => db.insert(schema.sessions).values(r)),
+  ] as [never, ...never[]]);
+  revalidatePath("/", "layout");
+  redirect(`/module/${id}/bearbeiten?kopiert=1`);
 }
 
 // Anwesenheit ─────────────────────────────────────────────────────────────────

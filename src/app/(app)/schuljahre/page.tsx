@@ -3,9 +3,8 @@ import Link from "next/link";
 import { CalendarDays, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { getYears } from "@/lib/data";
-import { registrationStatus } from "@/lib/rules";
-import { formatDate, formatDateTime } from "@/lib/utils";
-import { RegistrationBadge } from "@/components/app/badges";
+import { semester2Start } from "@/lib/rules";
+import { formatDate } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,7 +23,7 @@ export default async function SchoolYearsPage({ searchParams }: { searchParams: 
     <>
       <PageHeader
         title="Schuljahre"
-        description="Stundenziel und Anmeldezeitraum je Schuljahr. Vergangene Jahre bleiben als Historie erhalten."
+        description="Stundenziel und Semester je Schuljahr. Vergangene Jahre bleiben als Historie erhalten."
         actions={
           <Link href="/schuljahre/neu" className={buttonVariants()}>
             <Plus /> Neues Schuljahr
@@ -41,7 +40,7 @@ export default async function SchoolYearsPage({ searchParams }: { searchParams: 
           <EmptyState
             icon={CalendarDays}
             title="Noch kein Schuljahr"
-            description="Ein Schuljahr legt das Stundenziel und den Anmeldezeitraum fest."
+            description="Ein Schuljahr legt das Stundenziel und die beiden Semester fest."
             action={
               <Link href="/schuljahre/neu" className={buttonVariants()}>
                 Schuljahr anlegen
@@ -55,7 +54,7 @@ export default async function SchoolYearsPage({ searchParams }: { searchParams: 
                 <TH>Name</TH>
                 <TH>Zeitraum</TH>
                 <TH>Stundenziel</TH>
-                <TH>Anmeldung</TH>
+                <TH>2. Semester ab</TH>
               </TR>
             </THead>
             <TBody>
@@ -75,14 +74,7 @@ export default async function SchoolYearsPage({ searchParams }: { searchParams: 
                     {formatDate(y.startDate)} – {formatDate(y.endDate)}
                   </TD>
                   <TD className="tabular">{y.targetHours} h</TD>
-                  <TD>
-                    <RegistrationBadge status={registrationStatus(y)} />
-                    {y.registrationStart !== null && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {formatDateTime(y.registrationStart)} – {formatDateTime(y.registrationEnd)}
-                      </p>
-                    )}
-                  </TD>
+                  <TD className="text-muted-foreground">{formatDate(semester2Start(y))}</TD>
                 </TR>
               ))}
             </TBody>

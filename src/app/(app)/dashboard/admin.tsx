@@ -3,11 +3,10 @@ import { Download, Settings } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
 import { countUsers, getYears, listModules, studentTotals } from "@/lib/data";
-import { LIGHT_LABELS, registrationStatus, type Light } from "@/lib/rules";
-import { formatDateTime, formatHours } from "@/lib/utils";
-import { setRegistrationAction } from "@/server/admin-actions";
-import { ActionButton } from "@/components/app/action-button";
-import { LightBadge, RegistrationBadge } from "@/components/app/badges";
+import { LIGHT_LABELS, semester2Start, semesterOf, type Light } from "@/lib/rules";
+import { formatDate, formatHours } from "@/lib/utils";
+import { todayInSchool } from "@/lib/time";
+import { LightBadge } from "@/components/app/badges";
 import { YearSelect } from "@/components/app/year-select";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -41,7 +40,7 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
   const enrollments = modules.reduce((s, m) => s + m.enrolled, 0);
   const completed = totals.reduce((s, t) => s + t.completedMinutes, 0);
   const insufficient = totals.filter((t) => t.insufficient);
-  const reg = registrationStatus(year);
+  const semester = semesterOf(todayInSchool(), year);
   const lights = (["green", "yellow", "red", "neutral"] as Light[]).map((l) => ({ l, n: totals.filter((t) => t.light === l).length }));
   const filter = lights.some((x) => x.l === lightFilter) ? (lightFilter as Light) : undefined;
   const shown = filter ? totals.filter((t) => t.light === filter) : totals;
@@ -51,7 +50,7 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
     <>
       <PageHeader
         title={`Hallo ${user.firstName}`}
-        description={`Schuljahr ${year.name} · Stundenziel ${year.targetHours} h`}
+        description={`Schuljahr ${year.name} · Stundenziel ${year.targetHours} h · ${semester}. Semester (2. Semester ab ${formatDate(semester2Start(year))})`}
         actions={
           <>
             <YearSelect years={years} current={year.id} path="/dashboard" />
@@ -61,28 +60,6 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
           </>
         }
       />
-
-      <Card className="mb-6">
-        <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between sm:pt-5">
-          <div>
-            <RegistrationBadge status={reg} />
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              {reg === "open"
-                ? `Schüler können sich bis ${formatDateTime(year.registrationEnd)} an- und abmelden.`
-                : reg === "upcoming"
-                  ? `Die Anmeldung öffnet am ${formatDateTime(year.registrationStart)}.`
-                  : "Schüler können sich gerade nicht selbst anmelden. Du kannst sie in jedem Modul eintragen."}
-            </p>
-          </div>
-          {reg === "open" ? (
-            <ActionButton variant="secondary" action={setRegistrationAction.bind(null, year.id, false)} confirm="Wirklich schließen?">
-              Anmeldung schließen
-            </ActionButton>
-          ) : (
-            <ActionButton action={setRegistrationAction.bind(null, year.id, true)}>Anmeldung öffnen</ActionButton>
-          )}
-        </CardContent>
-      </Card>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Schüler" value={n("STUDENT")} hint={`${n("TEACHER")} Lehrpersonen`} />

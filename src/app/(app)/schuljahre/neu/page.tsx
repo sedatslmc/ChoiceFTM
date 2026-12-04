@@ -13,7 +13,7 @@ export default async function NewYearPage() {
       <PageHeader title="Neues Schuljahr" />
       <Card className="max-w-3xl">
         <CardContent className="pt-6 sm:pt-6">
-          <YearForm localTimes={{ start: "", end: "" }} />
+          <YearForm />
         </CardContent>
       </Card>
     </>

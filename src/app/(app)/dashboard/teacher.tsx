@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ClipboardCheck, Plus } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
-import { listModules, openAttendanceChecks, upcomingSessions } from "@/lib/data";
+import { listModules, liveSessions, openAttendanceChecks, upcomingSessions } from "@/lib/data";
+import { AutoRefresh } from "@/components/app/auto-refresh";
+import { LivePanel } from "./live";
 import { formatDayShort, formatTime } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,11 +13,14 @@ import { SessionList } from "./shared";
 
 /** Lehrperson: zuerst was zu tun ist (Anwesenheit), dann eigene Module und Termine. */
 export async function TeacherDashboard({ user, year }: { user: SessionUser; year: SchoolYear }) {
-  const [modules, upcoming, checks] = await Promise.all([
+  const [modules, upcoming, allChecks, live] = await Promise.all([
     listModules(year.id, { teacherId: user.id }),
     upcomingSessions(year.id, { teacherId: user.id }, 5),
     openAttendanceChecks(year.id, user.id),
+    liveSessions(user.id),
   ]);
+  const liveIds = new Set(live.map((l) => l.id));
+  const checks = allChecks.filter((c) => !liveIds.has(c.id));
   return (
     <>
       <PageHeader
@@ -27,6 +32,12 @@ export async function TeacherDashboard({ user, year }: { user: SessionUser; year
           </Link>
         }
       />
+
+      {/* Prüft jede Minute, ob ein Termin beginnt; dann erscheint die Live-Ansicht von selbst. */}
+      {live.length === 0 && <AutoRefresh seconds={60} />}
+      {live.map((s) => (
+        <LivePanel key={s.id} session={s} yearId={year.id} />
+      ))}
 
       {checks.length > 0 && (
         <Card className="mb-6 border-warning/40">

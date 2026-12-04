@@ -5,9 +5,9 @@ import { getDb, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
 import { getYears, listModules, yearFromParam, type ModuleRow } from "@/lib/data";
-import { canStudentChange, registrationStatus } from "@/lib/rules";
-import { formatCurrency, formatDate, formatDateTime, formatHours } from "@/lib/utils";
-import { RegistrationBadge } from "@/components/app/badges";
+import { REGISTRATION_LABELS, registrationStatus, semesterOf } from "@/lib/rules";
+import { todayInSchool } from "@/lib/time";
+import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { YearSelect } from "@/components/app/year-select";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -63,7 +63,13 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
         ),
       )
     : new Set<string>();
-  const regOpen = canStudentChange(year);
+  const today = todayInSchool();
+  const visible = isStudent ? modules.filter((m) => m.endDate >= today) : modules;
+  const current = semesterOf(today, year);
+  const groups = ([1, 2] as const)
+    .map((sem) => ({ sem, list: visible.filter((m) => semesterOf(m.startDate, year) === sem) }))
+    .filter((g) => g.list.length > 0)
+    .sort((a, b) => (a.sem === current ? -1 : b.sem === current ? 1 : a.sem - b.sem));
 
   return (
     <>
@@ -71,7 +77,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
         title={title}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            Schuljahr {year.name} · {modules.length} Module <RegistrationBadge status={registrationStatus(year)} />
+            Schuljahr {year.name} · gerade {current}. Semester
           </span>
         }
         actions={
@@ -96,76 +102,87 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
         </Alert>
       )}
       {isStudent && (
-        <Alert tone={regOpen ? "info" : "warning"} className="mb-4">
-          {regOpen
-            ? `Die Anmeldung ist geöffnet bis ${formatDateTime(year.registrationEnd)}. Melde dich für Module an, bis du dein Stundenziel von ${year.targetHours} Stunden erreichst.`
-            : "Die Anmeldung ist derzeit geschlossen. Änderungen an deinen Anmeldungen nimmt die Administration vor."}
+        <Alert tone="info" className="mb-4">
+          Deine Anmeldung gilt für ein Semester. Danach wählst du neu. Ziel im Schuljahr: {year.targetHours} Stunden.
         </Alert>
       )}
-      <Card>
-        {modules.length === 0 ? (
+      {groups.length === 0 ? (
+        <Card>
           <EmptyState
             icon={BookOpen}
             title="Noch keine Module"
             description={isStudent ? "Sobald Module angeboten werden, erscheinen sie hier." : "Lege das erste Modul an."}
           />
-        ) : (
-          <Table>
-            <THead>
-              <TR>
-                <TH className="w-12">Nr.</TH>
-                <TH>Modul</TH>
-                <TH className="hidden md:table-cell">Zeitraum</TH>
-                <TH className="hidden sm:table-cell">Umfang</TH>
-                <TH>Plätze</TH>
-                {isStudent && <TH />}
-              </TR>
-            </THead>
-            <TBody>
-              {modules.map((m) => {
-                const enrolled = mine.has(m.id);
-                return (
-                  <TR key={m.id}>
-                    <TD className="tabular text-muted-foreground">{m.number}</TD>
-                    <TD>
-                      <Link href={`/module/${m.id}`} className="font-medium hover:text-primary">
-                        {m.title}
-                      </Link>
-                      {enrolled && (
-                        <Badge tone="success" className="ml-2">
-                          angemeldet
-                        </Badge>
-                      )}
-                      <p className="text-xs text-muted-foreground">
-                        {m.partner ? `${m.partner} · ` : ""}
-                        {m.teacherName}
-                        {m.location ? ` · ${m.location}` : ""}
-                        {m.costCents ? ` · ${formatCurrency(m.costCents)}` : ""}
-                      </p>
-                    </TD>
-                    <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
-                      {formatDate(m.startDate)} – {formatDate(m.endDate)}
-                    </TD>
-                    <TD className="hidden whitespace-nowrap sm:table-cell">
-                      {formatHours(m.plannedMinutes)} <span className="text-xs text-muted-foreground">· {m.sessionCount} Termine</span>
-                    </TD>
-                    <TD className="whitespace-nowrap">
-                      <Seats m={m} />
-                    </TD>
-                    {isStudent && (
-                      <TD>
-                        {regOpen && (
-                          <EnrollButton moduleId={m.id} enrolled={enrolled} disabled={!enrolled && m.enrolled >= m.maxParticipants} />
-                        )}
-                      </TD>
-                    )}
+        </Card>
+      ) : (
+        <div className="space-y-6">
+          {groups.map(({ sem, list }) => (
+            <Card key={sem}>
+              <div className="flex items-center gap-2 px-5 pt-5 pb-3 sm:px-6">
+                <h2 className="text-base font-semibold">{sem}. Semester</h2>
+                {sem === current && <Badge tone="primary">aktuell</Badge>}
+              </div>
+              <Table>
+                <THead>
+                  <TR>
+                    <TH className="w-12">Nr.</TH>
+                    <TH>Modul</TH>
+                    <TH className="hidden md:table-cell">Zeitraum</TH>
+                    <TH className="hidden sm:table-cell">Umfang</TH>
+                    <TH>Plätze</TH>
+                    {isStudent && <TH />}
                   </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-        )}
-      </Card>
+                </THead>
+                <TBody>
+                  {list.map((m) => {
+                    const enrolled = mine.has(m.id);
+                    const status = registrationStatus(m, today);
+                    return (
+                      <TR key={m.id}>
+                        <TD className="tabular text-muted-foreground">{m.number}</TD>
+                        <TD>
+                          <Link href={`/module/${m.id}`} className="font-medium hover:text-primary">
+                            {m.title}
+                          </Link>
+                          {enrolled && (
+                            <Badge tone="success" className="ml-2">
+                              angemeldet
+                            </Badge>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {m.partner ? `${m.partner} · ` : ""}
+                            {m.teacherName}
+                            {m.location ? ` · ${m.location}` : ""}
+                            {m.costCents ? ` · ${formatCurrency(m.costCents)}` : ""}
+                          </p>
+                        </TD>
+                        <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                          {formatDate(m.startDate)} – {formatDate(m.endDate)}
+                        </TD>
+                        <TD className="hidden whitespace-nowrap sm:table-cell">
+                          {formatHours(m.plannedMinutes)} <span className="text-xs text-muted-foreground">· {m.sessionCount} Termine</span>
+                        </TD>
+                        <TD className="whitespace-nowrap">
+                          <Seats m={m} />
+                        </TD>
+                        {isStudent && (
+                          <TD>
+                            {enrolled ? null : status === "open" ? (
+                              <EnrollButton moduleId={m.id} enrolled={false} disabled={m.enrolled >= m.maxParticipants} />
+                            ) : (
+                              <Badge tone="outline">{REGISTRATION_LABELS[status]}</Badge>
+                            )}
+                          </TD>
+                        )}
+                      </TR>
+                    );
+                  })}
+                </TBody>
+              </Table>
+            </Card>
+          ))}
+        </div>
+      )}
     </>
   );
 }
