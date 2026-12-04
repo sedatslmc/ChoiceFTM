@@ -8,7 +8,7 @@ import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { getModule, moduleParticipants } from "@/lib/data";
 import { todayInSchool, utcToZoned } from "@/lib/time";
-import { formatDayShort, formatTime } from "@/lib/utils";
+import { formatDayShort, formatTimeRange } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -38,7 +38,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
       </Link>
       <PageHeader
         title="Anwesenheit erfassen"
-        description={`${formatDayShort(session.startsAt)}, ${formatTime(session.startsAt)} · ${session.durationMinutes} Minuten`}
+        description={`${formatDayShort(session.startsAt)}, ${formatTimeRange(session.startsAt, session.durationMinutes)} Uhr`}
       />
       <Card className="max-w-3xl">
         <CardContent className="pt-6 sm:pt-6">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  minutesBetween,
   canEnroll, canWithdraw, checkSeat, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
   planSessions, quota, registrationStatus, semester2Start, semesterOf, trafficLight,
 } from "@/lib/rules";
@@ -111,5 +112,13 @@ describe("Termine erzeugen", () => {
       dates: ["2026-10-01", "2026-10-08", "2026-10-15"],
       invalid: ["2026-02-30", "morgen"],
     });
+  });
+});
+
+describe("Termindauer aus Von-bis-Uhrzeit", () => {
+  it("rechnet die Minuten zwischen zwei Uhrzeiten", () => {
+    expect(minutesBetween("12:00", "14:00")).toBe(120);
+    expect(minutesBetween("12:00", "14:15")).toBe(135);
+    expect(minutesBetween("14:00", "13:00")).toBeLessThan(0);
   });
 });

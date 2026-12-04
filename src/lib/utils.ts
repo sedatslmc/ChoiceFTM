@@ -34,6 +34,12 @@ export function formatTime(date: Date | string | number): string {
   return new Intl.DateTimeFormat(LOCALE, { timeStyle: "short", timeZone: TIME_ZONE }).format(new Date(date));
 }
 
+/** z. B. "12:00–14:15" */
+export function formatTimeRange(startsAt: Date | string | number, durationMinutes: number): string {
+  const start = new Date(startsAt).getTime();
+  return `${formatTime(start)}–${formatTime(start + durationMinutes * 60000)}`;
+}
+
 /** z. B. "Di., 15.09.2026" */
 export function formatDayShort(date: Date | string | number): string {
   return new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: TIME_ZONE }).format(

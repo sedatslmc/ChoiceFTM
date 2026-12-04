@@ -173,7 +173,7 @@ Alle Regeln stehen in `src/lib/rules.ts` und sind mit Tests abgesichert (`tests/
 
 | Größe | Formel |
 |---|---|
-| **Absolvierte Stunden** | Summe der Termindauern, bei denen der Schüler **anwesend** war |
+| **Absolvierte Stunden** | Summe der Termindauern, bei denen der Schüler **anwesend** war (Dauer = Uhrzeit „bis“ − „von“, z. B. 12:00–14:15 = 135 Minuten) |
 | **Offene Stunden** | Stundenziel des Schuljahres − absolvierte Stunden (nie unter 0) |
 | **Stattgefundene Stunden** | Summe der Termine, für die die Anwesenheit des Schülers erfasst ist |
 | **Anwesenheitsquote** | besuchte Stunden ÷ stattgefundene Stunden × 100 |

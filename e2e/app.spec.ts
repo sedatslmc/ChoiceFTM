@@ -123,8 +123,11 @@ test.describe("Lehrperson", () => {
     await page.getByText("Anmeldezeitraum festlegen (optional)").click();
     await page.getByLabel("Anmeldung ab").fill("2027-02-01T08:00");
     await page.getByLabel("Anmeldung bis").fill("2027-02-20T18:00");
+    await page.getByLabel("Von", { exact: true }).fill("12:00");
+    await page.getByLabel("Bis", { exact: true }).fill("14:15");
     await page.getByRole("button", { name: "Modul anlegen" }).click();
     await expect(page.getByText(/Modul angelegt/)).toBeVisible();
+    await expect(page.getByText("12:00–14:15").first()).toBeVisible();
     await expect(page.getByText("Thomas Lehrer & Katharina Berger")).toBeVisible();
     await expect(page.getByText("Anmeldung beginnt bald")).toBeVisible();
     await page.getByText("+ Schüler eintragen").click();

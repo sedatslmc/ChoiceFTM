@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDayShort, formatTime } from "@/lib/utils";
+import { formatDayShort, formatTimeRange } from "@/lib/utils";
 import { CardContent } from "@/components/ui/card";
 
 export type UpcomingSession = { id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number };
@@ -14,7 +14,7 @@ export function SessionList({ sessions }: { sessions: UpcomingSession[] }) {
             <span className="w-28 shrink-0 text-sm">
               <span className="block font-medium">{formatDayShort(s.startsAt)}</span>
               <span className="text-xs text-muted-foreground">
-                {formatTime(s.startsAt)} · {s.durationMinutes} min
+                {formatTimeRange(s.startsAt, s.durationMinutes)}
               </span>
             </span>
             <span className="min-w-0">
