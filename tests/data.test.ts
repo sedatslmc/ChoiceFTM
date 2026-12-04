@@ -18,7 +18,7 @@ const DAY = 86400000;
 const now = Date.now();
 const year = {
   id: "y1", name: "2026/27", startDate: "2026-09-01", endDate: "2027-07-01", targetHours: 3,
-  semester2Start: null, active: true,
+  semester2Start: null, classes: null, active: true,
 };
 
 beforeAll(() => {

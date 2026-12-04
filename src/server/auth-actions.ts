@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { registrationClasses } from "@/lib/data";
 import { getDb, schema } from "@/db";
 import { ensureSchema } from "@/db/migrate";
 import { hashPassword, verifyDummyPassword, verifyPassword } from "@/lib/auth/password";
@@ -123,7 +124,7 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
       email: emailSchema.refine(isStudentEmail, `Bitte deine Schul-E-Mail-Adresse verwenden (vorname.nachname@${STUDENT_EMAIL_DOMAIN}).`),
       firstName: nameSchema("Vorname"),
       lastName: nameSchema("Nachname"),
-      className: z.string().trim().max(20).optional().transform((v) => v || null),
+      className: z.string().trim().min(1, "Bitte deine Klasse wählen."),
       password: passwordSchema,
       confirm: z.string(),
     })
@@ -134,6 +135,8 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
   await ensureSchema();
   const db = getDb();
   const { confirm: _c, password, ...data } = parsed.data;
+  if (!(await registrationClasses()).includes(data.className))
+    return { errors: { className: "Bitte deine Klasse aus der Liste wählen." }, values: formValues(formData) };
   void _c;
   if (await db.query.users.findFirst({ where: eq(schema.users.email, data.email) }))
     return { errors: { email: "Für diese Adresse gibt es schon ein Konto. Bitte melde dich an." }, values: formValues(formData) };

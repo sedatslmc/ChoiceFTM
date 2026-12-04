@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
 import { enrollmentStats, getActiveYear } from "@/lib/data";
+import { parseClasses } from "@/lib/classes";
 import { formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +29,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardContent className="pt-6 sm:pt-6">
-            <UserForm user={editable} />
+            <UserForm user={editable} classes={parseClasses(year?.classes)} />
           </CardContent>
         </Card>
         {user.role === "STUDENT" && year && (

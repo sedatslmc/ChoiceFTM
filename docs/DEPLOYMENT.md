@@ -24,7 +24,7 @@ Falls die Datenbank nicht automatisch angelegt werden kann, im Dashboard unter *
 ## Erste Schritte nach der Einrichtung
 
 1. **Schuljahr** anlegen (Stundenziel, optional Beginn des 2. Semesters, „aktiv“).
-2. **Lehrpersonen** anlegen. **Schüler** registrieren sich selbst unter `/registrieren` mit ihrer Schul-E-Mail.
+2. Beim Schuljahr die **Klassen** eintragen und **Lehrpersonen** anlegen. **Schüler** registrieren sich selbst unter `/registrieren` mit ihrer Schul-E-Mail.
 3. **Module** anlegen (Admin oder Lehrperson); die Termine werden dabei erzeugt.
 4. Schüler melden sich an (grundsätzlich jederzeit), Lehrpersonen erfassen die Anwesenheit in der Live-Ansicht.
 
