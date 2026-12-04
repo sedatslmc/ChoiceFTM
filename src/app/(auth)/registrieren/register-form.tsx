@@ -4,10 +4,10 @@ import { useActionState, useState } from "react";
 import { registerAction } from "@/server/auth-actions";
 import { namesFromStudentEmail, STUDENT_EMAIL_DOMAIN } from "@/lib/student-email";
 import { Alert } from "@/components/ui/alert";
-import { Field, Input } from "@/components/ui/input";
+import { Field, Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 
-export function RegisterForm() {
+export function RegisterForm({ classes }: { classes: string[] }) {
   const [state, action] = useActionState(registerAction, {});
   const e = state.errors ?? {};
   const v = state.values ?? {};
@@ -41,8 +41,17 @@ export function RegisterForm() {
           <Input id="lastName" name="lastName" value={names.lastName} onChange={(ev) => setNames({ ...names, lastName: ev.target.value })} required />
         </Field>
       </div>
-      <Field label="Klasse" htmlFor="className" error={e.className} hint="z. B. 3AHIT">
-        <Input id="className" name="className" defaultValue={v.className} />
+      <Field label="Klasse" htmlFor="className" error={e.className}>
+        <Select id="className" name="className" defaultValue={v.className ?? ""} required aria-invalid={Boolean(e.className)}>
+          <option value="" disabled>
+            Bitte wählen …
+          </option>
+          {classes.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </Select>
       </Field>
       <Field label="Passwort" htmlFor="password" error={e.password} hint="Mindestens 10 Zeichen, mit Buchstaben und Ziffern.">
         <Input id="password" name="password" type="password" autoComplete="new-password" required />

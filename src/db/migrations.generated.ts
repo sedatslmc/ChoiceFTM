@@ -11,5 +11,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0002_semester_coteacher.sql",
     "sql": "ALTER TABLE `modules` ADD `co_teacher_id` text REFERENCES users(id);--> statement-breakpoint\nALTER TABLE `school_years` DROP COLUMN `registration_start`;--> statement-breakpoint\nALTER TABLE `school_years` DROP COLUMN `registration_end`;"
+  },
+  {
+    "name": "0003_klassen.sql",
+    "sql": "ALTER TABLE `school_years` ADD `classes` text;"
   }
 ];

@@ -6,7 +6,7 @@
  *   school_years ──< modules
  *
  * - users          Benutzer (Administrator, Lehrperson, Schüler)
- * - school_years   Schuljahre mit Stundenziel und zwei Semestern
+ * - school_years   Schuljahre mit Stundenziel, zwei Semestern und Klassenliste
  * - modules        Wahlmodule eines Semesters, mit Lehrperson und optionalem Anmeldezeitraum
  * - sessions       Termine eines Moduls (Datum, Uhrzeit, Dauer)
  * - enrollments    Anmeldung: welcher Schüler ist in welchem Modul
@@ -73,6 +73,8 @@ export const schoolYears = sqliteTable("school_years", {
   targetHours: integer("target_hours").notNull().default(175),
   /** Beginn des 2. Semesters (JJJJ-MM-TT). Leer = Mitte des Schuljahres. */
   semester2Start: text("semester2_start"),
+  /** Klassen zur Auswahl für Schüler, eine pro Zeile (pflegt die Administration). */
+  classes: text("classes"),
   /** Genau ein Schuljahr ist aktiv; ältere bleiben als Historie erhalten. */
   active: integer("active", { mode: "boolean" }).notNull().default(false),
 });

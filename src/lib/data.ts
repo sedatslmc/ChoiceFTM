@@ -5,6 +5,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { SchoolYear } from "@/db/schema";
 import { insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight, type Light } from "./rules";
+import { parseClasses } from "./classes";
 
 /**
  * Lesende Abfragen. Summen (Stunden, Quoten) rechnet die Datenbank in wenigen
@@ -19,6 +20,11 @@ export const getActiveYear = cache(async (): Promise<SchoolYear | null> => {
   const years = await getYears();
   return years.find((y) => y.active) ?? years[0] ?? null;
 });
+
+/** Klassen, aus denen Schüler bei der Registrierung wählen (aktives Schuljahr). */
+export async function registrationClasses(): Promise<string[]> {
+  return parseClasses((await getActiveYear())?.classes);
+}
 
 /** Schuljahr aus ?jahr=… (für die Historie) oder das aktive. */
 export async function yearFromParam(id: string | undefined): Promise<SchoolYear | null> {

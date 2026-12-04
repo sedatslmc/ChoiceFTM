@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
+import { serializeClasses } from "@/lib/classes";
 import { getDb, schema } from "@/db";
 import { ROLES } from "@/db/schema";
 import { hashPassword } from "@/lib/auth/password";
@@ -25,6 +26,7 @@ const yearSchema = z
       .string()
       .optional()
       .transform((v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)),
+    classes: z.string().max(4000).optional().transform(serializeClasses),
     active: checkboxSchema,
   })
   .refine((d) => d.endDate > d.startDate, { path: ["endDate"], message: "Das Ende muss nach dem Beginn liegen." })

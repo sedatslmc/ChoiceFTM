@@ -30,11 +30,14 @@ test.describe("Anmeldung und Rollen", () => {
     const email = `e2e.neu${Date.now()}@student.htldornbirn.at`;
     await page.getByLabel("Schul-E-Mail-Adresse").fill(email);
     await expect(page.getByLabel("Vorname")).toHaveValue("E2e");
+    await page.getByLabel("Klasse").selectOption("3b");
     await page.getByLabel("Passwort", { exact: true }).fill("Geheim12345");
     await page.getByLabel("Passwort wiederholen").fill("Geheim12345");
     await page.getByRole("button", { name: "Konto erstellen" }).click();
     await expect(page).toHaveURL(/\/dashboard/);
     await expect(page.getByText("Hallo E2e")).toBeVisible();
+    await page.goto("/profil");
+    await expect(page.getByText("3b", { exact: true })).toBeVisible();
   });
 
     test("CSV-Export ohne Login ist gesperrt", async ({ request }) => {

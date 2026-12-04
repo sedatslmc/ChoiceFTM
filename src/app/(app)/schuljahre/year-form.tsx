@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import type { SchoolYear } from "@/db/schema";
 import { saveSchoolYearAction } from "@/server/admin-actions";
 import { FormMessage } from "@/components/app/form-message";
-import { Checkbox, Field, Input } from "@/components/ui/input";
+import { Checkbox, Field, Input, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 
@@ -38,6 +38,14 @@ export function YearForm({ year }: { year?: SchoolYear }) {
         hint="Module, die ab diesem Tag beginnen, gehören zum 2. Semester. Leer = Mitte des Schuljahres."
       >
         <Input id="semester2Start" name="semester2Start" type="date" defaultValue={val("semester2Start", year?.semester2Start ?? undefined)} className="sm:max-w-xs" />
+      </Field>
+      <Field
+        label="Klassen"
+        htmlFor="classes"
+        error={e.classes}
+        hint="Eine Klasse pro Zeile oder mit Komma getrennt, z. B. 1AHIT, 2AHIT. Schüler wählen ihre Klasse bei der Registrierung aus dieser Liste."
+      >
+        <Textarea id="classes" name="classes" rows={4} defaultValue={val("classes", year?.classes ?? undefined)} className="font-mono text-xs" />
       </Field>
       <Checkbox
         name="active"

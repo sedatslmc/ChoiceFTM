@@ -51,7 +51,7 @@ Jede Seite, Server Action und API-Route prüft die Rolle **auf dem Server** (`re
 
 **Login:** E-Mail und Passwort (PBKDF2-SHA256). Das Login-Cookie enthält Benutzer-ID und Ablaufzeit und ist mit einem geheimen Schlüssel des Benutzers signiert (`login_key`). Wird der Schlüssel erneuert (Passwortänderung, Deaktivierung, Rollenwechsel), sind alle alten Logins sofort ungültig. Nach 5 Fehlversuchen ist das Konto 15 Minuten gesperrt. Single Sign-on (z. B. Microsoft-Schulkonto) lässt sich später ergänzen, indem der Anbieter nach erfolgreicher Prüfung ebenfalls `startLogin(user)` aufruft.
 
-**Selbstregistrierung:** Schüler erstellen ihr Konto unter `/registrieren` selbst, nur mit einer Adresse der Form `vorname.nachname@student.htldornbirn.at` (Vor- und Nachname werden aus der Adresse übernommen) und einem eigenen Passwort. Niemand muss Schüler einzeln einladen. Für den Prototyp wird die Adresse nicht per E-Mail bestätigt; ein Einmal-Code per E-Mail oder der Microsoft-Login wären der nächste Schritt.
+**Selbstregistrierung:** Schüler erstellen ihr Konto unter `/registrieren` selbst, nur mit einer Adresse der Form `vorname.nachname@student.htldornbirn.at` (Vor- und Nachname werden aus der Adresse übernommen) und einem eigenen Passwort. Die Klasse wählen sie aus einer Liste, die die Administration beim Schuljahr hinterlegt (Freitext ist nicht möglich, weil es keine Verbindung zum Schulserver gibt). Niemand muss Schüler einzeln einladen. Für den Prototyp wird die Adresse nicht per E-Mail bestätigt; ein Einmal-Code per E-Mail oder der Microsoft-Login wären der nächste Schritt.
 
 ## 3. Datenbank
 
@@ -87,6 +87,7 @@ erDiagram
     text end_date
     int target_hours "Standard 175"
     text semester2_start "Beginn 2. Semester, leer = Jahresmitte"
+    text classes "Klassen zur Auswahl, eine pro Zeile"
     bool active "genau eines aktiv"
   }
   modules {

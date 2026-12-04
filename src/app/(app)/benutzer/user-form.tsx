@@ -10,7 +10,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 
 type EditableUser = Pick<User, "id" | "firstName" | "lastName" | "email" | "role" | "className" | "active">;
 
-export function UserForm({ user }: { user?: EditableUser }) {
+export function UserForm({ user, classes }: { user?: EditableUser; classes: string[] }) {
   const [state, action] = useActionState(saveUserAction, {});
   const e = state.errors ?? {};
   const v = state.values ?? {};
@@ -39,8 +39,15 @@ export function UserForm({ user }: { user?: EditableUser }) {
           </Select>
         </Field>
         {role === "STUDENT" && (
-          <Field label="Klasse" htmlFor="className" error={e.className} hint="z. B. 3a">
-            <Input id="className" name="className" defaultValue={v.className ?? user?.className ?? ""} />
+          <Field label="Klasse" htmlFor="className" error={e.className} hint={classes.length ? undefined : "Klassen werden beim Schuljahr hinterlegt."}>
+            <Select id="className" name="className" defaultValue={v.className ?? user?.className ?? ""}>
+              <option value="">–</option>
+              {[...new Set([...(user?.className ? [user.className] : []), ...classes])].map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
           </Field>
         )}
         <Field

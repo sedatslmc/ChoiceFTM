@@ -22,6 +22,13 @@
       "when": 1796370417481,
       "tag": "0002_semester_coteacher",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796372016022,
+      "tag": "0003_klassen",
+      "breakpoints": true
     }
   ]
 }
