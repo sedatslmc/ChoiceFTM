@@ -192,9 +192,14 @@ export default async function ModulePage({
               </Table>
             )}
             {manage && (
-              <CardContent className="border-t pt-4 sm:pt-4">
-                <AddSessionForm moduleId={mod.id} defaultDuration={sessions[0]?.durationMinutes ?? 90} />
-              </CardContent>
+              <details className="group border-t">
+                <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-muted/40 sm:px-6 [&::-webkit-details-marker]:hidden">
+                  + Termin hinzufügen
+                </summary>
+                <div className="px-5 pb-5 sm:px-6">
+                  <AddSessionForm moduleId={mod.id} defaultDuration={sessions[0]?.durationMinutes ?? 90} />
+                </div>
+              </details>
             )}
           </Card>
 
@@ -257,15 +262,18 @@ export default async function ModulePage({
                 </Table>
               )}
               {isAdmin && (
-                <CardContent className="border-t pt-4 sm:pt-4">
-                  <p className="mb-2 text-xs text-muted-foreground">
-                    Administratoren können jederzeit eintragen, auch nach dem Anmeldezeitraum.
-                  </p>
+                <details className="border-t">
+                  <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-muted/40 sm:px-6 [&::-webkit-details-marker]:hidden">
+                    + Schüler eintragen
+                  </summary>
+                  <div className="px-5 pb-5 sm:px-6">
+                  <p className="mb-2 text-xs text-muted-foreground">Als Administrator jederzeit möglich, auch nach dem Anmeldezeitraum.</p>
                   <AdminEnrollForm
                     moduleId={mod.id}
                     students={otherStudents.map((s) => ({ id: s.id, label: `${s.lastName}, ${s.firstName}${s.className ? ` (${s.className})` : ""}` }))}
                   />
-                </CardContent>
+                  </div>
+                </details>
               )}
             </Card>
           )}

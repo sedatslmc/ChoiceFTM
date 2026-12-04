@@ -1,103 +1,109 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { LogOut, Menu, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ChevronDown, LogOut, UserCircle } from "lucide-react";
 import type { Role } from "@/db/schema";
-import { ACCOUNT_NAVIGATION, NAVIGATION } from "@/lib/navigation";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
+import { activeHref, NAVIGATION } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Logo } from "./logo";
-import { NavLinks } from "./nav-links";
 import { ThemeToggle } from "./theme-toggle";
 
 type ShellUser = { firstName: string; lastName: string; email: string; role: Role };
 
-function SidebarContent({ user, onNavigate }: { user: ShellUser; onNavigate?: () => void }) {
+/** Konto-Menü oben rechts: Profil und Abmelden. */
+function AccountMenu({ user }: { user: ShellUser }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const pathname = usePathname();
+  useEffect(() => {
+    if (ref.current) ref.current.open = false;
+  }, [pathname]);
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center px-5">
-        <Link href="/dashboard" onClick={onNavigate} aria-label="Zum Dashboard">
-          <Logo />
-        </Link>
-      </div>
-      <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Hauptnavigation">
-        <NavLinks items={NAVIGATION[user.role]} onNavigate={onNavigate} />
-      </nav>
-      <div className="border-t px-3 py-3">
-        <NavLinks items={ACCOUNT_NAVIGATION} onNavigate={onNavigate} />
-        <div className="mt-3 flex items-center gap-3 rounded-lg px-2 py-2">
-          <Avatar user={user} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">
-              {user.firstName} {user.lastName}
-            </p>
-            <p className="truncate text-xs text-muted-foreground">{ROLE_LABELS[user.role]}</p>
-          </div>
-          <form action={logoutAction}>
-            <Button variant="ghost" size="icon" type="submit" aria-label="Abmelden" title="Abmelden">
-              <LogOut />
-            </Button>
-          </form>
+    <details ref={ref} className="relative">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-muted [&::-webkit-details-marker]:hidden">
+        <Avatar user={user} className="size-8" />
+        <span className="hidden text-sm font-medium sm:block">{user.firstName}</span>
+        <ChevronDown className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
+        <span className="sr-only">Konto-Menü</span>
+      </summary>
+      <div className="absolute right-0 z-40 mt-2 w-60 rounded-xl border bg-surface p-1.5 shadow-elevated animate-fade-in">
+        <div className="px-3 py-2">
+          <p className="truncate text-sm font-medium">
+            {user.firstName} {user.lastName}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">
+            {ROLE_LABELS[user.role]} · {user.email}
+          </p>
         </div>
+        <Link href="/profil" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted">
+          <UserCircle className="size-4" /> Mein Profil
+        </Link>
+        <form action={logoutAction}>
+          <button type="submit" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted">
+            <LogOut className="size-4" /> Abmelden
+          </button>
+        </form>
       </div>
-    </div>
+    </details>
   );
 }
 
-export function AppShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+function Tabs({ role, className }: { role: Role; className?: string }) {
+  const items = NAVIGATION[role];
   const pathname = usePathname();
+  const active = activeHref(items, pathname);
+  if (items.length < 2) return null;
+  return (
+    <nav aria-label="Hauptnavigation" className={className}>
+      <ul className="flex gap-1">
+        {items.map((item) => (
+          <li key={item.href} className="flex-1 sm:flex-none">
+            <Link
+              href={item.href}
+              aria-current={active === item.href ? "page" : undefined}
+              className={cn(
+                "block rounded-lg px-3.5 py-2 text-center text-sm font-medium transition-colors",
+                active === item.href ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {item.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
-  useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open]);
-
+/** App-Rahmen: eine schlanke Kopfzeile mit wenigen Reitern statt einer Seitenleiste. */
+export function AppShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
-      {/* Seitenleiste Desktop */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r bg-sidebar lg:block">
-        <SidebarContent user={user} />
-      </aside>
-
-      {/* Seitenleiste Mobil */}
-      {open && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-          <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px] animate-fade-in" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r bg-sidebar shadow-elevated animate-slide-in">
-            <Button variant="ghost" size="icon" className="absolute right-2 top-3" onClick={() => setOpen(false)} aria-label="Navigation schließen">
-              <X />
-            </Button>
-            <SidebarContent user={user} onNavigate={() => setOpen(false)} />
-          </aside>
-        </div>
-      )}
-
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <Button variant="ghost" size="icon" className="-ml-2 lg:hidden" onClick={() => setOpen(true)} aria-label="Navigation öffnen">
-            <Menu />
-          </Button>
-          <Link href="/dashboard" className="lg:hidden">
+      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
+          <Link href="/dashboard" aria-label="Zur Übersicht">
             <Logo />
           </Link>
+          <Tabs role={user.role} className="ml-4 hidden sm:block" />
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
+            <AccountMenu user={user} />
           </div>
-        </header>
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">{children}</main>
-      </div>
+        </div>
+        <Tabs role={user.role} className="border-t px-4 py-2 sm:hidden" />
+      </header>
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
     </div>
   );
 }

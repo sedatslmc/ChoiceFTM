@@ -43,7 +43,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
   const { jahr, geloescht } = await searchParams;
   const year = await yearFromParam(jahr);
   const isStudent = user.role === "STUDENT";
-  const title = user.role === "TEACHER" ? "Meine Module" : isStudent ? "Modulangebot" : "Module";
+  const title = user.role === "TEACHER" ? "Meine Module" : isStudent ? "Module wählen" : "Module";
 
   if (!year)
     return (

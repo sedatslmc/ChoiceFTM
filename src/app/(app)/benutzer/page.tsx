@@ -16,7 +16,7 @@ import { Input, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 
-export const metadata: Metadata = { title: "Benutzer" };
+export const metadata: Metadata = { title: "Personen" };
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ rolle?: string; q?: string; angelegt?: string }> }) {
   await requireUser("ADMIN");
@@ -38,11 +38,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader
-        title="Benutzer"
-        description="Administratoren, Lehrpersonen und Schüler."
+        title="Personen"
+        description="Schüler, Lehrpersonen und Administratoren."
         actions={
           <Link href="/benutzer/neu" className={buttonVariants()}>
-            <Plus /> Benutzer anlegen
+            <Plus /> Person anlegen
           </Link>
         }
       />

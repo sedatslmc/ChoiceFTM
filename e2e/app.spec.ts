@@ -29,7 +29,8 @@ test.describe("Administrator", () => {
   test("Dashboard zeigt Kennzahlen und Zuteilung", async ({ page }) => {
     await login(page, ADMIN);
     await expect(page.getByText("Zu wenig zugeteilt").first()).toBeVisible();
-    await expect(page.getByText("Stundenübersicht")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Stunden je Schüler" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Personen" })).toBeVisible();
   });
 
   test("legt ein Modul mit individuellen Terminen an und trägt einen Schüler ein", async ({ page }) => {
@@ -43,6 +44,7 @@ test.describe("Administrator", () => {
     await page.getByLabel("Daten").fill("10.01.2027\n17.01.2027\n2027-01-31");
     await page.getByRole("button", { name: "Modul anlegen" }).click();
     await expect(page.getByText("Modul angelegt mit 3 Terminen.")).toBeVisible();
+    await page.getByText("+ Schüler eintragen").click();
     await page.getByLabel("Schüler").selectOption({ index: 1 });
     await page.getByRole("button", { name: "Eintragen" }).click();
     await expect(page.getByText("Eingetragen.")).toBeVisible();
@@ -63,7 +65,7 @@ test.describe("Administrator", () => {
 test.describe("Lehrperson", () => {
   test("erfasst die Anwesenheit eines Termins", async ({ page }) => {
     await login(page, TEACHER);
-    await expect(page.getByText("Offene Anwesenheitskontrollen").first()).toBeVisible();
+    await expect(page.getByText(/Anwesenheit eintragen/)).toBeVisible();
     await page.goto("/module");
     await page.getByRole("link", { name: "Fußball-AG" }).click();
     await page.getByRole("link", { name: "Erfassen" }).last().click();
@@ -83,7 +85,7 @@ test.describe("Lehrperson", () => {
 test.describe("Schüler", () => {
   test("meldet sich an und wieder ab; volle Module sind gesperrt @mobile", async ({ page }) => {
     await login(page, STUDENT);
-    await expect(page.getByText("Fortschritt zum Jahresziel")).toBeVisible();
+    await expect(page.getByText(/Deine Stunden im Schuljahr/)).toBeVisible();
     await page.goto("/module");
     const row = page.getByRole("row", { name: /Robotik/ });
     await row.getByRole("button", { name: "Anmelden" }).click();
@@ -95,7 +97,7 @@ test.describe("Schüler", () => {
 
   test("lädt das Zertifikat eines erfolgreichen Moduls", async ({ page }) => {
     await login(page, GRADUATE);
-    await page.goto("/meine-module");
+    await page.goto("/dashboard");
     const link = page.getByRole("link", { name: "Zertifikat" }).first();
     await expect(link).toBeVisible();
     const res = await page.request.get((await link.getAttribute("href"))!);

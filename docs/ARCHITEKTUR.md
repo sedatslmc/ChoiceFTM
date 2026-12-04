@@ -17,7 +17,7 @@ flowchart LR
 | Ordner | Inhalt |
 |---|---|
 | `src/app/(auth)` | Login und Ersteinrichtung |
-| `src/app/(app)` | Alle Seiten nach dem Login (Dashboard, Module, Benutzer, Schuljahre, Auswertungen, Profil) |
+| `src/app/(app)` | Alle Seiten nach dem Login: Übersicht (je Rolle), Module, Personen, Schuljahr, Profil |
 | `src/app/api` | CSV-Exporte, PDF-Zertifikate, Health-Check |
 | `src/server` | Server Actions: alles, was Daten ändert (Formulare und Knöpfe) |
 | `src/lib/rules.ts` | **Alle Rechenregeln** an einer Stelle (Stunden, Quote, Ampel, Anmeldezeitraum, Termine) |
@@ -175,15 +175,25 @@ Besucht 3 h, stattgefunden 4,5 h → Quote 67 % → 🟡 gelb. Bei Stundenziel 1
 
 Nur besuchte Stunden zählen. Ein nicht erfasster Termin senkt die Quote nicht, er taucht stattdessen als offene Kontrolle bei der Lehrperson auf.
 
-## 7. Dashboards und Exporte
+## 7. Navigation, Übersicht und Exporte
+
+Bewusst wenige Ansichten: oben eine Kopfzeile mit höchstens drei Reitern, rechts das Konto-Menü (Profil, Abmelden). Keine Seitenleiste.
+
+| Rolle | Reiter |
+|---|---|
+| Administrator | Übersicht · Module · Personen |
+| Lehrperson | nur die Übersicht „Meine Module“ |
+| Schüler | Übersicht · Module wählen |
+
+Alles Weitere liegt auf der Übersicht: Der Administrator steuert dort die Anmeldung, sieht die Kennzahlen, die zu wenig zugeteilten Schüler, die Stunden aller Schüler mit Ampel und lädt die Exporte. Schuljahr-Einstellungen öffnet der Knopf „Schuljahr“.
 
 | Rolle | Dashboard |
 |---|---|
 | Schüler | Fortschritt zum Jahresziel, absolvierte und offene Stunden, Quote mit Ampel, eigene Module, nächste Termine, Zertifikate |
-| Lehrperson | Eigene Module mit Teilnehmerzahl, nächste Termine, offene Anwesenheitskontrollen |
+| Lehrperson | Zuerst „Anwesenheit eintragen“ für vergangene Termine, dann eigene Module mit Teilnehmerzahl und nächste Termine |
 | Administrator | Anzahl Schüler, Module, Anmeldungen, Stundenübersicht, nicht ausreichend zugeteilte Schüler, Anmeldestatus |
 
-CSV-Exporte (Auswertungen, für Excel mit Semikolon): Module · Teilnehmer je Modul · Stunden je Schüler · nicht zugeteilte Schüler · erfolgreiche Module je Schüler · Anwesenheitsübersicht. Jeder Export lässt sich auch für frühere Schuljahre abrufen.
+CSV-Exporte (auf der Übersicht des Administrators, für Excel mit Semikolon): Module · Teilnehmer je Modul · Stunden je Schüler · nicht zugeteilte Schüler · erfolgreiche Module je Schüler · Anwesenheitsübersicht. Jeder Export lässt sich auch für frühere Schuljahre abrufen.
 
 ## 8. Datenschutz und Sicherheit
 
