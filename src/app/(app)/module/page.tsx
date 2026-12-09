@@ -4,8 +4,8 @@ import { BookOpen, Download, Plus } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
-import { getYears, listModules, yearFromParam, type ModuleRow } from "@/lib/data";
-import { REGISTRATION_LABELS, registrationStatus, semesterOf } from "@/lib/rules";
+import { getYears, listModules, studentClashes, yearFromParam, type ModuleRow } from "@/lib/data";
+import { REGISTRATION_LABELS, registrationStatus, semesterOf, type RegistrationStatus } from "@/lib/rules";
 import { todayInSchool } from "@/lib/time";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { YearSelect } from "@/components/app/year-select";
@@ -38,6 +38,20 @@ function Seats({ m }: { m: ModuleRow }) {
   );
 }
 
+/** Anmelden-Knopf bzw. Grund, warum eine Anmeldung gerade nicht geht. */
+function StudentAction({ enrolled, status, m, clash }: { enrolled: boolean; status: RegistrationStatus; m: ModuleRow; clash?: string }) {
+  if (enrolled) return null;
+  if (status !== "open") return <Badge tone="outline">{REGISTRATION_LABELS[status]}</Badge>;
+  if (clash)
+    return (
+      <span className="flex flex-col items-start gap-1">
+        <Badge tone="warning">Zeitüberschneidung</Badge>
+        <span className="text-xs text-muted-foreground">mit „{clash}“</span>
+      </span>
+    );
+  return <EnrollButton moduleId={m.id} enrolled={false} disabled={m.enrolled >= m.maxParticipants} />;
+}
+
 export default async function ModulesPage({ searchParams }: { searchParams: Promise<{ jahr?: string; geloescht?: string }> }) {
   const user = await requireUser();
   const { jahr, geloescht } = await searchParams;
@@ -63,6 +77,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
         ),
       )
     : new Set<string>();
+  const clashes = isStudent ? await studentClashes(user.id, year.id) : new Map();
   const today = todayInSchool();
   const visible = isStudent ? modules.filter((m) => m.endDate >= today) : modules;
   const current = semesterOf(today, year);
@@ -130,7 +145,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                     <TH className="hidden md:table-cell">Zeitraum</TH>
                     <TH className="hidden sm:table-cell">Umfang</TH>
                     <TH>Plätze</TH>
-                    {isStudent && <TH />}
+                    {isStudent && <TH className="hidden sm:table-cell" />}
                   </TR>
                 </THead>
                 <TBody>
@@ -155,6 +170,11 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                             {m.location ? ` · ${m.location}` : ""}
                             {m.costCents ? ` · ${formatCurrency(m.costCents)}` : ""}
                           </p>
+                          {isStudent && (
+                            <div className="mt-2 sm:hidden">
+                              <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} />
+                            </div>
+                          )}
                         </TD>
                         <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
                           {formatDate(m.startDate)} – {formatDate(m.endDate)}
@@ -166,12 +186,8 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                           <Seats m={m} />
                         </TD>
                         {isStudent && (
-                          <TD>
-                            {enrolled ? null : status === "open" ? (
-                              <EnrollButton moduleId={m.id} enrolled={false} disabled={m.enrolled >= m.maxParticipants} />
-                            ) : (
-                              <Badge tone="outline">{REGISTRATION_LABELS[status]}</Badge>
-                            )}
+                          <TD className="hidden sm:table-cell">
+                            <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} />
                           </TD>
                         )}
                       </TR>

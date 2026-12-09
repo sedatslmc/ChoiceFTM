@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { addSessionAction, staffEnrollAction } from "@/server/module-actions";
 import { FormMessage } from "@/components/app/form-message";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -33,14 +33,21 @@ export function AddSessionForm({ moduleId, defaultFrom, defaultTo }: { moduleId:
 
 export function StaffEnrollForm({ moduleId, students }: { moduleId: string; students: { id: string; label: string }[] }) {
   const [state, action] = useActionState(staffEnrollAction, {});
+  const [query, setQuery] = useState("");
+  // Suche nach Name oder Klasse, z. B. "huber" oder "3a"
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = words.length ? students.filter((s) => words.every((w) => s.label.toLowerCase().includes(w))) : students;
   return (
     <form action={action} className="space-y-3">
       <FormMessage state={state} />
       <input type="hidden" name="moduleId" value={moduleId} />
+      {students.length > 10 && (
+        <Input type="search" aria-label="Schüler suchen" placeholder="Suchen nach Name oder Klasse …" value={query} onChange={(e) => setQuery(e.target.value)} />
+      )}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Select name="studentId" aria-label="Schüler" defaultValue="" aria-invalid={Boolean(state.errors?.studentId)}>
-          <option value="">Schüler wählen …</option>
-          {students.map((s) => (
+        <Select key={query} name="studentId" aria-label="Schüler" defaultValue={shown.length === 1 ? shown[0]!.id : ""} aria-invalid={Boolean(state.errors?.studentId)}>
+          <option value="">{words.length ? `${shown.length} Treffer – Schüler wählen …` : "Schüler wählen …"}</option>
+          {shown.map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}
             </option>

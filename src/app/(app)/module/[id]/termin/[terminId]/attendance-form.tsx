@@ -30,17 +30,17 @@ export function AttendanceForm({ sessionId, rows }: { sessionId: string; rows: R
       </div>
       <ul className="divide-y rounded-xl border">
         {rows.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <span>
-              <span className="font-medium">{r.name}</span>
-              {r.className && <span className="ml-2 text-xs text-muted-foreground">{r.className}</span>}
+          <li key={r.id} className="flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+            <span className="min-w-0">
+              <span className="block truncate font-medium sm:inline">{r.name}</span>
+              {r.className && <span className="text-xs text-muted-foreground sm:ml-2">{r.className}</span>}
             </span>
-            <fieldset className="flex gap-1" aria-label={`Anwesenheit ${r.name}`}>
+            <fieldset className="flex shrink-0 gap-1" aria-label={`Anwesenheit ${r.name}`}>
               {(["1", "0"] as const).map((v) => (
                 <label
                   key={v}
                   className={cn(
-                    "cursor-pointer rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
+                    "cursor-pointer select-none rounded-lg border px-2 py-1.5 text-sm font-medium transition-colors sm:px-3",
                     values[r.id] === v
                       ? v === "1"
                         ? "border-success bg-success-soft text-success"

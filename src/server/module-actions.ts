@@ -8,9 +8,10 @@ import { getDb, schema } from "@/db";
 import { SCHEDULES } from "@/db/schema";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, type SessionUser } from "@/lib/auth/session";
-import { getActiveYear, nextModuleNumber } from "@/lib/data";
+import { getActiveYear, nextModuleNumber, studentClashes } from "@/lib/data";
 import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
 import { addDays, todayInSchool, utcToZoned, zonedToUtc } from "@/lib/time";
+import { formatDayShort } from "@/lib/utils";
 import { daySchema, formValues, intSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
 
 const text = (max: number) => z.string().trim().max(max, `Höchstens ${max} Zeichen.`);
@@ -193,6 +194,12 @@ export async function enrollAction(moduleId: string): Promise<EnrollResult> {
   const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId), with: { schoolYear: true } });
   if (!mod) return { ok: false, message: "Modul nicht gefunden." };
   if (!canEnroll(mod, todayInSchool())) return { ok: false, message: "Für dieses Modul ist die Anmeldung gerade nicht möglich." };
+  const clash = (await studentClashes(user.id, mod.schoolYearId)).get(mod.id);
+  if (clash)
+    return {
+      ok: false,
+      message: `Überschneidet sich mit „${clash.otherTitle}“ (z. B. ${formatDayShort(new Date(clash.startsAt))}). Bitte wende dich an die Lehrperson.`,
+    };
 
   // Platzprüfung und Eintrag in einer Anweisung: Bei gleichzeitigen Anmeldungen
   // kann das Modul dadurch nicht überbucht werden.
@@ -249,7 +256,7 @@ export async function staffEnrollAction(_: ActionState, formData: FormData): Pro
   const students = await db
     .select({ id: schema.users.id })
     .from(schema.users)
-    .where(and(inArray(schema.users.id, ids), eq(schema.users.role, "STUDENT")));
+    .where(and(inArray(schema.users.id, ids), eq(schema.users.role, "STUDENT"), eq(schema.users.active, true)));
   if (students.length)
     await db
       .insert(schema.enrollments)
