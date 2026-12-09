@@ -8,7 +8,7 @@ import { getDb, schema } from "@/db";
 import { SCHEDULES } from "@/db/schema";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, type SessionUser } from "@/lib/auth/session";
-import { getActiveYear, nextModuleNumber, studentClashes } from "@/lib/data";
+import { getActiveYear, studentClashes } from "@/lib/data";
 import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
 import { addDays, todayInSchool, utcToZoned, zonedToUtc } from "@/lib/time";
 import { formatDayShort } from "@/lib/utils";
@@ -121,13 +121,19 @@ export async function createModuleAction(_: ActionState, formData: FormData): Pr
   const id = crypto.randomUUID();
   const sessionRows = starts.map((d) => ({ moduleId: id, startsAt: d, durationMinutes: plan.data.durationMinutes }));
   await db.batch([
-    db.insert(schema.modules).values({ ...data, id, costCents: cost, teacherId, coTeacherId, schoolYearId: year.id, number: await nextModuleNumber() }),
+    db.insert(schema.modules).values({ ...data, id, costCents: cost, teacherId, coTeacherId, schoolYearId: year.id, number: NEXT_NUMBER }),
     // 4 Parameter pro Termin → Pakete zu 20 bleiben unter der D1-Grenze von 100
     ...chunk(sessionRows, 20).map((rows) => db.insert(schema.sessions).values(rows)),
   ] as [never, ...never[]]);
   revalidatePath("/", "layout");
   redirect(`/module/${id}?angelegt=1`);
 }
+
+/**
+ * Nächste Modulnummer, in derselben Anweisung wie das Einfügen ermittelt: Legen zwei
+ * Lehrpersonen gleichzeitig ein Modul an, bekommen sie trotzdem verschiedene Nummern.
+ */
+const NEXT_NUMBER = sql<number>`(SELECT coalesce(max(number), 0) + 1 FROM modules)`;
 
 function chunk<T>(rows: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -297,12 +303,16 @@ export async function copyToNextSemesterAction(moduleId: string): Promise<void> 
   const endDate = addDays(mod.endDate, shift) > year.endDate ? year.endDate : addDays(mod.endDate, shift);
   const id = crypto.randomUUID();
   const rows = sessions
-    .map((s) => ({ moduleId: id, startsAt: new Date(s.startsAt.getTime() + shift * 86400000), durationMinutes: s.durationMinutes }))
+    .map((s) => {
+      // In Ortszeit verschieben, damit die Uhrzeit auch über die Zeitumstellung gleich bleibt
+      const { day, time } = utcToZoned(s.startsAt);
+      return { moduleId: id, startsAt: zonedToUtc(addDays(day, shift), time), durationMinutes: s.durationMinutes };
+    })
     .filter((s) => utcToZoned(s.startsAt).day <= year.endDate);
   const { id: _old, number: _n, createdAt: _c, registrationStart: _rs, registrationEnd: _re, ...rest } = mod;
   void _old; void _n; void _c; void _rs; void _re;
   await db.batch([
-    db.insert(schema.modules).values({ ...rest, id, number: await nextModuleNumber(), startDate: addDays(mod.startDate, shift), endDate }),
+    db.insert(schema.modules).values({ ...rest, id, number: NEXT_NUMBER, startDate: addDays(mod.startDate, shift), endDate }),
     ...chunk(rows, 20).map((r) => db.insert(schema.sessions).values(r)),
   ] as [never, ...never[]]);
   revalidatePath("/", "layout");

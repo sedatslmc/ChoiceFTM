@@ -24,7 +24,8 @@
     "db:seed:local": "tsx scripts/seed.ts && wrangler d1 execute choiceftm-v2 --local --file=.wrangler/seed.sql",
     "db:seed:remote": "tsx scripts/seed.ts && wrangler d1 execute choiceftm-v2 --remote --file=.wrangler/seed.sql",
     "db:setup": "npm run db:migrate:local && npm run db:seed:local",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:sim": "playwright test -c playwright.sim.config.ts"
   },
   "engines": {
     "node": ">=20.11"

@@ -80,11 +80,6 @@ export async function getModule(id: string) {
   });
 }
 
-export async function nextModuleNumber(): Promise<number> {
-  const row = await getDb().get<{ n: number | null }>(sql`SELECT max(number) AS n FROM modules`);
-  return (row?.n ?? 0) + 1;
-}
-
 export type SessionRow = { id: string; startsAt: number; durationMinutes: number; recorded: number; present: number };
 
 /** Termine eines Moduls mit Anzahl erfasster und anwesender Teilnehmer. */
