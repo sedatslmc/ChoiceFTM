@@ -70,7 +70,11 @@ export default async function ModulePage({
           and(
             eq(schema.users.role, "STUDENT"),
             eq(schema.users.active, true),
-            participants.length ? notInArray(schema.users.id, participants.map((p) => p.id)) : undefined,
+            // Unterabfrage statt ID-Liste: D1 erlaubt höchstens 100 Parameter pro Abfrage
+            notInArray(
+              schema.users.id,
+              getDb().select({ id: schema.enrollments.studentId }).from(schema.enrollments).where(eq(schema.enrollments.moduleId, mod.id)),
+            ),
           ),
         )
         .orderBy(asc(schema.users.lastName), asc(schema.users.firstName))

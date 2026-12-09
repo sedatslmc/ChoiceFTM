@@ -18,6 +18,8 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 
 export const metadata: Metadata = { title: "Personen" };
 
+const LIMIT = 500;
+
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ rolle?: string; q?: string; angelegt?: string }> }) {
   await requireUser("ADMIN");
   const { rolle, q, angelegt } = await searchParams;
@@ -33,7 +35,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     .from(schema.users)
     .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(asc(schema.users.role), asc(schema.users.lastName), asc(schema.users.firstName))
-    .limit(500);
+    .limit(LIMIT + 1);
+  const more = users.length > LIMIT;
+  if (more) users.length = LIMIT;
 
   return (
     <>
@@ -63,6 +67,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </Select>
         <button className={buttonVariants({ variant: "secondary" })}>Filtern</button>
       </form>
+      {more && (
+        <Alert tone="info" className="mb-4">
+          Es werden die ersten {LIMIT} Personen angezeigt. Bitte über Suche oder Rolle eingrenzen.
+        </Alert>
+      )}
       <Card>
         {users.length === 0 ? (
           <EmptyState icon={Users} title="Keine Benutzer gefunden" />

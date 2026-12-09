@@ -46,6 +46,7 @@ Demo-Konten (Passwort `ChoiceFTM-Demo1`):
 ```bash
 npm run lint && npm run typecheck && npm test   # Unit- und Datenbanktests
 npm run test:e2e                                # Durchklick-Tests gegen wrangler dev
+npm run test:sim                                # Simulation eines Schuljahres (260 Schüler, ~40 Module, ca. 8 Min.)
 ```
 
 ## Deployment
