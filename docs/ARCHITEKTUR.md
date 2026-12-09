@@ -142,7 +142,9 @@ flowchart TD
   R[Schüler registriert sich selbst<br/>mit Schul-E-Mail] --> B[Schüler öffnet „Module wählen“<br/>sortiert nach Semester]
   B --> C{Anmeldung für dieses Modul offen?<br/>ohne Zeitraum: bis das Modul vorbei ist<br/>mit Zeitraum der Lehrperson: nur darin}
   C -- nein --> X[Hinweis: beginnt bald oder geschlossen]
-  C -- ja --> D{Freier Platz?<br/>Angemeldet unter Höchstzahl}
+  C -- ja --> K{Überschneiden sich kommende Termine<br/>mit einem gebuchten Modul?}
+  K -- ja --> Z[Hinweis: Zeitüberschneidung mit …<br/>nur die Lehrperson kann eintragen]
+  K -- nein --> D{Freier Platz?<br/>Angemeldet unter Höchstzahl}
   D -- nein --> Y[„Das Modul ist bereits voll.“]
   D -- ja --> E[Anmeldung gespeichert, gilt für dieses Semester]
   E --> F[Schüler erscheint in der Teilnehmerliste der Lehrperson]
@@ -151,6 +153,8 @@ flowchart TD
 ```
 
 Die Platzprüfung und das Speichern passieren in **einer** SQL-Anweisung (`INSERT … SELECT … WHERE count(*) < max`). So kann ein Modul auch bei gleichzeitigen Anmeldungen nicht überbucht werden.
+
+Zeitüberschneidung: Zwei Termine überschneiden sich, wenn einer beginnt, bevor der andere endet (`sessionsOverlap` in `src/lib/rules.ts`, als SQL in `studentClashes` in `src/lib/data.ts`). Nur kommende Termine zählen; direkt aufeinanderfolgende Termine sind erlaubt.
 
 ## 5. Ablauf der Anwesenheit
 

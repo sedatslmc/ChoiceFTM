@@ -66,7 +66,8 @@ test.describe("Administrator", () => {
     await page.getByRole("button", { name: "Modul anlegen" }).click();
     await expect(page.getByText("Modul angelegt mit 3 Terminen.")).toBeVisible();
     await page.getByText("+ Schüler eintragen").click();
-    await page.getByLabel("Schüler").selectOption({ index: 1 });
+    // Suche nach Name: bei genau einem Treffer ist er gleich ausgewählt
+    await page.getByLabel("Schüler suchen").fill("schüler sam");
     await page.getByRole("button", { name: "Eintragen" }).click();
     await expect(page.getByText("Eingetragen.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Teilnehmer (1)" })).toBeVisible();
@@ -134,7 +135,7 @@ test.describe("Lehrperson", () => {
     await expect(page.getByText("Thomas Lehrer & Katharina Berger")).toBeVisible();
     await expect(page.getByText("Anmeldung beginnt bald")).toBeVisible();
     await page.getByText("+ Schüler eintragen").click();
-    await page.getByLabel("Schüler").selectOption({ index: 1 });
+    await page.getByLabel("Schüler", { exact: true }).selectOption({ index: 1 });
     await page.getByRole("button", { name: "Eintragen" }).click();
     await expect(page.getByRole("heading", { name: "Teilnehmer (1)" })).toBeVisible();
   });
@@ -154,6 +155,9 @@ test.describe("Schüler", () => {
     await expect(page.getByText(/abgemeldet/)).toBeVisible();
     await page.goto("/module");
     await expect(page.getByRole("row", { name: /Schultheater/ }).getByRole("button", { name: "Anmelden" })).toBeDisabled();
+    // Schulchor überschneidet sich mit der gebuchten Fußball-AG → keine Selbstanmeldung
+    await expect(page.getByRole("row", { name: /Schulchor/ }).getByText("Zeitüberschneidung").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Schulchor/ }).getByRole("button", { name: "Anmelden" })).toHaveCount(0);
   });
 
   test("lädt das Zertifikat eines erfolgreichen Moduls", async ({ page }) => {

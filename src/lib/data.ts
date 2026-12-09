@@ -258,6 +258,28 @@ export async function isEnrolled(studentId: string, moduleId: string): Promise<b
   return row.length > 0;
 }
 
+export type Clash = { moduleId: string; otherTitle: string; startsAt: number };
+
+/**
+ * Module des Schuljahres, deren kommende Termine sich mit Terminen eines Moduls
+ * überschneiden, für das der Schüler schon angemeldet ist (je Modul die erste Überschneidung).
+ * Gleiche Regel wie sessionsOverlap() in src/lib/rules.ts.
+ */
+export async function studentClashes(studentId: string, yearId: string, now = Date.now()): Promise<Map<string, Clash>> {
+  const rows = await getDb().all<Clash>(sql`
+    SELECT s1.module_id AS moduleId, m2.title AS otherTitle, min(s1.starts_at) AS startsAt
+    FROM enrollments e
+    JOIN modules m2 ON m2.id = e.module_id
+    JOIN sessions s2 ON s2.module_id = e.module_id AND s2.starts_at >= ${now - 86400000}
+    JOIN sessions s1 ON s1.module_id <> s2.module_id
+      AND s1.starts_at < s2.starts_at + s2.duration_minutes * 60000
+      AND s2.starts_at < s1.starts_at + s1.duration_minutes * 60000
+    JOIN modules m1 ON m1.id = s1.module_id
+    WHERE e.student_id = ${studentId} AND m1.school_year_id = ${yearId} AND s1.starts_at >= ${now}
+    GROUP BY s1.module_id`);
+  return new Map(rows.map((r) => [r.moduleId, r]));
+}
+
 export type LiveSession = { id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number };
 
 /** Termine eigener Module, die gerade laufen (ab 15 Minuten vor Beginn bis zum Ende). */

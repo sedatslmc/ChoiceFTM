@@ -6,7 +6,7 @@ import { ClipboardCheck, Download, Pencil, Trash2 } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { enrollmentStats, getModule, moduleParticipants, moduleSessions } from "@/lib/data";
+import { enrollmentStats, getModule, moduleParticipants, moduleSessions, studentClashes } from "@/lib/data";
 import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
 import { todayInSchool, utcToZoned } from "@/lib/time";
 import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
@@ -45,6 +45,19 @@ export default async function ModulePage({
   const stats = await enrollmentStats(mod.schoolYearId, manage ? { moduleId: mod.id } : { moduleId: mod.id, studentId: user.id });
   const statsByStudent = new Map(stats.map((s) => [s.studentId, s]));
   const myStats = user.role === "STUDENT" ? statsByStudent.get(user.id) : undefined;
+  const isStudent = user.role === "STUDENT";
+  // Schüler: eigene Anwesenheit je Termin und mögliche Zeitüberschneidung
+  const [myAttendance, clash] = isStudent
+    ? await Promise.all([
+        getDb()
+          .select({ sessionId: schema.attendances.sessionId, present: schema.attendances.present })
+          .from(schema.attendances)
+          .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
+          .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id)))
+          .then((rows) => new Map(rows.map((r) => [r.sessionId, r.present]))),
+        myStats ? undefined : studentClashes(user.id, mod.schoolYearId).then((c) => c.get(mod.id)),
+      ])
+    : [new Map<string, boolean>(), undefined];
   const plannedMinutes = sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
   const today = todayInSchool();
   const { angelegt, gespeichert } = await searchParams;
@@ -101,7 +114,7 @@ export default async function ModulePage({
                 <Pencil /> Bearbeiten
               </Link>
             )}
-            {user.role === "STUDENT" && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0) : canEnroll(mod, today)) && (
+            {isStudent && !clash && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0) : canEnroll(mod, today)) && (
               <EnrollButton
                 moduleId={mod.id}
                 enrolled={Boolean(myStats)}
@@ -114,6 +127,12 @@ export default async function ModulePage({
       {(angelegt || gespeichert) && (
         <Alert tone="success" className="mb-6">
           {angelegt ? `Modul angelegt mit ${sessions.length} Terminen.` : "Gespeichert."}
+        </Alert>
+      )}
+      {clash && canEnroll(mod, today) && (
+        <Alert tone="warning" className="mb-6">
+          Die Termine überschneiden sich mit deinem Modul „{clash.otherTitle}“ (z. B. {formatDayShort(new Date(clash.startsAt))}). Deshalb
+          kannst du dich nicht selbst anmelden. Bei Fragen hilft dir die Lehrperson.
         </Alert>
       )}
       {participants.length > mod.maxParticipants && manage && (
@@ -143,7 +162,7 @@ export default async function ModulePage({
                   <TR>
                     <TH>Datum</TH>
                     <TH>Zeit</TH>
-                    {manage && <TH>Anwesenheit</TH>}
+                    {(manage || myStats) && <TH>Anwesenheit</TH>}
                     {manage && <TH />}
                   </TR>
                 </THead>
@@ -151,11 +170,20 @@ export default async function ModulePage({
                   {sessions.map((s) => {
                     const reached = utcToZoned(new Date(s.startsAt)).day <= today;
                     return (
-                      <TR key={s.id}>
+                      <TR key={s.id} className={s.startsAt + s.durationMinutes * 60000 < Date.now() ? "text-muted-foreground" : undefined}>
                         <TD className="whitespace-nowrap">{formatDayShort(new Date(s.startsAt))}</TD>
                         <TD className="whitespace-nowrap text-muted-foreground">
                           {formatTimeRange(s.startsAt, s.durationMinutes)}
                         </TD>
+                        {!manage && myStats && (
+                          <TD>
+                            {myAttendance.has(s.id) ? (
+                              <Badge tone={myAttendance.get(s.id) ? "success" : "danger"}>{myAttendance.get(s.id) ? "anwesend" : "abwesend"}</Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">{reached ? "noch nicht erfasst" : "–"}</span>
+                            )}
+                          </TD>
+                        )}
                         {manage && (
                           <TD>
                             {s.recorded > 0 ? (

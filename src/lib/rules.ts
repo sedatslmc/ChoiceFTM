@@ -180,3 +180,18 @@ export const LIVE_LEAD_MINUTES = 15;
 export function isLive(s: { startsAt: number; durationMinutes: number }, now = Date.now()): boolean {
   return now >= s.startsAt - LIVE_LEAD_MINUTES * 60000 && now <= s.startsAt + s.durationMinutes * 60000;
 }
+
+// Überschneidungen ────────────────────────────────────────────────────────────
+
+/**
+ * Zwei Termine überschneiden sich, wenn einer beginnt, bevor der andere endet.
+ * Direkt aufeinanderfolgende Termine (Ende = Beginn) sind keine Überschneidung.
+ * Schüler können sich nicht selbst zu einem Modul anmelden, dessen kommende Termine
+ * sich mit einem bereits gebuchten Modul überschneiden (Lehrpersonen dürfen es trotzdem).
+ */
+export function sessionsOverlap(
+  a: { startsAt: number; durationMinutes: number },
+  b: { startsAt: number; durationMinutes: number },
+): boolean {
+  return a.startsAt < b.startsAt + b.durationMinutes * 60000 && b.startsAt < a.startsAt + a.durationMinutes * 60000;
+}

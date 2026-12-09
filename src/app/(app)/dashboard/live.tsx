@@ -41,7 +41,7 @@ export async function LivePanel({ session, yearId }: { session: LiveSession; yea
         </Link>
       </div>
       <div className="grid gap-0 lg:grid-cols-[1fr_20rem]">
-        <div className="p-5 sm:p-6">
+        <div className="min-w-0 p-5 sm:p-6">
           <h2 className="mb-3 text-base font-semibold">1. Anwesenheit kontrollieren</h2>
           {participants.length === 0 ? (
             <p className="text-sm text-muted-foreground">Für dieses Modul ist niemand angemeldet.</p>

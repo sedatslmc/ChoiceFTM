@@ -12,7 +12,7 @@ const sqlite = new Database(":memory:");
 const db = drizzle(sqlite, { schema });
 vi.mock("@/db", () => ({ getDb: () => db, schema }));
 
-const { enrollmentStats, openAttendanceChecks, studentTotals } = await import("@/lib/data");
+const { enrollmentStats, openAttendanceChecks, studentClashes, studentTotals } = await import("@/lib/data");
 
 const DAY = 86400000;
 const now = Date.now();
@@ -69,5 +69,23 @@ describe("openAttendanceChecks", () => {
   it("findet vergangene Termine mit fehlenden Einträgen", async () => {
     const rows = await openAttendanceChecks("y1", "t");
     expect(rows.map((r) => r.id)).toEqual(["s2"]);
+  });
+});
+
+describe("studentClashes", () => {
+  it("meldet Module, deren kommende Termine sich mit gebuchten Modulen überschneiden", async () => {
+    const mod = (id: string, number: number, start: number) => {
+      sqlite.prepare("INSERT INTO modules (id, number, school_year_id, teacher_id, title, start_date, end_date) VALUES (?, ?, 'y1', 't', ?, '2026-09-01', '2027-06-01')").run(id, number, id);
+      sqlite.prepare("INSERT INTO sessions (id, module_id, starts_at, duration_minutes) VALUES (?, ?, ?, 60)").run(`${id}-s`, id, start);
+    };
+    // m1 (gebucht von a und b) hat einen kommenden Termin bei now + 5 Tage, 60 min
+    mod("overlap", 10, now + 5 * DAY + 30 * 60000); // beginnt mitten im Termin
+    mod("adjacent", 11, now + 5 * DAY + 60 * 60000); // beginnt genau am Ende → keine Überschneidung
+    mod("past", 12, now - 1 * DAY - 10 * 60000); // überschneidet nur einen vergangenen Termin
+    const clashes = await studentClashes("a", "y1", now);
+    expect(clashes.get("overlap")).toMatchObject({ otherTitle: "Fußball" });
+    expect(clashes.has("adjacent")).toBe(false);
+    expect(clashes.has("past")).toBe(false);
+    expect((await studentClashes("c", "y1", now)).size).toBe(0);
   });
 });

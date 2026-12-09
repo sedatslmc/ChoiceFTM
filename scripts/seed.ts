@@ -52,8 +52,10 @@ async function main() {
   const modules = [
     { key: "fussball", title: "Fußball-AG", teacher: "teacher", start: -56, end: 120, time: "14:00", dur: 90, max: 22, partner: null, members: 14, location: "Turnhalle" },
     { key: "erstehilfe", title: "Erste Hilfe Grundkurs", teacher: "teacher2", coTeacher: "teacher", start: -42, end: -14, time: "15:00", dur: 120, max: 16, partner: "Rotes Kreuz", members: 8, location: "Rotkreuz-Haus" },
-    { key: "robotik", title: "Robotik und Programmieren", teacher: "teacher", start: 7, end: 180, time: "13:30", dur: 90, max: 12, partner: null, members: 4, location: "Informatikraum" },
+    { key: "robotik", title: "Robotik und Programmieren", teacher: "teacher", start: 7, end: 180, time: "15:45", dur: 90, max: 12, partner: null, members: 4, location: "Informatikraum" },
     { key: "theater", title: "Schultheater", teacher: "teacher2", start: -30, end: 150, time: "16:00", dur: 120, max: 6, partner: null, members: 6, location: "Aula" },
+    // Gleicher Wochentag wie die Fußball-AG und zeitlich überlappend → zeigt die Zeitüberschneidung
+    { key: "chor", title: "Schulchor", teacher: "teacher2", start: 7, end: 150, time: "14:30", dur: 60, max: 20, partner: null, members: 0, location: "Musiksaal" },
   ];
   modules.forEach((m, index) => {
     const id = sid(`module-${m.key}`);

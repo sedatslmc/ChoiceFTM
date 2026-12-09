@@ -59,7 +59,7 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         <Card>
           <CardHeader>
             <CardTitle>Meine Module</CardTitle>

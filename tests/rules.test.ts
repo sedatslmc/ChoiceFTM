@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   minutesBetween,
   canEnroll, canWithdraw, checkSeat, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
-  planSessions, quota, registrationStatus, semester2Start, semesterOf, trafficLight,
+  planSessions, quota, registrationStatus, semester2Start, semesterOf, sessionsOverlap, trafficLight,
 } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 
@@ -120,5 +120,14 @@ describe("Termindauer aus Von-bis-Uhrzeit", () => {
     expect(minutesBetween("12:00", "14:00")).toBe(120);
     expect(minutesBetween("12:00", "14:15")).toBe(135);
     expect(minutesBetween("14:00", "13:00")).toBeLessThan(0);
+  });
+});
+
+describe("Zeitüberschneidung", () => {
+  const at = (h: number, m = 0) => Date.UTC(2026, 9, 1, h, m);
+  it("erkennt überlappende Termine, aber nicht direkt aufeinanderfolgende", () => {
+    expect(sessionsOverlap({ startsAt: at(14), durationMinutes: 90 }, { startsAt: at(13, 30), durationMinutes: 90 })).toBe(true);
+    expect(sessionsOverlap({ startsAt: at(14), durationMinutes: 60 }, { startsAt: at(15), durationMinutes: 60 })).toBe(false);
+    expect(sessionsOverlap({ startsAt: at(14), durationMinutes: 120 }, { startsAt: at(14, 30), durationMinutes: 15 })).toBe(true);
   });
 });
