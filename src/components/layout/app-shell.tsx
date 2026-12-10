@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
@@ -61,11 +61,18 @@ function AccountMenu({ user }: { user: ShellUser }) {
 
 const ICONS: Record<string, LucideIcon> = { "/dashboard": House, "/module": LayoutGrid, "/benutzer": Users };
 
-/** Desktop: Reiter als Segment-Pille in der Kopfzeile. */
-function Tabs({ role, className }: { role: Role; className?: string }) {
+/** Markiert den angeklickten Reiter sofort, nicht erst wenn die neue Seite geladen ist. */
+function useOptimisticActive(role: Role) {
   const items = NAVIGATION[role];
   const pathname = usePathname();
-  const active = activeHref(items, pathname);
+  const [pending, setPending] = useState<string | null>(null);
+  useEffect(() => setPending(null), [pathname]);
+  return { items, active: pending ?? activeHref(items, pathname), select: setPending };
+}
+
+/** Desktop: Reiter als Segment-Pille in der Kopfzeile. */
+function Tabs({ role, className }: { role: Role; className?: string }) {
+  const { items, active, select } = useOptimisticActive(role);
   if (items.length < 2) return null;
   return (
     <nav aria-label="Hauptnavigation" className={className}>
@@ -74,9 +81,10 @@ function Tabs({ role, className }: { role: Role; className?: string }) {
           <li key={item.href}>
             <Link
               href={item.href}
+              onClick={() => select(item.href)}
               aria-current={active === item.href ? "page" : undefined}
               className={cn(
-                "block rounded-full px-4 py-1.5 text-center text-[0.8125rem] font-medium transition-all",
+                "block rounded-full px-4 py-1.5 text-center text-[0.8125rem] font-medium transition-colors duration-150",
                 active === item.href
                   ? "bg-surface text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-foreground/[0.14]"
                   : "text-muted-foreground hover:text-foreground",
@@ -93,9 +101,7 @@ function Tabs({ role, className }: { role: Role; className?: string }) {
 
 /** Mobil: schwebende Glas-Leiste unten mit Symbolen (wie SDT OS). */
 function BottomBar({ role }: { role: Role }) {
-  const items = NAVIGATION[role];
-  const pathname = usePathname();
-  const active = activeHref(items, pathname);
+  const { items, active, select } = useOptimisticActive(role);
   if (items.length < 2) return null;
   return (
     <nav
@@ -110,6 +116,7 @@ function BottomBar({ role }: { role: Role }) {
             <li key={item.href} className="flex-1">
               <Link
                 href={item.href}
+                onClick={() => select(item.href)}
                 aria-current={on ? "page" : undefined}
                 className={cn(
                   "flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[0.6875rem] font-semibold transition-colors",
@@ -133,27 +140,29 @@ export function AppShell({ user, live, children }: { user: ShellUser; live?: { t
   const hasTabs = NAVIGATION[user.role].length > 1;
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
-        <div className="glass-chrome mx-auto flex h-14 max-w-6xl items-center gap-4 rounded-full pl-4 pr-2 shadow-card">
-          <Link href="/dashboard" aria-label="Zur Übersicht">
-            <Logo />
-          </Link>
-          <Tabs role={user.role} className="ml-2 hidden sm:block" />
-          <div className="ml-auto flex items-center gap-1">
-            <ThemeToggle />
-            <AccountMenu user={user} />
+      <header className="sticky top-0 z-30 pt-3">
+        <div className="mx-auto max-w-[90rem] px-3 sm:px-6 lg:px-8">
+          <div className="glass-chrome flex h-14 items-center gap-4 rounded-full pl-4 pr-2 shadow-card">
+            <Link href="/dashboard" aria-label="Zur Übersicht">
+              <Logo />
+            </Link>
+            <Tabs role={user.role} className="ml-2 hidden sm:block" />
+            <div className="ml-auto flex items-center gap-1">
+              <ThemeToggle />
+              <AccountMenu user={user} />
+            </div>
           </div>
+          {live && pathname !== "/dashboard" && (
+            <Link
+              href="/dashboard"
+              className="mt-2 flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-[0_8px_20px_-8px_hsl(var(--primary)/0.7)]"
+            >
+              <Radio className="size-4 animate-pulse" /> {live.title} läuft gerade · Anwesenheit kontrollieren
+            </Link>
+          )}
         </div>
-        {live && pathname !== "/dashboard" && (
-          <Link
-            href="/dashboard"
-            className="mx-auto mt-2 flex max-w-6xl items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-[0_8px_20px_-8px_hsl(var(--primary)/0.7)]"
-          >
-            <Radio className="size-4 animate-pulse" /> {live.title} läuft gerade · Anwesenheit kontrollieren
-          </Link>
-        )}
       </header>
-      <main className={cn("mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8", hasTabs && "pb-28 sm:pb-8")}>{children}</main>
+      <main className={cn("mx-auto w-full max-w-[90rem] px-3 py-6 sm:px-6 sm:py-8 lg:px-8", hasTabs && "pb-28 sm:pb-8")}>{children}</main>
       <BottomBar role={user.role} />
     </div>
   );
