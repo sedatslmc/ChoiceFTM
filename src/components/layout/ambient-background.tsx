@@ -4,7 +4,7 @@
  */
 export function AmbientBackground() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background">
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background [contain:strict] [transform:translateZ(0)]">
       <div className="absolute -left-[22%] -top-[30%] h-[95vh] w-[80vw] [background:radial-gradient(closest-side,var(--ambient-1),transparent)]" />
       <div className="absolute -right-[20%] top-[8%] h-[90vh] w-[70vw] [background:radial-gradient(closest-side,var(--ambient-2),transparent)]" />
       <div className="absolute bottom-[-38%] left-[15%] h-[85vh] w-[75vw] [background:radial-gradient(closest-side,var(--ambient-3),transparent)]" />

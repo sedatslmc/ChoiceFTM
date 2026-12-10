@@ -32,6 +32,9 @@ if (process.env.NODE_ENV === "production") {
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Bereits besuchte Seiten 30 s im Browser zwischenspeichern: Zurück-Wechsel sind sofort da.
+  // Server Actions (revalidatePath) leeren den Zwischenspeicher, Änderungen erscheinen also gleich.
+  experimental: { staleTimes: { dynamic: 30 } },
   // Workers Builds setzt WORKERS_CI_COMMIT_SHA beim Bauen; /api/health zeigt so die laufende Version.
   env: { BUILD_COMMIT: (process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "lokal").slice(0, 7) },
   async headers() {

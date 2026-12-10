@@ -108,6 +108,7 @@
 
   html {
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
     text-rendering: optimizeLegibility;
     @apply bg-background;
   }
@@ -140,14 +141,15 @@
 
 @layer components {
   /* Glaskarte: halbtransparent, Hintergrund unscharf, feiner Lichtrand und Glanz. */
+  /* Karten verzichten bewusst auf backdrop-filter: hinter ihnen liegt nur der weiche
+     Farbverlauf, Unschärfe wäre unsichtbar, kostet aber beim Scrollen viel Leistung.
+     Echte Unschärfe nur bei schwebenden Elementen (Kopfzeile, Tab-Leiste, Menüs). */
   .glass,
   .glass-thick,
   .glass-chrome {
     position: relative;
     isolation: isolate;
     background: var(--glass);
-    -webkit-backdrop-filter: blur(28px) saturate(175%);
-    backdrop-filter: blur(28px) saturate(175%);
     box-shadow: var(--glass-shadow);
   }
   .glass-thick {

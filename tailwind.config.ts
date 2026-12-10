@@ -65,10 +65,12 @@ const config: Config = {
       keyframes: {
         "fade-in": { from: { opacity: "0", transform: "translateY(4px)" }, to: { opacity: "1", transform: "none" } },
         "slide-in": { from: { transform: "translateX(-100%)" }, to: { transform: "none" } },
+        "page-in": { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "none" } },
       },
       animation: {
         "fade-in": "fade-in 0.25s ease-out both",
         "slide-in": "slide-in 0.2s ease-out both",
+        "page-in": "page-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both",
       },
     },
   },
