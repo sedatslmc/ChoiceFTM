@@ -10,7 +10,7 @@ export function SessionList({ sessions }: { sessions: UpcomingSession[] }) {
     <ul className="divide-y border-t">
       {sessions.map((s) => (
         <li key={s.id}>
-          <Link href={`/module/${s.moduleId}`} className="flex items-center gap-4 px-5 py-3 hover:bg-muted/40 sm:px-6">
+          <Link href={`/module/${s.moduleId}`} className="flex items-center gap-4 px-5 py-3 hover:bg-foreground/[0.04] sm:px-6">
             <span className="w-28 shrink-0 text-sm">
               <span className="block font-medium">{formatDayShort(s.startsAt)}</span>
               <span className="text-xs text-muted-foreground">

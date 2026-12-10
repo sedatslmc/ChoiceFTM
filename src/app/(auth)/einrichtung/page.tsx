@@ -11,7 +11,7 @@ export default async function SetupPage() {
   if (!(await needsSetup())) redirect("/login");
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">ChoiceFTM einrichten</h1>
+      <h1 className="type-title">ChoiceFTM einrichten</h1>
       <p className="mt-1 mb-8 text-sm text-muted-foreground">
         Lege das erste Administratorkonto an. Alle weiteren Konten erstellst du danach in der Benutzerverwaltung.
       </p>

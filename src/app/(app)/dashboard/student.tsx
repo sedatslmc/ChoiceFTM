@@ -30,7 +30,10 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
 
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight">Hallo {user.firstName}</h1>
+      <p className="type-eyebrow text-muted-foreground">
+        {new Intl.DateTimeFormat("de-AT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Vienna" }).format(new Date())}
+      </p>
+      <h1 className="type-display mb-6 mt-1 text-[1.75rem] sm:text-[2.125rem]">Hallo {user.firstName}</h1>
 
       {missing > 0 && (
         <Alert tone="info" className="mb-6">

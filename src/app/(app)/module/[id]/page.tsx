@@ -229,7 +229,7 @@ export default async function ModulePage({
             )}
             {manage && (
               <details className="group border-t">
-                <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-muted/40 sm:px-6 [&::-webkit-details-marker]:hidden">
+                <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-foreground/[0.04] sm:px-6 [&::-webkit-details-marker]:hidden">
                   + Termin hinzufügen
                 </summary>
                 <div className="px-5 pb-5 sm:px-6">
@@ -303,7 +303,7 @@ export default async function ModulePage({
               )}
               {manage && (
                 <details className="border-t">
-                  <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-muted/40 sm:px-6 [&::-webkit-details-marker]:hidden">
+                  <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-foreground/[0.04] sm:px-6 [&::-webkit-details-marker]:hidden">
                     + Schüler eintragen
                   </summary>
                   <div className="px-5 pb-5 sm:px-6">

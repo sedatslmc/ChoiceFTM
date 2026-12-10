@@ -118,7 +118,7 @@ export function ModuleForm({ module, teachers, canChooseTeacher, selfId }: { mod
         </div>
       </section>
 
-      <details className="rounded-xl border p-4" open={Boolean(module?.registrationStart || module?.registrationEnd || v.registrationStart || e.registrationEnd)}>
+      <details className="rounded-[18px] bg-foreground/[0.04] p-4" open={Boolean(module?.registrationStart || module?.registrationEnd || v.registrationStart || e.registrationEnd)}>
         <summary className="cursor-pointer text-sm font-semibold">Anmeldezeitraum festlegen (optional)</summary>
         <p className="mt-1 text-xs text-muted-foreground">
           Ohne Angabe können sich Schüler jederzeit anmelden, bis das Modul vorbei ist. Mit Zeitraum nur in diesem Zeitraum.
@@ -134,7 +134,7 @@ export function ModuleForm({ module, teachers, canChooseTeacher, selfId }: { mod
       </details>
 
       {!module && (
-        <section className="space-y-4 rounded-xl border bg-muted/30 p-4">
+        <section className="space-y-4 rounded-[18px] bg-foreground/[0.04] p-4">
           <div>
             <h2 className="text-sm font-semibold">Termine erzeugen</h2>
             <p className="text-xs text-muted-foreground">

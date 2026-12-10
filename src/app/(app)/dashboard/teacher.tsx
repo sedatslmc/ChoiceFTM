@@ -48,7 +48,7 @@ export async function TeacherDashboard({ user, year }: { user: SessionUser; year
           <ul className="divide-y border-t">
             {checks.slice(0, 8).map((c) => (
               <li key={c.id}>
-                <Link href={`/module/${c.moduleId}/termin/${c.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/40 sm:px-6">
+                <Link href={`/module/${c.moduleId}/termin/${c.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-foreground/[0.04] sm:px-6">
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{c.title}</span>
                     <span className="text-xs text-muted-foreground">
@@ -76,7 +76,7 @@ export async function TeacherDashboard({ user, year }: { user: SessionUser; year
             <ul className="divide-y border-t">
               {modules.map((m) => (
                 <li key={m.id}>
-                  <Link href={`/module/${m.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/40 sm:px-6">
+                  <Link href={`/module/${m.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-foreground/[0.04] sm:px-6">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{m.title}</span>
                       <span className="text-xs text-muted-foreground">

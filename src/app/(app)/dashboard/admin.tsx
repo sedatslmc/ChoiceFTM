@@ -25,7 +25,7 @@ const EXPORTS = [
 
 function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
   return (
-    <div className="rounded-xl border bg-surface p-4 shadow-card">
+    <div className="glass rounded-2xl p-4">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="tabular mt-1 text-2xl font-semibold">{value}</p>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
@@ -80,7 +80,7 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
             <ul className="max-h-80 divide-y overflow-y-auto border-t">
               {insufficient.map((t) => (
                 <li key={t.id}>
-                  <Link href={`/benutzer/${t.id}`} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm hover:bg-muted/40 sm:px-6">
+                  <Link href={`/benutzer/${t.id}`} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm hover:bg-foreground/[0.04] sm:px-6">
                     <span>
                       {t.lastName}, {t.firstName} <span className="text-xs text-muted-foreground">{t.className}</span>
                     </span>
@@ -102,7 +102,7 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
           <ul className="border-t py-1">
             {EXPORTS.map(([key, label]) => (
               <li key={key}>
-                <a href={`/api/export/${key}?jahr=${year.id}`} className="flex items-center gap-2.5 px-5 py-2 text-sm hover:bg-muted/40 sm:px-6">
+                <a href={`/api/export/${key}?jahr=${year.id}`} className="flex items-center gap-2.5 px-5 py-2 text-sm hover:bg-foreground/[0.04] sm:px-6">
                   <Download className="size-4 text-primary" /> {label}
                 </a>
               </li>

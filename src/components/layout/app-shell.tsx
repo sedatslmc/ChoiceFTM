@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut, Radio, UserCircle } from "lucide-react";
+import { ChevronDown, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { activeHref, NAVIGATION } from "@/lib/navigation";
@@ -31,13 +31,13 @@ function AccountMenu({ user }: { user: ShellUser }) {
   }, []);
   return (
     <details ref={ref} className="relative">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-muted [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full p-1 pr-1.5 hover:bg-foreground/[0.06] [&::-webkit-details-marker]:hidden">
         <Avatar user={user} className="size-8" />
         <span className="hidden text-sm font-medium sm:block">{user.firstName}</span>
         <ChevronDown className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
         <span className="sr-only">Konto-Menü</span>
       </summary>
-      <div className="absolute right-0 z-40 mt-2 w-60 rounded-xl border bg-surface p-1.5 shadow-elevated animate-fade-in">
+      <div className="glass-thick absolute right-0 z-40 mt-2 w-64 rounded-[18px] p-1.5 animate-fade-in">
         <div className="px-3 py-2">
           <p className="truncate text-sm font-medium">
             {user.firstName} {user.lastName}
@@ -46,11 +46,11 @@ function AccountMenu({ user }: { user: ShellUser }) {
             {ROLE_LABELS[user.role]} · {user.email}
           </p>
         </div>
-        <Link href="/profil" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted">
+        <Link href="/profil" className="flex items-center gap-2 rounded-[12px] px-3 py-2 text-sm hover:bg-foreground/[0.06]">
           <UserCircle className="size-4" /> Mein Profil
         </Link>
         <form action={logoutAction}>
-          <button type="submit" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted">
+          <button type="submit" className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm hover:bg-foreground/[0.06]">
             <LogOut className="size-4" /> Abmelden
           </button>
         </form>
@@ -59,6 +59,9 @@ function AccountMenu({ user }: { user: ShellUser }) {
   );
 }
 
+const ICONS: Record<string, LucideIcon> = { "/dashboard": House, "/module": LayoutGrid, "/benutzer": Users };
+
+/** Desktop: Reiter als Segment-Pille in der Kopfzeile. */
 function Tabs({ role, className }: { role: Role; className?: string }) {
   const items = NAVIGATION[role];
   const pathname = usePathname();
@@ -66,15 +69,17 @@ function Tabs({ role, className }: { role: Role; className?: string }) {
   if (items.length < 2) return null;
   return (
     <nav aria-label="Hauptnavigation" className={className}>
-      <ul className="flex gap-1">
+      <ul className="flex gap-0.5 rounded-full bg-foreground/[0.06] p-1">
         {items.map((item) => (
-          <li key={item.href} className="flex-1 sm:flex-none">
+          <li key={item.href}>
             <Link
               href={item.href}
               aria-current={active === item.href ? "page" : undefined}
               className={cn(
-                "block rounded-lg px-3.5 py-2 text-center text-sm font-medium transition-colors",
-                active === item.href ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                "block rounded-full px-4 py-1.5 text-center text-[0.8125rem] font-medium transition-all",
+                active === item.href
+                  ? "bg-surface text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-foreground/[0.14]"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {item.label}
@@ -86,30 +91,70 @@ function Tabs({ role, className }: { role: Role; className?: string }) {
   );
 }
 
-/** App-Rahmen: eine schlanke Kopfzeile mit wenigen Reitern statt einer Seitenleiste. */
+/** Mobil: schwebende Glas-Leiste unten mit Symbolen (wie SDT OS). */
+function BottomBar({ role }: { role: Role }) {
+  const items = NAVIGATION[role];
+  const pathname = usePathname();
+  const active = activeHref(items, pathname);
+  if (items.length < 2) return null;
+  return (
+    <nav
+      aria-label="Hauptnavigation"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),12px)] sm:hidden"
+    >
+      <ul className="glass-chrome pointer-events-auto flex w-full max-w-[420px] items-center gap-1 rounded-full p-1.5 shadow-float">
+        {items.map((item) => {
+          const Icon = ICONS[item.href] ?? House;
+          const on = active === item.href;
+          return (
+            <li key={item.href} className="flex-1">
+              <Link
+                href={item.href}
+                aria-current={on ? "page" : undefined}
+                className={cn(
+                  "flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[0.6875rem] font-semibold transition-colors",
+                  on ? "bg-foreground/[0.08] text-primary" : "text-muted-foreground",
+                )}
+              >
+                <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.8} aria-hidden />
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** App-Rahmen: schlanke Glas-Kopfzeile, Reiter oben (Desktop) bzw. unten (Handy). */
 export function AppShell({ user, live, children }: { user: ShellUser; live?: { title: string }; children: React.ReactNode }) {
   const pathname = usePathname();
+  const hasTabs = NAVIGATION[user.role].length > 1;
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
+      <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+        <div className="glass-chrome mx-auto flex h-14 max-w-6xl items-center gap-4 rounded-full pl-4 pr-2 shadow-card">
           <Link href="/dashboard" aria-label="Zur Übersicht">
             <Logo />
           </Link>
-          <Tabs role={user.role} className="ml-4 hidden sm:block" />
+          <Tabs role={user.role} className="ml-2 hidden sm:block" />
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
             <AccountMenu user={user} />
           </div>
         </div>
-        <Tabs role={user.role} className="border-t px-4 py-2 sm:hidden" />
         {live && pathname !== "/dashboard" && (
-          <Link href="/dashboard" className="flex items-center justify-center gap-2 bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+          <Link
+            href="/dashboard"
+            className="mx-auto mt-2 flex max-w-6xl items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-[0_8px_20px_-8px_hsl(var(--primary)/0.7)]"
+          >
             <Radio className="size-4 animate-pulse" /> {live.title} läuft gerade · Anwesenheit kontrollieren
           </Link>
         )}
       </header>
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className={cn("mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8", hasTabs && "pb-28 sm:pb-8")}>{children}</main>
+      <BottomBar role={user.role} />
     </div>
   );
 }
