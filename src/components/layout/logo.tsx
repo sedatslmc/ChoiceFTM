@@ -7,8 +7,8 @@ export function LogoMark({ className }: { className?: string }) {
     <svg viewBox="0 0 64 64" className={cn("size-8 shrink-0", className)} aria-hidden>
       <defs>
         <linearGradient id="choiceftm-logo-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6366F1" />
-          <stop offset="1" stopColor="#7C3AED" />
+          <stop offset="0" stopColor="#0A84FF" />
+          <stop offset="1" stopColor="#5E5CE6" />
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="15" fill="url(#choiceftm-logo-bg)" />
@@ -21,7 +21,7 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("flex items-center gap-2.5 font-semibold tracking-tight", className)}>
-      <LogoMark className="shadow-sm rounded-lg" />
+      <LogoMark className="rounded-[9px] shadow-[0_4px_12px_-4px_rgb(10_132_255/0.6)]" />
       <span className="text-[1.05rem]">
         Choice<span className="text-primary">FTM</span>
       </span>

@@ -15,7 +15,7 @@ export default async function RegisterPage() {
   const classes = await registrationClasses();
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Konto erstellen</h1>
+      <h1 className="type-title">Konto erstellen</h1>
       <p className="mt-1 mb-8 text-sm text-muted-foreground">
         Für Schüler: mit deiner Schul-E-Mail-Adresse (…@{STUDENT_EMAIL_DOMAIN}) und einem eigenen Passwort.
       </p>

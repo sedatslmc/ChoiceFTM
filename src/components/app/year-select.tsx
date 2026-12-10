@@ -12,7 +12,7 @@ export function YearSelect({ years, current, path }: { years: SchoolYear[]; curr
         id="jahr"
         name="jahr"
         defaultValue={current}
-        className="h-9 rounded-lg border border-input bg-surface px-2 text-sm"
+        className="h-9 rounded-full bg-foreground/[0.06] px-3 text-sm"
       >
         {years.map((y) => (
           <option key={y.id} value={y.id}>
@@ -21,7 +21,7 @@ export function YearSelect({ years, current, path }: { years: SchoolYear[]; curr
           </option>
         ))}
       </select>
-      <button type="submit" className="h-9 rounded-lg border bg-surface px-3 text-sm hover:bg-muted">
+      <button type="submit" className="h-9 rounded-full bg-foreground/[0.06] px-4 text-sm font-medium hover:bg-foreground/[0.1]">
         Anzeigen
       </button>
     </form>

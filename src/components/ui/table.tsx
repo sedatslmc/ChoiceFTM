@@ -9,22 +9,22 @@ export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTab
 }
 
 export function THead({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("border-b bg-muted/50", className)} {...props} />;
+  return <thead className={cn("border-b border-foreground/[0.08]", className)} {...props} />;
 }
 
 export function TBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn("divide-y", className)} {...props} />;
+  return <tbody className={cn("divide-y divide-foreground/[0.06]", className)} {...props} />;
 }
 
 export function TR({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("transition-colors hover:bg-muted/40", className)} {...props} />;
+  return <tr className={cn("transition-colors hover:bg-foreground/[0.03]", className)} {...props} />;
 }
 
 export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
       className={cn(
-        "h-10 px-4 text-left align-middle text-xs font-medium uppercase tracking-wide text-muted-foreground",
+        "h-10 px-4 text-left align-middle text-[0.6875rem] font-semibold uppercase tracking-[0.04em] text-muted-foreground",
         className,
       )}
       {...props}

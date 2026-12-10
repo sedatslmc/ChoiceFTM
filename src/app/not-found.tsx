@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 export default function NotFound() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-      <span className="mb-4 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+      <span className="mb-4 flex size-12 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground">
         <Compass className="size-5" />
       </span>
       <h1 className="text-xl font-semibold">Seite nicht gefunden</h1>

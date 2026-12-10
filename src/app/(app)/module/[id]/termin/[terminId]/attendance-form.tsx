@@ -28,7 +28,7 @@ export function AttendanceForm({ sessionId, rows }: { sessionId: string; rows: R
           Alle anwesend
         </Button>
       </div>
-      <ul className="divide-y rounded-xl border">
+      <ul className="glass divide-y divide-foreground/[0.06] rounded-2xl">
         {rows.map((r) => (
           <li key={r.id} className="flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
             <span className="min-w-0">
@@ -45,7 +45,7 @@ export function AttendanceForm({ sessionId, rows }: { sessionId: string; rows: R
                       ? v === "1"
                         ? "border-success bg-success-soft text-success"
                         : "border-danger bg-danger-soft text-danger"
-                      : "text-muted-foreground hover:bg-muted",
+                      : "text-muted-foreground hover:bg-foreground/[0.06]",
                   )}
                 >
                   <input

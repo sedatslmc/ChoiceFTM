@@ -26,7 +26,7 @@ export async function LivePanel({ session, yearId }: { session: LiveSession; yea
   const present = records.filter((r) => r.present).length;
 
   return (
-    <Card className="mb-6 overflow-hidden border-primary/40 shadow-elevated">
+    <Card className="mb-6 overflow-hidden ring-1 ring-primary/40">
       <div className="flex flex-wrap items-center gap-3 bg-accent px-5 py-3 sm:px-6">
         <Badge tone="danger" className="animate-pulse">
           <Radio className="size-3" /> {started ? "Läuft gerade" : "Beginnt gleich"}
@@ -57,7 +57,7 @@ export async function LivePanel({ session, yearId }: { session: LiveSession; yea
             />
           )}
         </div>
-        <div className="border-t bg-muted/30 lg:border-l lg:border-t-0">
+        <div className="border-t bg-foreground/[0.03] lg:border-l lg:border-t-0">
           <CardHeader>
             <CardTitle>2. Überblick</CardTitle>
           </CardHeader>
