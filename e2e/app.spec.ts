@@ -274,3 +274,32 @@ test.describe("Präsentationsmodus", () => {
     await expect(page.getByRole("button", { name: "Präsentationsmodus öffnen" })).toHaveCount(0);
   });
 });
+
+test.describe("Einführung beim ersten Login", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("öffnet sich einmal von selbst und über das Fragezeichen erneut", async ({ page }) => {
+    await login(page, STUDENT);
+    const tour = page.getByTestId("tutorial");
+    await expect(page.getByRole("dialog", { name: "Willkommen bei ChoiceFTM" })).toBeVisible();
+    await tour.getByRole("button", { name: "Weiter" }).click();
+    await tour.getByRole("button", { name: "Weiter" }).click();
+    await tour.getByRole("button", { name: "Weiter" }).click();
+    await expect(page.getByRole("dialog", { name: "Anmelden" })).toBeVisible();
+    await page.getByRole("button", { name: "Einführung schließen" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByText(/^Hallo /)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Kurze Einführung anzeigen" }).click();
+    await expect(page.getByRole("dialog", { name: "Willkommen bei ChoiceFTM" })).toBeVisible();
+  });
+
+  test("Lehrpersonen bekommen eigene Schritte", async ({ page }) => {
+    await login(page, TEACHER);
+    const tour = page.getByRole("dialog", { name: "Willkommen bei ChoiceFTM" });
+    await expect(tour).toContainText("Hier verwaltest du deine Wahlmodule");
+  });
+});

@@ -12,6 +12,7 @@ import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
+import { HelpButton, Tutorial } from "./tutorial";
 
 type ShellUser = { firstName: string; lastName: string; email: string; role: Role };
 
@@ -148,6 +149,7 @@ export function AppShell({ user, live, children }: { user: ShellUser; live?: { t
             </Link>
             <Tabs role={user.role} className="ml-2 hidden sm:block" />
             <div className="ml-auto flex items-center gap-1">
+              <HelpButton />
               <ThemeToggle />
               <AccountMenu user={user} />
             </div>
@@ -164,6 +166,7 @@ export function AppShell({ user, live, children }: { user: ShellUser; live?: { t
       </header>
       <main className={cn("mx-auto w-full max-w-[90rem] px-3 py-6 sm:px-6 sm:py-8 lg:px-8", hasTabs && "pb-28 sm:pb-8")}>{children}</main>
       <BottomBar role={user.role} />
+      <Tutorial role={user.role} email={user.email} />
     </div>
   );
 }

@@ -7,13 +7,16 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const baseURL = "http://localhost:8788";
 
+/** Die Einführung beim ersten Login würde sonst jeden Test verdecken (eigener Test in e2e/app.spec.ts). */
+const noTutorial = { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: "cftm_tutorial_off", value: "1" }] }] };
+
 export default defineConfig({
   testDir: "./e2e-sim",
   timeout: 15 * 60_000,
   fullyParallel: false,
   workers: 1,
   reporter: "list",
-  use: { baseURL, trace: "off", locale: "de-DE", timezoneId: "Europe/Berlin", ...devices["Desktop Chrome"] },
+  use: { baseURL, storageState: noTutorial, trace: "off", locale: "de-DE", timezoneId: "Europe/Berlin", ...devices["Desktop Chrome"] },
   webServer: {
     command: "rm -rf .wrangler/sim-state && npx wrangler dev --port 8788 --persist-to .wrangler/sim-state",
     url: `${baseURL}/api/health`,
