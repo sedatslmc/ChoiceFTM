@@ -72,6 +72,11 @@ export const schoolYears = sqliteTable("school_years", {
   endDate: text("end_date").notNull(),
   /** Jährliches Stundenziel, Standard 175 */
   targetHours: integer("target_hours").notNull().default(175),
+  /**
+   * Anmeldelimit: so viele mehrtägige Module darf ein Schüler sich selbst
+   * gleichzeitig (zeitlich parallel laufend) buchen. Eintägige Kurse zählen nicht.
+   */
+  maxParallelModules: integer("max_parallel_modules").notNull().default(4),
   /** Beginn des 2. Semesters (JJJJ-MM-TT). Leer = Mitte des Schuljahres. */
   semester2Start: text("semester2_start"),
   /** Klassen zur Auswahl für Schüler, eine pro Zeile (pflegt die Administration). */

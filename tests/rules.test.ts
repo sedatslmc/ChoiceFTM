@@ -3,6 +3,7 @@ import {
   minutesBetween,
   canEnroll, canWithdraw, checkSeat, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
   planSessions, quota, registrationStatus, semester2Start, semesterOf, sessionsOverlap, trafficLight,
+  expectedMinutes, hourBalance, isOneDay, maxParallel, weeklyTargetMinutes, weekStart, withinParallelLimit,
 } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 
@@ -129,5 +130,55 @@ describe("Zeitüberschneidung", () => {
     expect(sessionsOverlap({ startsAt: at(14), durationMinutes: 90 }, { startsAt: at(13, 30), durationMinutes: 90 })).toBe(true);
     expect(sessionsOverlap({ startsAt: at(14), durationMinutes: 60 }, { startsAt: at(15), durationMinutes: 60 })).toBe(false);
     expect(sessionsOverlap({ startsAt: at(14), durationMinutes: 120 }, { startsAt: at(14, 30), durationMinutes: 15 })).toBe(true);
+  });
+});
+
+describe("Stundenkonto", () => {
+  const year = { startDate: "2026-09-07", endDate: "2027-07-04", targetHours: 175 };
+  it("verteilt das Jahresziel gleichmäßig (Soll bis heute)", () => {
+    expect(expectedMinutes(year, "2026-09-01")).toBe(0);
+    expect(expectedMinutes(year, "2027-07-04")).toBe(175 * 60);
+    expect(expectedMinutes(year, "2028-01-01")).toBe(175 * 60);
+    expect(weeklyTargetMinutes(year)).toBeGreaterThan(3.5 * 60);
+    expect(weeklyTargetMinutes(year)).toBeLessThan(4.5 * 60);
+  });
+  it("Mehrstunden (z. B. 8 h Erste-Hilfe-Kurs) bleiben als Guthaben für die Folgewochen", () => {
+    const after1Week = expectedMinutes(year, "2026-09-13");
+    expect(hourBalance(8 * 60, after1Week)).toBeGreaterThan(3 * 60);
+    // in der Folgewoche ohne Stunden: Guthaben schrumpft, ist aber noch da
+    expect(hourBalance(8 * 60, expectedMinutes(year, "2026-09-17"))).toBeGreaterThan(0);
+    // nach zwei Wochen ist es aufgebraucht (≈ 4 h pro Woche)
+    expect(Math.abs(hourBalance(8 * 60, expectedMinutes(year, "2026-09-20")))).toBeLessThan(60);
+  });
+  it("Wochenbeginn ist Montag", () => {
+    expect(weekStart("2026-12-11")).toBe("2026-12-07");
+    expect(weekStart("2026-12-07")).toBe("2026-12-07");
+    expect(weekStart("2026-12-13")).toBe("2026-12-07");
+  });
+});
+
+describe("Anmeldelimit (gleichzeitige Module)", () => {
+  const sem = (a: string, b: string) => ({ firstDay: a, lastDay: b });
+  const fourWeekly = [sem("2026-09-10", "2027-01-28"), sem("2026-09-11", "2027-01-29"), sem("2026-09-14", "2027-02-01"), sem("2026-10-01", "2026-12-17")];
+  it("zählt mehrtägige Module, die zur selben Zeit laufen", () => {
+    expect(maxParallel(fourWeekly)).toBe(4);
+    expect(maxParallel([sem("2026-09-01", "2026-10-31"), sem("2026-11-01", "2026-12-31")])).toBe(1);
+  });
+  it("eintägige Kurse zählen nicht und gehen immer", () => {
+    expect(isOneDay(sem("2026-11-20", "2026-11-20"))).toBe(true);
+    expect(maxParallel([...fourWeekly, sem("2026-11-20", "2026-11-20")])).toBe(4);
+    expect(withinParallelLimit(fourWeekly, sem("2026-11-20", "2026-11-20"), 4)).toBe(true);
+  });
+  it("blockiert ein fünftes gleichzeitiges Modul, erlaubt es aber danach", () => {
+    expect(withinParallelLimit(fourWeekly.slice(0, 3), sem("2026-10-05", "2026-12-14"), 4)).toBe(true);
+    expect(withinParallelLimit(fourWeekly, sem("2026-10-05", "2026-12-14"), 4)).toBe(false);
+    // nach Ende des 4. Moduls ist wieder Platz
+    expect(withinParallelLimit(fourWeekly, sem("2026-12-18", "2027-01-20"), 4)).toBe(true);
+  });
+  it("zählt nur im Zeitraum des neuen Moduls", () => {
+    // A und B laufen nur im September parallel; das neue Modul beginnt im Oktober
+    const booked = [sem("2026-09-01", "2026-09-30"), sem("2026-09-01", "2026-12-31"), sem("2026-09-15", "2026-09-29")];
+    expect(withinParallelLimit(booked, sem("2026-10-01", "2026-12-01"), 2)).toBe(true);
+    expect(withinParallelLimit(booked, sem("2026-09-20", "2026-12-01"), 2)).toBe(false);
   });
 });

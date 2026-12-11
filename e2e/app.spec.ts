@@ -160,6 +160,31 @@ test.describe("Schüler", () => {
     await expect(page.getByRole("row", { name: /Schulchor/ }).getByRole("button", { name: "Anmelden" })).toHaveCount(0);
   });
 
+  test("sieht sein Stundenkonto; das Anmeldelimit sperrt zu viele gleichzeitige Module", async ({ page }) => {
+    await login(page, STUDENT);
+    await expect(page.getByText("Stundenkonto:")).toBeVisible();
+    await expect(page.getByText(/Soll bis heute: \d+ h/)).toBeVisible();
+
+    // Administration senkt das Limit auf 1 gleichzeitiges Modul
+    const setLimit = async (n: number) => {
+      await login(page, ADMIN);
+      await page.goto("/schuljahre");
+      await page.getByRole("link", { name: "Demo-Schuljahr" }).first().click();
+      await page.getByLabel("Höchstens gleichzeitig gebuchte Module").fill(String(n));
+      await page.getByRole("button", { name: "Speichern" }).click();
+      await expect(page.getByText("Gespeichert.")).toBeVisible();
+    };
+    await setLimit(1);
+    try {
+      await login(page, STUDENT);
+      await page.goto("/module");
+      await expect(page.getByRole("row", { name: /Robotik/ }).getByText("Limit erreicht").filter({ visible: true })).toBeVisible();
+      await expect(page.getByRole("row", { name: /Robotik/ }).getByRole("button", { name: "Anmelden" })).toHaveCount(0);
+    } finally {
+      await setLimit(4);
+    }
+  });
+
   test("lädt das Zertifikat eines erfolgreichen Moduls", async ({ page }) => {
     await login(page, GRADUATE);
     await page.goto("/dashboard");

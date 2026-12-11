@@ -32,6 +32,23 @@ export function YearForm({ year }: { year?: SchoolYear }) {
         </Field>
       </div>
       <Field
+        label="Höchstens gleichzeitig gebuchte Module"
+        htmlFor="maxParallelModules"
+        error={e.maxParallelModules}
+        hint="So viele Module, die zur selben Zeit laufen, darf sich ein Schüler selbst buchen. Eintägige Kurse zählen nicht. Lehrpersonen können trotzdem eintragen. Standard: 4"
+      >
+        <Input
+          id="maxParallelModules"
+          name="maxParallelModules"
+          type="number"
+          min={1}
+          max={20}
+          defaultValue={val("maxParallelModules", year?.maxParallelModules ?? 4)}
+          className="sm:max-w-xs"
+          required
+        />
+      </Field>
+      <Field
         label="Beginn des 2. Semesters (optional)"
         htmlFor="semester2Start"
         error={e.semester2Start}

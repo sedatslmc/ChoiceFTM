@@ -4,7 +4,10 @@ import { cache } from "react";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { SchoolYear } from "@/db/schema";
-import { insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight, type Light } from "./rules";
+import {
+  insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight, weekStart,
+  withinParallelLimit, type Light, type ModuleSpan,
+} from "./rules";
 import { parseClasses } from "./classes";
 import type { Category } from "./categories";
 import { utcToZoned } from "./time";
@@ -314,4 +317,56 @@ export async function liveSessions(teacherId: string, at?: number): Promise<Live
       AND s.starts_at - ${LIVE_LEAD_MINUTES * 60000} <= ${now}
       AND s.starts_at + s.duration_minutes * 60000 >= ${now}
     ORDER BY s.starts_at`);
+}
+
+// Anmeldelimit ────────────────────────────────────────────────────────────────
+
+/** Zeitraum (erster bis letzter Termintag) jedes Moduls des Schuljahres mit Terminen. */
+export async function moduleSpans(yearId: string): Promise<Map<string, ModuleSpan>> {
+  const rows = await getDb().all<{ moduleId: string; first: number; last: number }>(sql`
+    SELECT s.module_id AS moduleId, min(s.starts_at) AS first, max(s.starts_at) AS last
+    FROM sessions s JOIN modules m ON m.id = s.module_id
+    WHERE m.school_year_id = ${yearId}
+    GROUP BY s.module_id`);
+  return new Map(
+    rows.map((r) => [r.moduleId, { firstDay: utcToZoned(new Date(r.first)).day, lastDay: utcToZoned(new Date(r.last)).day }]),
+  );
+}
+
+/**
+ * Module, zu denen sich der Schüler wegen des Anmeldelimits nicht selbst anmelden
+ * kann (er besucht in ihrem Zeitraum schon `limit` Module gleichzeitig).
+ */
+export async function studentLimitBlocks(studentId: string, year: Pick<SchoolYear, "id" | "maxParallelModules">): Promise<Set<string>> {
+  const [spans, mine] = await Promise.all([
+    moduleSpans(year.id),
+    getDb()
+      .select({ id: schema.enrollments.moduleId })
+      .from(schema.enrollments)
+      .where(eq(schema.enrollments.studentId, studentId)),
+  ]);
+  const enrolled = new Set(mine.map((e) => e.id));
+  const booked = [...enrolled].map((id) => spans.get(id)).filter((s): s is ModuleSpan => !!s);
+  const blocked = new Set<string>();
+  for (const [id, span] of spans)
+    if (!enrolled.has(id) && !withinParallelLimit(booked, span, year.maxParallelModules)) blocked.add(id);
+  return blocked;
+}
+
+// Stundenkonto ────────────────────────────────────────────────────────────────
+
+/** Besuchte Minuten eines Schülers je Woche (Montag JJJJ-MM-TT), aufsteigend. */
+export async function studentWeeklyMinutes(studentId: string, yearId: string): Promise<{ week: string; minutes: number }[]> {
+  const rows = await getDb().all<{ startsAt: number; minutes: number }>(sql`
+    SELECT s.starts_at AS startsAt, s.duration_minutes AS minutes
+    FROM attendances a
+    JOIN sessions s ON s.id = a.session_id
+    JOIN modules m ON m.id = s.module_id
+    WHERE a.student_id = ${studentId} AND a.present = 1 AND m.school_year_id = ${yearId}`);
+  const weeks = new Map<string, number>();
+  for (const r of rows) {
+    const week = weekStart(utcToZoned(new Date(r.startsAt)).day);
+    weeks.set(week, (weeks.get(week) ?? 0) + r.minutes);
+  }
+  return [...weeks].map(([week, minutes]) => ({ week, minutes })).sort((a, b) => a.week.localeCompare(b.week));
 }

@@ -36,6 +36,13 @@
       "when": 1796976291690,
       "tag": "0004_kategorie",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796987622863,
+      "tag": "0005_anmeldelimit",
+      "breakpoints": true
     }
   ]
 }

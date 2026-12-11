@@ -19,5 +19,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0004_kategorie.sql",
     "sql": "ALTER TABLE `modules` ADD `category` text DEFAULT 'SONSTIGES' NOT NULL;--> statement-breakpoint\nUPDATE `modules` SET `category` = 'NACHHILFE' WHERE `title` LIKE '%Nachhilfe%' OR `title` LIKE '%Lernhilfe%' OR `title` LIKE '%Förderkurs%';--> statement-breakpoint\nUPDATE `modules` SET `category` = 'GESUNDHEIT' WHERE `category` = 'SONSTIGES' AND (`title` LIKE '%Erste Hilfe%' OR `title` LIKE '%Erste-Hilfe%' OR `title` LIKE '%Gesundheit%');--> statement-breakpoint\nUPDATE `modules` SET `category` = 'SPORT' WHERE `category` = 'SONSTIGES' AND (`title` LIKE '%Fußball%' OR `title` LIKE '%ball%' OR `title` LIKE '%Klettern%' OR `title` LIKE '%Ski%' OR `title` LIKE '%Sport%' OR `title` LIKE '%Schwimm%' OR `title` LIKE '%Laufen%');--> statement-breakpoint\nUPDATE `modules` SET `category` = 'KREATIV' WHERE `category` = 'SONSTIGES' AND (`title` LIKE '%Chor%' OR `title` LIKE '%Theater%' OR `title` LIKE '%Musical%' OR `title` LIKE '%Foto%' OR `title` LIKE '%Kunst%' OR `title` LIKE '%Musik%' OR `title` LIKE '%Band%');--> statement-breakpoint\nUPDATE `modules` SET `category` = 'TECHNIK' WHERE `category` = 'SONSTIGES' AND (`title` LIKE '%Robotik%' OR `title` LIKE '%3D%' OR `title` LIKE '%Cyber%' OR `title` LIKE '%Web%' OR `title` LIKE '%Programm%' OR `title` LIKE '%CAD%' OR `title` LIKE '%Informatik%' OR `title` LIKE '%Elektronik%');--> statement-breakpoint\nUPDATE `modules` SET `category` = 'SPRACHEN' WHERE `category` = 'SONSTIGES' AND (`title` LIKE '%English%' OR `title` LIKE '%Englisch%' OR `title` LIKE '%Französisch%' OR `title` LIKE '%Spanisch%' OR `title` LIKE '%Italienisch%' OR `title` LIKE '%Debating%' OR `title` LIKE '%Sprach%');\n"
+  },
+  {
+    "name": "0005_anmeldelimit.sql",
+    "sql": "ALTER TABLE `school_years` ADD `max_parallel_modules` integer DEFAULT 4 NOT NULL;"
   }
 ];
