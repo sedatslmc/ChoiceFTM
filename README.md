@@ -14,7 +14,8 @@ Digitale Verwaltung schulischer Wahlmodule: Module anbieten, Schüler anmelden, 
 - **Lehrpersonen** verwalten ihre Module selbst (auch mit 2. Lehrperson), tragen Schüler ein und sehen bei laufendem Termin automatisch die **Live-Ansicht** zur Anwesenheit
 - **Anwesenheit** je Termin: Anwesend oder Abwesend
 - **Stundenberechnung:** absolvierte und offene Stunden, Anwesenheitsquote, Ampel (grün ab 80 %, gelb ab 60 %, rot darunter)
-- **Zertifikate** als PDF für Module mit mindestens 80 % Anwesenheit
+- **Zertifikate** als PDF für Module mit mindestens 80 % Anwesenheit, **Kurzbestätigungen** über besuchte Stunden (je Modul und Schuljahr) im eigenen Reiter
+- **Modulwahl mit Suche und Filtern**: Kategorie (z. B. Nachhilfe), Lehrkraft, Termin am Datum, Dauer, Freitext
 - **CSV-Exporte:** Module, Teilnehmer, Stunden je Schüler, nicht zugeteilte Schüler, erfolgreiche Module, Anwesenheit
 
 Aufbau, Rollen, Datenbankdiagramm und Abläufe: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)

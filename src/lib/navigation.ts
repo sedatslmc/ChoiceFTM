@@ -1,10 +1,11 @@
 import type { Role } from "@/db/schema";
 
-export type NavItem = { label: string; href: string };
+/** `short`: kürzere Beschriftung für die Leiste unten auf dem Handy */
+export type NavItem = { label: string; href: string; short?: string };
 
 /**
  * Bewusst wenige Reiter: jede Rolle sieht nur das Nötigste.
- * Alles Weitere (Schuljahr, Exporte, Zertifikate) liegt auf der Übersicht.
+ * Alles Weitere (Schuljahr, Exporte) liegt auf der Übersicht; Schüler haben einen eigenen Reiter für Nachweise.
  */
 export const NAVIGATION: Record<Role, NavItem[]> = {
   ADMIN: [
@@ -16,6 +17,7 @@ export const NAVIGATION: Record<Role, NavItem[]> = {
   STUDENT: [
     { label: "Übersicht", href: "/dashboard" },
     { label: "Module wählen", href: "/module" },
+    { label: "Zertifikate & Kurzbestätigung", href: "/zertifikate", short: "Zertifikate" },
   ],
 };
 

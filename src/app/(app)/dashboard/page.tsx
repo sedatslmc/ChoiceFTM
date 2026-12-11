@@ -13,7 +13,7 @@ import { TeacherDashboard } from "./teacher";
 export const metadata: Metadata = { title: "Übersicht" };
 
 /** Eine Übersicht pro Rolle: alles Wichtige auf einer Seite. */
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ jahr?: string; ampel?: string }> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ jahr?: string; ampel?: string; klasse?: string }> }) {
   const user = await requireUser();
   const params = await searchParams;
   const year = await yearFromParam(user.role === "ADMIN" ? params.jahr : undefined);
@@ -38,7 +38,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         />
       </Card>
     );
-  if (user.role === "ADMIN") return <AdminDashboard user={user} year={year} lightFilter={params.ampel} />;
+  if (user.role === "ADMIN") return <AdminDashboard user={user} year={year} lightFilter={params.ampel} classFilter={params.klasse} />;
   if (user.role === "TEACHER") return <TeacherDashboard user={user} year={year} />;
   return <StudentDashboard user={user} year={year} />;
 }

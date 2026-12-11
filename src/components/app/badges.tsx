@@ -4,10 +4,10 @@ import { LIGHT_LABELS, REGISTRATION_LABELS, type Light, type RegistrationStatus 
 const LIGHT_TONE = { green: "success", yellow: "warning", red: "danger", neutral: "neutral" } as const;
 
 /** Ampel mit Quote, z. B. "● 85 %" in Grün. */
-export function LightBadge({ light, quota }: { light: Light; quota: number | null }) {
+export function LightBadge({ light, quota, label }: { light: Light; quota: number | null; label?: string }) {
   return (
     <Badge tone={LIGHT_TONE[light]} dot title={`Ampel: ${LIGHT_LABELS[light]}`}>
-      {quota === null ? "Noch offen" : `${quota} %`}
+      {label ?? (quota === null ? "Noch offen" : `${quota} %`)}
     </Badge>
   );
 }

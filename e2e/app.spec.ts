@@ -68,7 +68,7 @@ test.describe("Administrator", () => {
     await page.getByText("+ Schüler eintragen").click();
     // Suche nach Name: bei genau einem Treffer ist er gleich ausgewählt
     await page.getByLabel("Schüler suchen").fill("schüler sam");
-    await page.getByRole("button", { name: "Eintragen" }).click();
+    await page.getByRole("button", { name: "Eintragen", exact: true }).click();
     await expect(page.getByText("Eingetragen.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Teilnehmer (1)" })).toBeVisible();
   });
@@ -136,7 +136,7 @@ test.describe("Lehrperson", () => {
     await expect(page.getByText("Anmeldung beginnt bald")).toBeVisible();
     await page.getByText("+ Schüler eintragen").click();
     await page.getByLabel("Schüler", { exact: true }).selectOption({ index: 1 });
-    await page.getByRole("button", { name: "Eintragen" }).click();
+    await page.getByRole("button", { name: "Eintragen", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Teilnehmer (1)" })).toBeVisible();
   });
 });
@@ -163,10 +163,93 @@ test.describe("Schüler", () => {
   test("lädt das Zertifikat eines erfolgreichen Moduls", async ({ page }) => {
     await login(page, GRADUATE);
     await page.goto("/dashboard");
-    const link = page.getByRole("link", { name: "Zertifikat" }).first();
+    const link = page.getByRole("link", { name: "Zertifikat", exact: true }).first();
     await expect(link).toBeVisible();
     const res = await page.request.get((await link.getAttribute("href"))!);
     expect(res.status()).toBe(200);
     expect(res.headers()["content-type"]).toBe("application/pdf");
   });
 });
+
+test.describe("Modulwahl: Suche und Filter", () => {
+  test("filtert nach Nachhilfe, Lehrkraft, Dauer und Freitext @mobile", async ({ page }) => {
+    await login(page, STUDENT);
+    await page.goto("/module");
+    await page.getByRole("button", { name: "Nachhilfe", exact: true }).click();
+    await expect(page).toHaveURL(/kategorie=NACHHILFE/);
+    for (const fach of ["Mathematik", "Deutsch", "Englisch"])
+      await expect(page.getByRole("link", { name: `Nachhilfe ${fach}`, exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Fußball-AG", exact: true })).toHaveCount(0);
+    await page.getByLabel("Lehrkraft").selectOption({ label: "Sabine Winkler" });
+    await expect(page.getByRole("link", { name: "Nachhilfe Mathematik", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Nachhilfe Deutsch", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Filter zurücksetzen" }).click();
+    await page.getByLabel("Module durchsuchen").fill("rotes kreuz");
+    await expect(page.getByRole("link", { name: "Erste-Hilfe-Kurs (16 h)" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Nachhilfe Deutsch", exact: true })).toHaveCount(0);
+    await page.getByLabel("Module durchsuchen").fill("gibt es nicht");
+    await expect(page.getByText("Kein Modul gefunden")).toBeVisible();
+  });
+
+  test("Dauer und Datum über die Adresse", async ({ page }) => {
+    await login(page, STUDENT);
+    await page.goto("/module?dauer=jahr");
+    await expect(page.getByRole("link", { name: "Fußball-AG", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Nachhilfe Mathematik", exact: true })).toHaveCount(0);
+    await page.goto("/module?datum=1999-01-01");
+    await expect(page.getByText("Kein Modul gefunden")).toBeVisible();
+  });
+});
+
+test.describe("Zertifikate & Kurzbestätigung", () => {
+  test("listet Nachweise passend zu den besuchten Modulen und liefert PDFs @mobile", async ({ page }) => {
+    await login(page, STUDENT);
+    await page.getByRole("link", { name: /Zertifikate/ }).filter({ visible: true }).first().click();
+    await expect(page.getByRole("heading", { name: "Zertifikate & Kurzbestätigung" })).toBeVisible();
+    // Vorjahr: Erste-Hilfe-Kurs und Nachhilfe Mathematik abgeschlossen (≥ 80 %)
+    await expect(page.getByText("Zertifikat: Erste-Hilfe-Kurs (16 h)")).toBeVisible();
+    await expect(page.getByText("Teilnahmebestätigung: Erste-Hilfe-Kurs (16 h)")).toBeVisible();
+    await expect(page.getByText("Zertifikat: Nachhilfe Mathematik")).toBeVisible();
+    // Laufendes Schuljahr: Kurzbestätigungen für Fußball-AG und Nachhilfe Englisch, aber kein Zertifikat
+    await expect(page.getByText("Teilnahmebestätigung: Nachhilfe Englisch")).toBeVisible();
+    await expect(page.getByText("Zertifikat: Nachhilfe Englisch")).toHaveCount(0);
+    await expect(page.getByText("Stundenbestätigung Schuljahr Demo-Schuljahr")).toBeVisible();
+    // Module, die Sam nie besucht hat, tauchen nicht auf
+    await expect(page.getByText(/Erste Hilfe Grundkurs/)).toHaveCount(0);
+
+    for (const name of ["Zertifikat: Erste-Hilfe-Kurs (16 h) ansehen", "Teilnahmebestätigung: Nachhilfe Englisch herunterladen", "Stundenbestätigung Schuljahr Demo-Schuljahr ansehen"]) {
+      const href = await page.getByRole("link", { name }).getAttribute("href");
+      const res = await page.request.get(href!);
+      expect(res.status(), name).toBe(200);
+      expect(res.headers()["content-type"]).toBe("application/pdf");
+      expect(res.headers()["content-disposition"]).toMatch(name.endsWith("ansehen") ? /^inline/ : /^attachment/);
+    }
+  });
+
+  test("fremde Kurzbestätigung gibt es nicht", async ({ page }) => {
+    await login(page, GRADUATE);
+    const res = await page.request.get("/api/bestaetigung?modul=seed-module-vj-eh-kurs");
+    expect(res.status()).toBe(404);
+  });
+});
+
+test.describe("Klassen", () => {
+  test("Administration sieht Stunden zuerst je Klasse", async ({ page }) => {
+    await login(page, ADMIN);
+    await expect(page.getByRole("link", { name: "Nach Klassen" })).toBeVisible();
+    await page.getByRole("row", { name: /^3b/ }).getByRole("link", { name: "3b" }).click();
+    await expect(page).toHaveURL(/klasse=3b/);
+    await expect(page.getByRole("columnheader", { name: "Quote" })).toBeVisible();
+  });
+
+  test("Lehrperson trägt eine ganze Klasse ein", async ({ page }) => {
+    await login(page, TEACHER);
+    await page.goto("/module/seed-module-nh-mathe");
+    await page.getByText("+ Schüler eintragen").click();
+    await page.getByLabel("Klasse", { exact: true }).selectOption({ value: "4a" });
+    await page.getByRole("button", { name: "Klasse eintragen" }).click();
+    await expect(page.getByText(/Klasse 4a eingetragen/)).toBeVisible();
+    await expect(page.getByRole("cell", { name: /^Klasse 4a · \d+/ })).toBeVisible();
+  });
+});
+

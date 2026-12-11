@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, Download, Plus } from "lucide-react";
+import { BookOpen, Download, Plus, SearchX } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
-import { getYears, listModules, studentClashes, yearFromParam, type ModuleRow } from "@/lib/data";
+import { CATEGORY_LABELS } from "@/lib/categories";
+import { getYears, listModules, moduleSessionDays, studentClashes, yearFromParam, type ModuleRow } from "@/lib/data";
+import { filterModules, hasFilter, parseModuleFilter } from "@/lib/module-filter";
 import { REGISTRATION_LABELS, registrationStatus, semesterOf, type RegistrationStatus } from "@/lib/rules";
 import { todayInSchool } from "@/lib/time";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
@@ -17,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "./enroll-button";
+import { ModuleFilters } from "./module-filters";
 
 export const metadata: Metadata = { title: "Module" };
 
@@ -52,9 +55,11 @@ function StudentAction({ enrolled, status, m, clash }: { enrolled: boolean; stat
   return <EnrollButton moduleId={m.id} enrolled={false} disabled={m.enrolled >= m.maxParticipants} />;
 }
 
-export default async function ModulesPage({ searchParams }: { searchParams: Promise<{ jahr?: string; geloescht?: string }> }) {
+export default async function ModulesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser();
-  const { jahr, geloescht } = await searchParams;
+  const params = await searchParams;
+  const { jahr, geloescht } = params;
+  const filter = parseModuleFilter(params);
   const year = await yearFromParam(jahr);
   const isStudent = user.role === "STUDENT";
   const title = user.role === "TEACHER" ? "Meine Module" : isStudent ? "Module wählen" : "Module";
@@ -79,7 +84,16 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
     : new Set<string>();
   const clashes = isStudent ? await studentClashes(user.id, year.id) : new Map();
   const today = todayInSchool();
-  const visible = isStudent ? modules.filter((m) => m.endDate >= today) : modules;
+  const offered = isStudent ? modules.filter((m) => m.endDate >= today) : modules;
+  const visible = hasFilter(filter)
+    ? filterModules(offered, filter, filter.datum ? await moduleSessionDays(year.id) : new Map(), (day) => semesterOf(day, year))
+    : offered;
+  const teachers = new Map<string, string>();
+  for (const m of offered) {
+    teachers.set(m.teacherId, m.primaryTeacherName);
+    if (m.coTeacherId && m.coTeacherName) teachers.set(m.coTeacherId, m.coTeacherName);
+  }
+  const teacherOptions = [...teachers].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const current = semesterOf(today, year);
   const groups = ([1, 2] as const)
     .map((sem) => ({ sem, list: visible.filter((m) => semesterOf(m.startDate, year) === sem) }))
@@ -118,10 +132,15 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
       )}
       {isStudent && (
         <Alert tone="info" className="mb-4">
-          Deine Anmeldung gilt für ein Semester. Danach wählst du neu. Ziel im Schuljahr: {year.targetHours} Stunden.
+          Jedes Wahlmodul dauert mindestens ein Semester. Danach kannst du neu wählen. Ziel im Schuljahr: {year.targetHours} Stunden.
         </Alert>
       )}
-      {groups.length === 0 ? (
+      {offered.length > 0 && <ModuleFilters teachers={teacherOptions} counts={{ shown: visible.length, total: offered.length }} />}
+      {groups.length === 0 && offered.length > 0 ? (
+        <Card>
+          <EmptyState icon={SearchX} title="Kein Modul gefunden" description="Ändere die Suche oder setze die Filter zurück." />
+        </Card>
+      ) : groups.length === 0 ? (
         <Card>
           <EmptyState
             icon={BookOpen}
@@ -164,6 +183,9 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                               angemeldet
                             </Badge>
                           )}
+                          <Badge tone={m.category === "NACHHILFE" ? "primary" : "neutral"} className="ml-2 align-middle">
+                            {CATEGORY_LABELS[m.category]}
+                          </Badge>
                           <p className="text-xs text-muted-foreground">
                             {m.partner ? `${m.partner} · ` : ""}
                             {m.teacherName}

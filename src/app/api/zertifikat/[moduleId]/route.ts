@@ -3,12 +3,13 @@ import { getDb, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { renderCertificatePdf } from "@/lib/certificate-pdf";
 import { enrollmentStats, getModule } from "@/lib/data";
+import { pdfResponse } from "@/lib/pdf-response";
 import { formatDate, formatHours, fullName } from "@/lib/utils";
 
 /**
  * PDF-Zertifikat für ein erfolgreich abgeschlossenes Modul (Quote ≥ 80 %).
  * Wird bei jedem Abruf neu erzeugt, daher keine eigene Tabelle.
- * Schüler laden ihr eigenes; Administratoren mit ?schueler=<id> jedes.
+ * Schüler laden ihr eigenes; Administratoren mit ?schueler=<id> jedes. ?ansicht=1 zeigt es im Browser.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ moduleId: string }> }) {
   const user = await getCurrentUser();
@@ -38,12 +39,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ modu
     place: "",
     signerTitle: "Schulleitung",
   });
-  const filename = `Zertifikat-${mod.number}-${student.lastName}-${student.firstName}.pdf`.replace(/[^\w.-]+/g, "_");
-  return new Response(pdf as BodyInit, {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return pdfResponse(request, pdf, `Zertifikat-${mod.number}-${student.lastName}-${student.firstName}.pdf`);
 }

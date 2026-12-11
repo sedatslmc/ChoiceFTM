@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import type { Module, Schedule } from "@/db/schema";
+import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories";
 import { createModuleAction, updateModuleAction } from "@/server/module-actions";
 import { FormMessage } from "@/components/app/form-message";
 import { utcToZoned } from "@/lib/time";
@@ -47,6 +48,15 @@ export function ModuleForm({ module, teachers, canChooseTeacher, selfId }: { mod
           <Textarea id="description" name="description" rows={4} defaultValue={val("description", module?.description)} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Kategorie" htmlFor="category" error={e.category} hint="Hilft Schülern beim Filtern, z. B. nach Nachhilfe.">
+            <Select id="category" name="category" defaultValue={val("category", module?.category ?? "SONSTIGES")}>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {CATEGORY_LABELS[c]}
+                </option>
+              ))}
+            </Select>
+          </Field>
           {canChooseTeacher && (
             <Field label="Verantwortliche Lehrperson" htmlFor="teacherId" error={e.teacherId}>
               <Select id="teacherId" name="teacherId" defaultValue={val("teacherId", module?.teacherId)}>
