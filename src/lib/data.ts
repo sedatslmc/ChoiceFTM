@@ -5,7 +5,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { SchoolYear } from "@/db/schema";
 import {
-  insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight, weekStart,
+  insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight,
   withinParallelLimit, type Light, type ModuleSpan,
 } from "./rules";
 import { parseClasses } from "./classes";
@@ -351,24 +351,6 @@ export async function studentLimitBlocks(studentId: string, year: Pick<SchoolYea
   for (const [id, span] of spans)
     if (!enrolled.has(id) && !withinParallelLimit(booked, span, year.maxParallelModules)) blocked.add(id);
   return blocked;
-}
-
-// Stundenkonto ────────────────────────────────────────────────────────────────
-
-/** Besuchte Minuten eines Schülers je Woche (Montag JJJJ-MM-TT), aufsteigend. */
-export async function studentWeeklyMinutes(studentId: string, yearId: string): Promise<{ week: string; minutes: number }[]> {
-  const rows = await getDb().all<{ startsAt: number; minutes: number }>(sql`
-    SELECT s.starts_at AS startsAt, s.duration_minutes AS minutes
-    FROM attendances a
-    JOIN sessions s ON s.id = a.session_id
-    JOIN modules m ON m.id = s.module_id
-    WHERE a.student_id = ${studentId} AND a.present = 1 AND m.school_year_id = ${yearId}`);
-  const weeks = new Map<string, number>();
-  for (const r of rows) {
-    const week = weekStart(utcToZoned(new Date(r.startsAt)).day);
-    weeks.set(week, (weeks.get(week) ?? 0) + r.minutes);
-  }
-  return [...weeks].map(([week, minutes]) => ({ week, minutes })).sort((a, b) => a.week.localeCompare(b.week));
 }
 
 /** Gibt es für einen Termin des Moduls schon erfasste Anwesenheit? */

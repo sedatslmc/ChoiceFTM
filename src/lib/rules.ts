@@ -9,7 +9,7 @@
  *   Erfolgreich         = Modul abgeschlossen und Quote ≥ 80 %
  *   Anmeldung           = jederzeit, außer die Lehrperson setzt einen Zeitraum
  *   Termindauer         = Uhrzeit "bis" − Uhrzeit "von" (gespeichert in Minuten)
- *   Stundenkonto        = absolviert − Soll bis heute (kein festes Wochenpensum, Mehrstunden zählen weiter)
+ *   Stundenziel         = nur die Jahressumme zählt, kein Wochenpensum (Mehrstunden zählen automatisch mit)
  *   Anmeldelimit        = höchstens N mehrtägige Module gleichzeitig selbst buchen (eintägige Kurse frei)
  *   Überschneidung      = Selbstanmeldung gesperrt, wenn Termine mit einem gebuchten Modul kollidieren
  *
@@ -197,46 +197,6 @@ export function sessionsOverlap(
   b: { startsAt: number; durationMinutes: number },
 ): boolean {
   return a.startsAt < b.startsAt + b.durationMinutes * 60000 && b.startsAt < a.startsAt + a.durationMinutes * 60000;
-}
-
-// Stundenkonto ────────────────────────────────────────────────────────────────
-
-/**
- * Es gibt kein festes Wochenpensum: Das Jahresziel verteilt sich gleichmäßig über
- * das Schuljahr („Soll bis heute“). Wer an einem Tag mehr macht (z. B. 8 h
- * Erste-Hilfe-Kurs), hat ein Guthaben, das automatisch für die folgenden Wochen zählt.
- *
- *   Soll bis heute = Stundenziel × vergangene Tage ÷ Tage des Schuljahres
- *   Kontostand     = absolvierte Stunden − Soll bis heute (positiv = Guthaben)
- */
-const DAY_MS = 86400000;
-
-function dayIndex(day: string): number {
-  return Math.round(Date.parse(day) / DAY_MS);
-}
-
-/** Durchschnittliches Wochenpensum in Minuten (Stundenziel ÷ Wochen des Schuljahres). */
-export function weeklyTargetMinutes(year: { startDate: string; endDate: string; targetHours: number }): number {
-  const days = Math.max(1, dayIndex(year.endDate) - dayIndex(year.startDate) + 1);
-  return Math.round((year.targetHours * 60 * 7) / days);
-}
-
-/** Soll bis einschließlich `today` in Minuten (0 vor Beginn, volles Ziel nach Ende). */
-export function expectedMinutes(year: { startDate: string; endDate: string; targetHours: number }, today: string): number {
-  const total = dayIndex(year.endDate) - dayIndex(year.startDate) + 1;
-  const elapsed = Math.min(total, Math.max(0, dayIndex(today) - dayIndex(year.startDate) + 1));
-  return Math.round((year.targetHours * 60 * elapsed) / Math.max(1, total));
-}
-
-/** Kontostand in Minuten: positiv = Guthaben (vorgearbeitet), negativ = Rückstand. */
-export function hourBalance(completedMinutes: number, expected: number): number {
-  return completedMinutes - expected;
-}
-
-/** Montag der Woche eines Kalendertages (JJJJ-MM-TT). */
-export function weekStart(day: string): string {
-  const weekday = (new Date(Date.parse(day)).getUTCDay() + 6) % 7; // 0 = Montag
-  return addDays(day, -weekday);
 }
 
 // Anmeldelimit ────────────────────────────────────────────────────────────────

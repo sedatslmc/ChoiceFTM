@@ -3,7 +3,7 @@ import {
   minutesBetween,
   canEnroll, canWithdraw, checkSeat, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
   planSessions, quota, registrationStatus, semester2Start, semesterOf, sessionsOverlap, trafficLight,
-  expectedMinutes, hourBalance, isOneDay, maxParallel, weeklyTargetMinutes, weekStart, withinParallelLimit,
+  isOneDay, maxParallel, withinParallelLimit,
 } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 
@@ -130,30 +130,6 @@ describe("Zeitüberschneidung", () => {
     expect(sessionsOverlap({ startsAt: at(14), durationMinutes: 90 }, { startsAt: at(13, 30), durationMinutes: 90 })).toBe(true);
     expect(sessionsOverlap({ startsAt: at(14), durationMinutes: 60 }, { startsAt: at(15), durationMinutes: 60 })).toBe(false);
     expect(sessionsOverlap({ startsAt: at(14), durationMinutes: 120 }, { startsAt: at(14, 30), durationMinutes: 15 })).toBe(true);
-  });
-});
-
-describe("Stundenkonto", () => {
-  const year = { startDate: "2026-09-07", endDate: "2027-07-04", targetHours: 175 };
-  it("verteilt das Jahresziel gleichmäßig (Soll bis heute)", () => {
-    expect(expectedMinutes(year, "2026-09-01")).toBe(0);
-    expect(expectedMinutes(year, "2027-07-04")).toBe(175 * 60);
-    expect(expectedMinutes(year, "2028-01-01")).toBe(175 * 60);
-    expect(weeklyTargetMinutes(year)).toBeGreaterThan(3.5 * 60);
-    expect(weeklyTargetMinutes(year)).toBeLessThan(4.5 * 60);
-  });
-  it("Mehrstunden (z. B. 8 h Erste-Hilfe-Kurs) bleiben als Guthaben für die Folgewochen", () => {
-    const after1Week = expectedMinutes(year, "2026-09-13");
-    expect(hourBalance(8 * 60, after1Week)).toBeGreaterThan(3 * 60);
-    // in der Folgewoche ohne Stunden: Guthaben schrumpft, ist aber noch da
-    expect(hourBalance(8 * 60, expectedMinutes(year, "2026-09-17"))).toBeGreaterThan(0);
-    // nach zwei Wochen ist es aufgebraucht (≈ 4 h pro Woche)
-    expect(Math.abs(hourBalance(8 * 60, expectedMinutes(year, "2026-09-20")))).toBeLessThan(60);
-  });
-  it("Wochenbeginn ist Montag", () => {
-    expect(weekStart("2026-12-11")).toBe("2026-12-07");
-    expect(weekStart("2026-12-07")).toBe("2026-12-07");
-    expect(weekStart("2026-12-13")).toBe("2026-12-07");
   });
 });
 

@@ -160,11 +160,7 @@ test.describe("Schüler", () => {
     await expect(page.getByRole("row", { name: /Schulchor/ }).getByRole("button", { name: "Anmelden" })).toHaveCount(0);
   });
 
-  test("sieht sein Stundenkonto; das Anmeldelimit sperrt zu viele gleichzeitige Module", async ({ page }) => {
-    await login(page, STUDENT);
-    await expect(page.getByText("Stundenkonto:")).toBeVisible();
-    await expect(page.getByText(/Soll bis heute: \d+ h/)).toBeVisible();
-
+  test("das Anmeldelimit sperrt zu viele gleichzeitige Module", async ({ page }) => {
     // Administration senkt das Limit auf 1 gleichzeitiges Modul
     const setLimit = async (n: number) => {
       await login(page, ADMIN);
