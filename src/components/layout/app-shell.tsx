@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Logo } from "./logo";
-import { EdgeMenu } from "./edge-menu";
 import { SiteFooter } from "./site-footer";
 import { ThemeToggle } from "./theme-toggle";
 import { HelpButton, Tutorial } from "./tutorial";
@@ -141,12 +140,10 @@ function BottomBar({ role }: { role: Role }) {
 export function AppShell({
   user,
   live,
-  presenter,
   children,
 }: {
   user: ShellUser;
   live?: { title: string };
-  presenter?: { active: boolean };
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -180,7 +177,7 @@ export function AppShell({
         <SiteFooter className="mt-12 border-t border-foreground/[0.06] pt-5" />
       </main>
       <BottomBar role={user.role} />
-      <EdgeMenu user={user} presenter={presenter} />
+      <Tutorial role={user.role} email={user.email} />
     </div>
   );
 }

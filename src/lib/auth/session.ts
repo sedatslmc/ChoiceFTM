@@ -46,7 +46,7 @@ export const getRealUser = cache(async (): Promise<SessionUser | null> => {
   if (!userId) return null;
   await ensureSchema();
   const user = await getDb().query.users.findFirst({ where: eq(schema.users.id, userId) });
-  if (!user || !user.active || !user.emailVerified || !(await verifyLogin(value, user.loginKey))) return null;
+  if (!user || !user.active || !(await verifyLogin(value, user.loginKey))) return null;
   return pick(user);
 });
 

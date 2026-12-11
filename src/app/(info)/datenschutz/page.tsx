@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <li>Passwort: nur als nicht umkehrbarer Hash (PBKDF2), nie im Klartext.</li>
         <li>Wahlmodule: deine Anmeldungen, die erfasste Anwesenheit je Termin und daraus berechnete Stunden.</li>
         <li>Sicherheit: Anzahl fehlgeschlagener Anmeldeversuche und eine zeitweise Sperre nach zu vielen Fehlversuchen.</li>
-        <li>Bestätigungscodes per E-Mail (Registrierung, Passwort vergessen): nur als Hash, höchstens 15 Minuten gültig.</li>
+        <li>Codes zum Zurücksetzen des Passworts per E-Mail: nur als Hash, höchstens 15 Minuten gültig.</li>
       </ul>
 
       <h2>Zweck und Rechtsgrundlage</h2>
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
       <h2>Hosting und Dienstleister</h2>
       <p>
         ChoiceFTM läuft bei Cloudflare (Cloudflare Workers und Datenbank D1, Speicherort der Datenbank in der EU). Für den
-        Versand von Bestätigungscodes per E-Mail wird, falls eingerichtet, der Dienst Resend genutzt. Beide verarbeiten die
+        Versand von Codes zum Zurücksetzen des Passworts und von Absagen per E-Mail wird, falls eingerichtet, der Dienst Resend genutzt. Beide verarbeiten die
         Daten nur in unserem Auftrag.
       </p>
 

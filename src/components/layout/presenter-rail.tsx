@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { PRESENTER_EVENT } from "@/lib/presenter-event";
 import { utcToZoned, zonedToUtc } from "@/lib/time";
 import { setClockAction, setPresenterAction, viewAsAction } from "@/server/presenter-actions";
 import { Avatar } from "@/components/ui/avatar";
@@ -68,12 +67,12 @@ function describeOffset(ms: number): string {
 }
 
 /**
- * Präsentationsmodus: schmaler Glas-Strich am rechten Bildschirmrand. Fährt die Maus
+ * Tools: schmaler Glas-Strich am rechten Bildschirmrand. Fährt die Maus
  * an den rechten Rand (oder tippt man den Strich an), klappt ein kleines Menü auf:
  * Ansicht wechseln (Admin / Lehrer / Schüler) und Demo-Uhr verstellen.
  * Tastatur: Alt + P öffnet und schließt, Esc schließt.
  */
-export function PresenterRail({ data, integrated = false }: { data: PresenterData; integrated?: boolean }) {
+export function PresenterRail({ data }: { data: PresenterData }) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -150,13 +149,6 @@ export function PresenterRail({ data, integrated = false }: { data: PresenterDat
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // Am Desktop öffnet das Schnellmenü am rechten Rand den Präsentationsmodus.
-  useEffect(() => {
-    const onOpen = () => show();
-    window.addEventListener(PRESENTER_EVENT, onOpen);
-    return () => window.removeEventListener(PRESENTER_EVENT, onOpen);
-  }, [show]);
-
   const run = (key: string, fn: () => Promise<unknown>, after?: () => void) => {
     setBusy(key);
     setError(null);
@@ -211,13 +203,13 @@ export function PresenterRail({ data, integrated = false }: { data: PresenterDat
         aria-hidden
         onMouseEnter={show}
         onMouseLeave={hideSoon}
-        className={cn("fixed inset-y-0 right-0 z-[60] w-3.5", integrated && "sm:hidden")}
+        className="fixed inset-y-0 right-0 z-[60] w-3.5"
       />
       {/* Sichtbarer Glas-Strich */}
       <button
         type="button"
         data-presenter-edge
-        aria-label="Präsentationsmodus öffnen"
+        aria-label="Tools öffnen"
         aria-expanded={open}
         onMouseEnter={show}
         onMouseLeave={hideSoon}
@@ -225,7 +217,6 @@ export function PresenterRail({ data, integrated = false }: { data: PresenterDat
         className={cn(
           "group fixed right-0 top-1/2 z-[61] flex h-36 w-6 -translate-y-1/2 items-center justify-end pr-[5px] outline-none transition-opacity duration-300",
           open && "pointer-events-none opacity-0",
-          integrated && "sm:hidden",
         )}
       >
         <span
@@ -238,7 +229,7 @@ export function PresenterRail({ data, integrated = false }: { data: PresenterDat
       <div
         ref={panel}
         role="dialog"
-        aria-label="Präsentationsmodus"
+        aria-label="Tools"
         aria-hidden={!open}
         inert={!open}
         onMouseEnter={show}
@@ -256,17 +247,17 @@ export function PresenterRail({ data, integrated = false }: { data: PresenterDat
               <MonitorPlay className="size-[17px]" strokeWidth={2.2} />
             </span>
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="text-[0.9375rem] font-semibold tracking-[-0.01em]">Präsentation</p>
+              <p className="text-[0.9375rem] font-semibold tracking-[-0.01em]">Tools</p>
               <p className="text-[0.6875rem] text-muted-foreground">Nur für dich sichtbar · Alt + P</p>
             </div>
             <button
               type="button"
-              title="Präsentationsmodus ausschalten (wieder einschalten unter Mein Profil)"
+              title="Tools ausblenden (wieder einblenden unter Mein Profil)"
               onClick={() => run("hide", () => setPresenterAction(false))}
               className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground"
             >
               {busy === "hide" ? <Loader2 className="size-4 animate-spin" /> : <EyeOff className="size-4" />}
-              <span className="sr-only">Ausschalten</span>
+              <span className="sr-only">Ausblenden</span>
             </button>
           </div>
 

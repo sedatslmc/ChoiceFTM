@@ -54,14 +54,8 @@ export async function loginAction(_: ActionState, formData: FormData): Promise<A
   }
   if (!user.active) return { message: "Dieses Konto ist deaktiviert. Bitte wende dich an die Administration." };
 
-  if (!user.emailVerified) {
-    if (mailEnabled()) {
-      await issueCode(user, "VERIFY");
-      redirect(`/registrieren/bestaetigen?email=${encodeURIComponent(user.email)}`);
-    }
-    // Mailversand inzwischen abgeschaltet: Konto nicht dauerhaft aussperren.
-    await db.update(schema.users).set({ emailVerified: true }).where(eq(schema.users.id, user.id));
-  }
+  // Früher angelegte, unbestätigte Konten (E-Mail-Bestätigung gibt es nicht mehr) freischalten.
+  if (!user.emailVerified) await db.update(schema.users).set({ emailVerified: true }).where(eq(schema.users.id, user.id));
 
   if (user.failedLogins || user.lockedUntil)
     await db.update(schema.users).set({ failedLogins: 0, lockedUntil: null }).where(eq(schema.users.id, user.id));
@@ -90,7 +84,7 @@ type CodeUser = Pick<User, "id" | "email" | "firstName" | "codeSentAt">;
  * Erzeugt einen neuen Code, speichert seinen Hash und verschickt ihn.
  * Höchstens ein Code pro Minute und Konto (Schutz vor Mail-Flut).
  */
-async function issueCode(user: CodeUser, purpose: "VERIFY" | "RESET"): Promise<"sent" | "wait" | "failed"> {
+async function issueCode(user: CodeUser, purpose: "RESET"): Promise<"sent" | "wait" | "failed"> {
   const now = Date.now();
   if (user.codeSentAt && now - user.codeSentAt < CODE_RESEND_MS) return "wait";
   const code = generateCode();
@@ -98,20 +92,15 @@ async function issueCode(user: CodeUser, purpose: "VERIFY" | "RESET"): Promise<"
     .update(schema.users)
     .set({ codeHash: await hashCode(user.id, code), codePurpose: purpose, codeExpires: now + CODE_TTL_MS, codeAttempts: 0, codeSentAt: now })
     .where(eq(schema.users.id, user.id));
-  const verify = purpose === "VERIFY";
   const ok = await sendMail({
     to: user.email,
-    subject: verify ? `${code} ist dein ChoiceFTM-Bestätigungscode` : `${code} ist dein Code zum Zurücksetzen des Passworts`,
+    subject: `${code} ist dein Code zum Zurücksetzen des Passworts`,
     text: [
       `Hallo ${user.firstName},`,
-      verify
-        ? "bitte bestätige deine Schul-E-Mail-Adresse mit diesem Code:"
-        : "mit diesem Code kannst du ein neues Passwort für ChoiceFTM festlegen:",
+      "mit diesem Code kannst du ein neues Passwort für ChoiceFTM festlegen:",
       code,
       "Der Code ist 15 Minuten gültig.",
-      verify
-        ? "Wenn du dich nicht bei ChoiceFTM registriert hast, kannst du diese Mail ignorieren. Ohne den Code wird kein Konto aktiviert."
-        : "Wenn du das nicht angefordert hast, kannst du diese Mail ignorieren. Dein Passwort bleibt unverändert.",
+      "Wenn du das nicht angefordert hast, kannst du diese Mail ignorieren. Dein Passwort bleibt unverändert.",
     ].join("\n\n"),
   });
   return ok ? "sent" : "failed";
@@ -122,37 +111,6 @@ async function countFailedAttempt(userId: string, attempts: number) {
 }
 
 const clearCode = { codeHash: null, codePurpose: null, codeExpires: null, codeAttempts: 0 } as const;
-
-/** Registrierung abschließen: Code aus der Mail eingeben. */
-export async function verifyEmailAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = z.object({ email: emailSchema, code: z.string().trim().min(1, "Bitte den Code eingeben.") }).safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
-  await ensureSchema();
-  const db = getDb();
-  const user = await db.query.users.findFirst({ where: eq(schema.users.email, parsed.data.email) });
-  if (!user || user.emailVerified) return { message: CODE_MESSAGES.none, values: formValues(formData) };
-  const result = await checkCode(user.id, user, "VERIFY", parsed.data.code);
-  if (result !== "ok") {
-    if (result === "wrong") await countFailedAttempt(user.id, user.codeAttempts);
-    return { errors: { code: CODE_MESSAGES[result] }, values: formValues(formData) };
-  }
-  const [fresh] = await db.update(schema.users).set({ ...clearCode, emailVerified: true }).where(eq(schema.users.id, user.id)).returning();
-  await startLogin(fresh!);
-  redirect("/dashboard?willkommen=1");
-}
-
-/** Neuen Bestätigungscode anfordern. */
-export async function resendVerifyCodeAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const email = emailSchema.safeParse(formData.get("email"));
-  if (!email.success) return { message: "Bitte eine gültige E-Mail-Adresse angeben." };
-  await ensureSchema();
-  const user = await getDb().query.users.findFirst({ where: eq(schema.users.email, email.data) });
-  if (!user || user.emailVerified || !mailEnabled()) return { ok: true, message: "Falls ein Konto auf Bestätigung wartet, ist ein neuer Code unterwegs." };
-  const r = await issueCode(user, "VERIFY");
-  if (r === "wait") return { message: "Bitte warte eine Minute, bevor du einen neuen Code anforderst." };
-  if (r === "failed") return { message: "Die Mail konnte nicht verschickt werden. Bitte versuche es später erneut." };
-  return { ok: true, message: "Neuer Code verschickt. Schau auch im Spam-Ordner nach." };
-}
 
 /** Passwort vergessen, Schritt 1: Code an die Adresse schicken (gleiche Antwort, ob es das Konto gibt oder nicht). */
 export async function requestPasswordResetAction(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -284,28 +242,13 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
   void _c;
   if (!(await registrationClasses()).includes(data.className))
     return { errors: { className: "Bitte deine Klasse aus der Liste wählen." }, values: formValues(formData) };
-  const withMail = mailEnabled();
-  const existing = await db.query.users.findFirst({ where: eq(schema.users.email, data.email) });
-  // Ein noch nicht bestätigtes Konto darf neu registriert werden: So kann niemand eine
-  // fremde Adresse blockieren, indem er sie zuerst registriert.
-  if (existing && (existing.emailVerified || existing.role !== "STUDENT"))
-    return { errors: { email: "Für diese Adresse gibt es schon ein Konto. Bitte melde dich an." }, values: formValues(formData) };
-
-  const values = { ...data, role: "STUDENT" as const, passwordHash: await hashPassword(password), emailVerified: !withMail };
-  const [user] = existing
-    ? await db
-        .update(schema.users)
-        .set({ ...values, loginKey: crypto.randomUUID() })
-        .where(eq(schema.users.id, existing.id))
-        .returning()
-    : await db.insert(schema.users).values(values).onConflictDoNothing().returning();
+  const [user] = await db
+    .insert(schema.users)
+    .values({ ...data, role: "STUDENT", passwordHash: await hashPassword(password), emailVerified: true })
+    .onConflictDoNothing()
+    .returning();
   if (!user) return { errors: { email: "Für diese Adresse gibt es schon ein Konto. Bitte melde dich an." }, values: formValues(formData) };
 
-  if (withMail) {
-    const r = await issueCode(user, "VERIFY");
-    if (r === "failed") return { message: "Die Bestätigungsmail konnte nicht verschickt werden. Bitte versuche es später erneut.", values: formValues(formData) };
-    redirect(`/registrieren/bestaetigen?email=${encodeURIComponent(user.email)}`);
-  }
   await startLogin(user);
   redirect("/dashboard");
 }

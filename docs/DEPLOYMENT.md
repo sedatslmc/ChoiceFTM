@@ -41,7 +41,7 @@ Passwort vergessen: Mit eingerichtetem Mailversand (siehe unten) setzen Schüler
 
 ## E-Mail-Versand (optional, kostenlos)
 
-Mit Mailversand bestätigen Schüler bei der Registrierung ihre Schul-E-Mail mit einem sechsstelligen Code (so kann sich niemand unter fremdem Namen anmelden), „Passwort vergessen“ funktioniert und angemeldete Schüler bekommen eine Mail, wenn ein kommender Termin oder ein Modul abgesagt wird. Ohne Mailversand läuft alles wie bisher; die Admin-Übersicht weist darauf hin.
+Mit Mailversand funktioniert „Passwort vergessen“ und angemeldete Schüler bekommen eine Mail, wenn ein kommender Termin oder ein Modul abgesagt wird. Ohne Mailversand läuft alles wie bisher. Eine E-Mail-Bestätigung bei der Registrierung gibt es bewusst nicht.
 
 1. Konto bei [Resend](https://resend.com) anlegen (kostenlos bis 3 000 Mails im Monat, 100 pro Tag).
 2. Unter *Domains* eine eigene Domain hinzufügen und die angezeigten DNS-Einträge setzen. Ohne eigene Domain verschickt Resend nur an die eigene Adresse.
