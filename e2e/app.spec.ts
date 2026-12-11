@@ -310,7 +310,7 @@ test.describe("Präsentationsmodus", () => {
     await login(page, ADMIN);
     const panel = page.getByRole("dialog", { name: "Präsentationsmodus" });
     const menu = page.getByRole("dialog", { name: "Schnellmenü" });
-    await page.getByRole("button", { name: "Schnellmenü öffnen" }).click();
+    await page.getByRole("button", { name: "Schnellmenü öffnen" }).hover();
     await menu.getByRole("button", { name: "Präsentationsmodus" }).click();
     await expect(menu).toBeHidden();
     await expect(panel).toBeVisible();
@@ -326,7 +326,7 @@ test.describe("Präsentationsmodus", () => {
 
   test("ist für andere Rollen nicht vorhanden", async ({ page }) => {
     await login(page, TEACHER);
-    await page.getByRole("button", { name: "Schnellmenü öffnen" }).click();
+    await page.getByRole("button", { name: "Schnellmenü öffnen" }).hover();
     await expect(page.getByRole("dialog", { name: "Schnellmenü" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Präsentationsmodus" })).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "Präsentationsmodus" })).toHaveCount(0);

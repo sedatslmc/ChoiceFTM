@@ -101,7 +101,7 @@ export function EdgeMenu({ user, presenter }: { user: MenuUser; presenter?: { ac
         aria-expanded={open}
         aria-controls="edge-menu"
         onMouseEnter={show}
-        onClick={() => setOpen((o) => !o)}
+        onClick={show}
         className={cn("edge-handle fixed right-3 top-1/2 z-40 -translate-y-1/2", open && "edge-handle-open")}
       >
         <span className="edge-handle-line" data-active={presenter?.active || undefined} />
