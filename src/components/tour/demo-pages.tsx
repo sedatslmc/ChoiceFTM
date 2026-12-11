@@ -125,7 +125,7 @@ function PageTitle({ title, description, actions }: { title: string; description
   );
 }
 
-/** Kopfzeile und Handy-Leiste wie in der echten App, mit Hinweis „Demo“. */
+/** Kopfzeile und Handy-Leiste wie in der echten App, mit Hinweis „Einführung“. */
 export function DemoShell({ user, s, set, onExit, children }: PageProps & { onExit: () => void; children: React.ReactNode }) {
   const items = NAVIGATION[user.role];
   const active = s.page === "detail" ? "modules" : s.page;
@@ -162,8 +162,8 @@ export function DemoShell({ user, s, set, onExit, children }: PageProps & { onEx
               </ul>
             )}
             <div className="ml-auto flex items-center gap-1">
-              <Badge tone="warning" className="mr-1">
-                Demo<span className="hidden md:inline"> · nichts wird gespeichert</span>
+              <Badge tone="primary" className="mr-1">
+                Einführung
               </Badge>
               <span className="hidden size-10 items-center justify-center text-muted-foreground sm:flex">
                 <CircleHelp className="size-4" />
@@ -174,7 +174,7 @@ export function DemoShell({ user, s, set, onExit, children }: PageProps & { onEx
               <button
                 type="button"
                 onClick={onExit}
-                aria-label="Demo verlassen"
+                aria-label="Einführung schließen"
                 className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/[0.06]"
               >
                 <X className="size-4" />
@@ -237,7 +237,7 @@ function StudentDashboard({ s, user }: PageProps) {
   const booked = mine.reduce((sum, m) => sum + m.hours, 0);
   return (
     <>
-      <p className="type-eyebrow text-muted-foreground">Beispiel-Schuljahr</p>
+      <p className="type-eyebrow text-muted-foreground">Schuljahr 2026/27</p>
       <h1 className="type-display mb-6 mt-1 text-[1.75rem] sm:text-[2.125rem]">Hallo {user.firstName}</h1>
       <Alert tone="info" className="mb-6">
         Du hast Module für {booked} h gebucht. Bis zum Jahresziel von 175 h fehlen dir noch {175 - booked} h.
@@ -323,7 +323,7 @@ function StudentModules({ s, set }: PageProps) {
   const chips: (Category | null)[] = [null, "NACHHILFE", "GESUNDHEIT", "SPORT", "KREATIV", "TECHNIK", "SPRACHEN"];
   return (
     <>
-      <PageTitle title="Module wählen" description="Beispiel-Schuljahr · gerade 1. Semester" />
+      <PageTitle title="Module wählen" description="Schuljahr 2026/27 · gerade 1. Semester" />
       <Card className="mb-6 p-4 sm:p-5">
         <label className="flex h-11 items-center gap-2 rounded-[14px] bg-foreground/[0.05] px-3.5 text-sm">
           <Search className="size-4 text-muted-foreground" aria-hidden />
@@ -355,7 +355,7 @@ function StudentModules({ s, set }: PageProps) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            1. und 2. Semester <Badge tone="primary">Beispiel</Badge>
+            1. Semester <Badge tone="primary">aktuell</Badge>
           </CardTitle>
         </CardHeader>
         <Table>
@@ -441,7 +441,7 @@ function ModuleDetail({ s, set }: PageProps) {
       />
       {s.enrolled && (
         <Alert tone="success" className="mb-6">
-          Du bist angemeldet. (In der Demo wird nichts gespeichert.)
+          Du bist angemeldet.
         </Alert>
       )}
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
@@ -505,7 +505,7 @@ function Certificates({ s, set, user }: PageProps) {
       </Alert>
       <Card>
         <CardHeader>
-          <CardTitle>Beispiel-Schuljahr</CardTitle>
+          <CardTitle>Schuljahr 2026/27</CardTitle>
           <CardDescription>30 h von 175 h besucht</CardDescription>
         </CardHeader>
         <ul className="divide-y divide-foreground/[0.06] border-t border-foreground/[0.06]">
@@ -572,7 +572,7 @@ function CertificatePreview({ name, onClose }: { name: string; onClose: () => vo
                   ["Zeitraum", "27.04.2026 – 01.08.2026"],
                   ["Betreuung", "Rotes Kreuz"],
                   ["Umfang", "16 Stunden"],
-                  ["Zertifikatsnummer", "FTM-DEMO-0001"],
+                  ["Zertifikatsnummer", "FTM-2026-0001"],
                 ].map(([k, v]) => (
                   <div key={k} className="contents">
                     <dt className={muted}>{k}</dt>
@@ -590,7 +590,7 @@ function CertificatePreview({ name, onClose }: { name: string; onClose: () => vo
                   <p className={cn("mt-0.5 border-t border-[#6b7280] pt-0.5", muted)}>Schulleitung</p>
                 </div>
               </div>
-              <p className={cn("pb-3 text-[0.45rem]", muted)}>Ausgestellt mit ChoiceFTM · Beispiel</p>
+              <p className={cn("pb-3 text-[0.45rem]", muted)}>Ausgestellt mit ChoiceFTM</p>
             </div>
           </div>
         </div>
@@ -609,7 +609,7 @@ function TeacherDashboard({ s, set, user }: PageProps) {
     <>
       <PageTitle
         title={`Hallo ${user.firstName}`}
-        description="Beispiel-Schuljahr"
+        description="Schuljahr 2026/27"
         actions={
           <Button data-tour="new-module" tabIndex={-1}>
             <Plus /> Neues Modul
@@ -671,7 +671,7 @@ function TeacherDashboard({ s, set, user }: PageProps) {
               <Button data-tour="save-attendance" disabled={marked === 0} onClick={() => set({ saved: true })}>
                 <ClipboardCheck /> Anwesenheit speichern
               </Button>
-              {s.saved && <span className="text-sm text-success">Gespeichert: {present} anwesend. (Demo, nicht wirklich gespeichert)</span>}
+              {s.saved && <span className="text-sm text-success">Gespeichert: {present} anwesend.</span>}
             </div>
           </div>
           <div className="border-t border-foreground/[0.06] p-5 sm:p-6 lg:border-l lg:border-t-0" data-tour="overview">
@@ -721,7 +721,7 @@ function AdminDashboard({ user }: PageProps) {
   ] as const;
   return (
     <>
-      <PageTitle title={`Hallo ${user.firstName}`} description="Übersicht · Beispiel-Schuljahr" />
+      <PageTitle title={`Hallo ${user.firstName}`} description="Übersicht · Schuljahr 2026/27" />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         {[
           ["Schüler", "100", UserRound],
@@ -773,7 +773,7 @@ function AdminModules() {
     <>
       <PageTitle
         title="Module"
-        description="Beispiel-Schuljahr"
+        description="Schuljahr 2026/27"
         actions={
           <>
             <Button variant="secondary" tabIndex={-1}>
