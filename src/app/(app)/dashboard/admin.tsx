@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Alert } from "@/components/ui/alert";
+import { mailEnabled } from "@/lib/mail";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { schoolToday } from "@/lib/clock";
 
@@ -86,6 +88,14 @@ export async function AdminDashboard({
           </>
         }
       />
+
+      {!mailEnabled() && (
+        <Alert tone="warning" className="mb-6">
+          E-Mail-Versand ist nicht eingerichtet: Selbst registrierte Schüler werden nicht per Code bestätigt, „Passwort vergessen“
+          und Terminabsagen per Mail sind aus. Dafür in Cloudflare die Variablen RESEND_API_KEY und MAIL_FROM setzen (siehe
+          docs/DEPLOYMENT.md).
+        </Alert>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Schüler" value={n("STUDENT")} hint={`${n("TEACHER")} Lehrpersonen`} />

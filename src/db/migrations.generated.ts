@@ -23,5 +23,7 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0005_anmeldelimit.sql",
     "sql": "ALTER TABLE `school_years` ADD `max_parallel_modules` integer DEFAULT 4 NOT NULL;"
+    "name": "0005_email_codes.sql",
+    "sql": "ALTER TABLE `users` ADD `email_verified` integer DEFAULT true NOT NULL;--> statement-breakpoint\nALTER TABLE `users` ADD `code_hash` text;--> statement-breakpoint\nALTER TABLE `users` ADD `code_purpose` text;--> statement-breakpoint\nALTER TABLE `users` ADD `code_expires` integer;--> statement-breakpoint\nALTER TABLE `users` ADD `code_attempts` integer DEFAULT 0 NOT NULL;--> statement-breakpoint\nALTER TABLE `users` ADD `code_sent_at` integer;"
   }
 ];

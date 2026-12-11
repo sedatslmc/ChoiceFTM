@@ -226,15 +226,17 @@ export default async function ModulePage({
                                   <ClipboardCheck /> Erfassen
                                 </Link>
                               )}
-                              <ActionButton
-                                size="sm"
-                                variant="ghost"
-                                aria-label="Termin löschen"
-                                confirm="Löschen?"
-                                action={deleteSessionAction.bind(null, s.id)}
-                              >
-                                <Trash2 />
-                              </ActionButton>
+                              {s.recorded === 0 && (
+                                <ActionButton
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label="Termin löschen"
+                                  confirm="Löschen?"
+                                  action={deleteSessionAction.bind(null, s.id)}
+                                >
+                                  <Trash2 />
+                                </ActionButton>
+                              )}
                             </span>
                           </TD>
                         )}

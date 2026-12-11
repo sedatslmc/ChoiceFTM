@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "dfe6247f-4e8c-4cd7-b25f-ea5dfd6466ea",
+  "id": "d10baf26-e5e5-4c2b-9743-656e321772b5",
   "prevId": "b5efa342-5e17-431c-855a-f46b516e6dd9",
   "tables": {
     "attendances": {
@@ -426,14 +426,6 @@
           "autoincrement": false,
           "default": 175
         },
-        "max_parallel_modules": {
-          "name": "max_parallel_modules",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 4
-        },
         "semester2_start": {
           "name": "semester2_start",
           "type": "text",
@@ -613,6 +605,50 @@
           "notNull": true,
           "autoincrement": false,
           "default": true
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "code_hash": {
+          "name": "code_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "code_purpose": {
+          "name": "code_purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "code_expires": {
+          "name": "code_expires",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "code_attempts": {
+          "name": "code_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "code_sent_at": {
+          "name": "code_sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "created_at": {
           "name": "created_at",

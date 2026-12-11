@@ -144,7 +144,7 @@ test.describe("Lehrperson", () => {
 test.describe("Schüler", () => {
   test("meldet sich an und wieder ab; volle Module sind gesperrt @mobile", async ({ page }) => {
     await login(page, STUDENT);
-    await expect(page.getByText(/Deine Stunden im Schuljahr/)).toBeVisible();
+    await expect(page.getByText(/Besuchte Stunden im Schuljahr/)).toBeVisible();
     await page.goto("/module");
     const row = page.getByRole("row", { name: /Robotik/ });
     await row.getByRole("button", { name: "Anmelden" }).click();
@@ -279,11 +279,66 @@ test.describe("Klassen", () => {
 });
 
 
+test.describe("Verbesserungen Dezember", () => {
+  test("Datenschutz, Impressum und Credits sind ohne Anmeldung erreichbar", async ({ page }) => {
+    for (const [path, heading] of [["/datenschutz", "Datenschutzerklärung"], ["/impressum", "Impressum"], ["/ueber", "ChoiceFTM"]] as const) {
+      await page.goto(path);
+      await expect(page).toHaveURL(new RegExp(path));
+      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    }
+    await expect(page.getByText("Sedat Sallamaci").first()).toBeVisible();
+    await page.goto("/login");
+    await expect(page.getByText("Robin Altersberger · Joshua Matt", { exact: false })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Passwort vergessen?" })).toBeVisible();
+  });
+
+  test("Seitenmenü rechts klappt beim Heranfahren auf", async ({ page, isMobile }) => {
+    test.skip(isMobile, "nur Desktop");
+    await login(page, ADMIN);
+    const menu = page.getByRole("dialog", { name: "Schnellmenü" });
+    await expect(menu).toBeHidden();
+    await page.getByRole("button", { name: "Schnellmenü öffnen" }).hover();
+    await expect(menu).toBeVisible();
+    await menu.getByRole("link", { name: "Personen" }).click();
+    await expect(page).toHaveURL(/\/benutzer/);
+    await expect(menu).toBeHidden();
+  });
+
+  test("Termine mit erfasster Anwesenheit lassen sich nicht löschen", async ({ page }) => {
+    await login(page, TEACHER);
+    await page.goto("/module/seed-module-fussball/bearbeiten");
+    await expect(page.getByText(/kann es nicht mehr gelöscht werden/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Modul löschen/ })).toHaveCount(0);
+  });
+
+  test("Abmelden auf allen Geräten", async ({ browser }) => {
+    const a = await browser.newContext();
+    const b = await browser.newContext();
+    const pa = await a.newPage();
+    const pb = await b.newPage();
+    await login(pa, GRADUATE);
+    await login(pb, GRADUATE);
+    await pa.goto("/profil");
+    await pa.getByRole("button", { name: "Überall abmelden" }).click();
+    await expect(pa).toHaveURL(/abgemeldet=1/);
+    await pb.goto("/profil");
+    await expect(pb).toHaveURL(/\/login/);
+    // wieder anmelden, damit spätere Tests das Konto normal nutzen können
+    await login(pa, GRADUATE);
+    await a.close();
+    await b.close();
+  });
+});
+
 test.describe("Präsentationsmodus", () => {
-  test("Admin wechselt per Randleiste die Ansicht und stellt die Demo-Uhr", async ({ page }) => {
+  test("Admin wechselt per Schnellmenü die Ansicht und stellt die Demo-Uhr", async ({ page }) => {
     await login(page, ADMIN);
     const panel = page.getByRole("dialog", { name: "Präsentationsmodus" });
-    await page.getByRole("button", { name: "Präsentationsmodus öffnen" }).click();
+    const menu = page.getByRole("dialog", { name: "Schnellmenü" });
+    await page.getByRole("button", { name: "Schnellmenü öffnen" }).hover();
+    await menu.getByRole("button", { name: "Präsentationsmodus" }).click();
+    await expect(menu).toBeHidden();
+    await expect(panel).toBeVisible();
     await panel.getByRole("button", { name: "Schüler" }).click();
     await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/Andrea/);
     await panel.getByRole("button", { name: /Schuljahresende/ }).click();
@@ -296,6 +351,38 @@ test.describe("Präsentationsmodus", () => {
 
   test("ist für andere Rollen nicht vorhanden", async ({ page }) => {
     await login(page, TEACHER);
-    await expect(page.getByRole("button", { name: "Präsentationsmodus öffnen" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Schnellmenü öffnen" }).hover();
+    await expect(page.getByRole("dialog", { name: "Schnellmenü" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Präsentationsmodus" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Präsentationsmodus" })).toHaveCount(0);
+  });
+});
+
+test.describe("Einführung beim ersten Login", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("öffnet sich einmal von selbst und über das Fragezeichen erneut", async ({ page }) => {
+    await login(page, STUDENT);
+    const tour = page.getByTestId("tutorial");
+    await expect(page.getByRole("dialog", { name: "Willkommen bei ChoiceFTM" })).toBeVisible();
+    await tour.getByRole("button", { name: "Weiter" }).click();
+    await tour.getByRole("button", { name: "Weiter" }).click();
+    await tour.getByRole("button", { name: "Weiter" }).click();
+    await expect(page.getByRole("dialog", { name: "Anmelden" })).toBeVisible();
+    await page.getByRole("button", { name: "Einführung schließen" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByText(/^Hallo /)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Kurze Einführung anzeigen" }).click();
+    await expect(page.getByRole("dialog", { name: "Willkommen bei ChoiceFTM" })).toBeVisible();
+  });
+
+  test("Lehrpersonen bekommen eigene Schritte", async ({ page }) => {
+    await login(page, TEACHER);
+    const tour = page.getByRole("dialog", { name: "Willkommen bei ChoiceFTM" });
+    await expect(tour).toContainText("Hier verwaltest du deine Wahlmodule");
   });
 });

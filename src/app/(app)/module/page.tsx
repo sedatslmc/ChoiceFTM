@@ -8,6 +8,8 @@ import { CATEGORY_LABELS } from "@/lib/categories";
 import { getYears, listModules, moduleSessionDays, studentClashes, studentLimitBlocks, yearFromParam, type ModuleRow } from "@/lib/data";
 import { filterModules, hasFilter, parseModuleFilter } from "@/lib/module-filter";
 import { REGISTRATION_LABELS, registrationStatus, semesterOf, type RegistrationStatus } from "@/lib/rules";
+import { getYears, listModules, moduleSessionDays, studentClashes, yearFromParam, type ModuleRow } from "@/lib/data";
+import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, type RegistrationStatus } from "@/lib/rules";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { YearSelect } from "@/components/app/year-select";
 import { Alert } from "@/components/ui/alert";
@@ -79,7 +81,6 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
   const user = await requireUser();
   const params = await searchParams;
   const { jahr, geloescht } = params;
-  const filter = parseModuleFilter(params);
   const year = await yearFromParam(jahr);
   const isStudent = user.role === "STUDENT";
   const title = user.role === "TEACHER" ? "Meine Module" : isStudent ? "Module wählen" : "Module";
@@ -108,9 +109,14 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
   const now = await getNow();
   const today = utcToZoned(new Date(now)).day;
   const offered = isStudent ? modules.filter((m) => m.endDate >= today) : modules;
-  const visible = hasFilter(filter)
-    ? filterModules(offered, filter, filter.datum ? await moduleSessionDays(year.id) : new Map(), (day) => semesterOf(day, year))
-    : offered;
+  // Gefiltert wird im Browser (ModuleFilters): sofort und ohne dass schnelle Filterwechsel sich überholen.
+  const sessionDays = await moduleSessionDays(year.id);
+  const filterData = offered.map((m) => ({
+    id: m.id, number: m.number, title: m.title, category: m.category, description: m.description, partner: m.partner,
+    location: m.location, teacherId: m.teacherId, coTeacherId: m.coTeacherId, teacherName: m.teacherName,
+    plannedMinutes: m.plannedMinutes, startDate: m.startDate, endDate: m.endDate,
+    days: [...(sessionDays.get(m.id) ?? [])],
+  }));
   const teachers = new Map<string, string>();
   for (const m of offered) {
     teachers.set(m.teacherId, m.primaryTeacherName);
@@ -119,7 +125,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
   const teacherOptions = [...teachers].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const current = semesterOf(today, year);
   const groups = ([1, 2] as const)
-    .map((sem) => ({ sem, list: visible.filter((m) => semesterOf(m.startDate, year) === sem) }))
+    .map((sem) => ({ sem, list: offered.filter((m) => semesterOf(m.startDate, year) === sem) }))
     .filter((g) => g.list.length > 0)
     .sort((a, b) => (a.sem === current ? -1 : b.sem === current ? 1 : a.sem - b.sem));
 
@@ -158,12 +164,13 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
           Jedes Wahlmodul dauert mindestens ein Semester. Danach kannst du neu wählen. Ziel im Schuljahr: {year.targetHours} Stunden.
         </Alert>
       )}
-      {offered.length > 0 && <ModuleFilters teachers={teacherOptions} counts={{ shown: visible.length, total: offered.length }} />}
-      {groups.length === 0 && offered.length > 0 ? (
-        <Card>
+      {offered.length > 0 && <ModuleFilters teachers={teacherOptions} modules={filterData} semester2={semester2Start(year)} />}
+      {offered.length > 0 && (
+        <Card data-filter-empty className="hidden">
           <EmptyState icon={SearchX} title="Kein Modul gefunden" description="Ändere die Suche oder setze die Filter zurück." />
         </Card>
-      ) : groups.length === 0 ? (
+      )}
+      {groups.length === 0 ? (
         <Card>
           <EmptyState
             icon={BookOpen}
@@ -174,7 +181,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
       ) : (
         <div className="space-y-6">
           {groups.map(({ sem, list }) => (
-            <Card key={sem}>
+            <Card key={sem} data-sem={sem}>
               <div className="flex items-center gap-2 px-5 pt-5 pb-3 sm:px-6">
                 <h2 className="text-base font-semibold">{sem}. Semester</h2>
                 {sem === current && <Badge tone="primary">aktuell</Badge>}
@@ -195,7 +202,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                     const enrolled = mine.has(m.id);
                     const status = registrationStatus(m, today, now);
                     return (
-                      <TR key={m.id}>
+                      <TR key={m.id} data-mid={m.id}>
                         <TD className="tabular text-muted-foreground">{m.number}</TD>
                         <TD>
                           <Link href={`/module/${m.id}`} className="font-medium hover:text-primary">

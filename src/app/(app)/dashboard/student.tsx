@@ -43,7 +43,8 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
 
       {missing > 0 && (
         <Alert tone="info" className="mb-6">
-          Dir fehlen noch {formatHours(missing)} an gebuchten Modulen. Du bist im {semester}. Semester.{" "}
+          Du hast Module für {formatHours(planned)} gebucht. Bis zum Jahresziel von {year.targetHours} h fehlen dir noch{" "}
+          <strong>{formatHours(missing)}</strong>. Du bist im {semester}. Semester.{" "}
           <Link href="/module" className="font-medium underline">
             Module wählen
           </Link>
@@ -52,14 +53,17 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
 
       <Card className="mb-6">
         <CardContent className="pt-5 sm:pt-6">
-          <p className="text-sm text-muted-foreground">Deine Stunden im Schuljahr {year.name}</p>
+          <p className="text-sm text-muted-foreground">Besuchte Stunden im Schuljahr {year.name}</p>
           <p className="tabular mt-1 text-3xl font-semibold">
             {formatHours(completed)} <span className="text-lg font-normal text-muted-foreground">von {year.targetHours} h</span>
           </p>
           <Progress value={pct} className="mt-4" label="Fortschritt zum Jahresziel" />
           <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
             <span>
-              Noch offen: <strong className="text-foreground">{formatHours(openMinutes(year.targetHours, completed))}</strong>
+              Gebucht: <strong className="text-foreground">{formatHours(planned)}</strong>
+            </span>
+            <span>
+              Noch zu besuchen: <strong className="text-foreground">{formatHours(openMinutes(year.targetHours, completed))}</strong>
             </span>
             <span className="flex items-center gap-2">
               Anwesenheit: <LightBadge light={trafficLight(q)} quota={q} />
