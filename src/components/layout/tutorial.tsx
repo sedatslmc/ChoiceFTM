@@ -1,32 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import {
-  Award,
-  CalendarCheck,
-  CircleHelp,
-  ClipboardCheck,
-  Gauge,
-  LayoutGrid,
-  ListChecks,
-  MousePointerClick,
-  PartyPopper,
-  Plus,
-  Search,
-  Sparkles,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CircleHelp, MousePointerClick, Sparkles } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { AmbientBackground } from "./ambient-background";
+import {
+  ALL_STUDENTS,
+  DEMO_MODULE_ID,
+  DemoContent,
+  DemoShell,
+  FIRST_STUDENT,
+  INITIAL_DEMO,
+  type DemoState,
+  type DemoUser,
+} from "@/components/tour/demo-pages";
 
 /**
- * Kurze Einführung beim ersten Login, je Rolle eigene Schritte.
- * Ob sie schon gesehen wurde, merkt sich der Browser (localStorage, je Benutzer).
- * Über das Fragezeichen in der Kopfzeile lässt sie sich jederzeit wieder öffnen.
+ * Interaktive Einführung: eine Demo der App mit Beispieldaten, in der Schritt für Schritt
+ * genau das Feld hervorgehoben wird, das man anklicken soll. Der Rest der Seite wird abgedunkelt
+ * und ist gesperrt. Nichts davon wird gespeichert.
+ *
+ * Öffnet sich beim ersten Login von selbst (gemerkt im Browser, je Benutzer) und jederzeit über
+ * das Fragezeichen in der Kopfzeile.
  */
 
 const OPEN_EVENT = "cftm:tutorial";
@@ -34,193 +32,97 @@ const storageKey = (email: string) => `cftm_tutorial_v1:${email.toLowerCase()}`;
 /** Schaltet das automatische Öffnen ganz ab (nur für automatische Tests, siehe playwright.config.ts). */
 const OFF_KEY = "cftm_tutorial_off";
 
-type Step = { icon: LucideIcon; title: string; text: React.ReactNode; demo?: React.ReactNode; link?: { href: string; label: string } };
+type Step = {
+  /** data-tour-Name des hervorgehobenen Elements; ohne: Hinweis in der Mitte */
+  target?: string;
+  title: string;
+  text: React.ReactNode;
+  /** Klick-Schritt: geht weiter, sobald die Demo diesen Zustand erreicht */
+  done?: (s: DemoState) => boolean;
+  /** Info-Schritt: Knopf „Weiter“, optional mit Änderung an der Demo */
+  apply?: Partial<DemoState>;
+};
 
-/** Kleine Vorschau eines Bedienelements, damit man weiß, wonach man suchen muss. */
-function Demo({ children }: { children: React.ReactNode }) {
-  return <div className="mt-4 rounded-[16px] border border-foreground/[0.08] bg-foreground/[0.03] p-3 text-left text-sm">{children}</div>;
+const HELP = (
+  <>
+    Über das <CircleHelp className="inline size-4 align-[-3px]" /> oben in der Leiste kannst du diese Demo jederzeit wieder starten.
+  </>
+);
+
+function studentSteps(): Step[] {
+  return [
+    {
+      title: "Willkommen bei ChoiceFTM!",
+      text: "In dieser kurzen Demo probierst du alles selbst aus: ein Modul suchen, dich anmelden und ein Zertifikat ansehen. Es sind nur Beispieldaten, nichts wird gespeichert. Klicke immer auf das blau umrandete Feld.",
+    },
+    { target: "hours", title: "Deine Stunden", text: "Hier siehst du, wie viele Stunden du schon besucht hast und wie viele bis zum Jahresziel fehlen." },
+    { target: "nav-modules", title: "Module wählen", text: "Klicke auf „Module wählen“, um alle Angebote zu sehen.", done: (s) => s.page === "modules" },
+    { target: "cat-SPORT", title: "Nach Kategorie filtern", text: "Du interessierst dich für Sport? Klicke auf „Sport“.", done: (s) => s.category === "SPORT" },
+    {
+      target: `module-${DEMO_MODULE_ID}`,
+      title: "Modul öffnen",
+      text: "Klicke auf „Klettern & Bouldern“, um Details und alle Termine zu sehen.",
+      done: (s) => s.page === "detail",
+    },
+    { target: "detail-sessions", title: "Termine prüfen", text: "Hier stehen alle Termine. Passt das in deinen Wochenplan? Überschneidungen mit deinen Modulen erkennt ChoiceFTM automatisch." },
+    { target: "enroll", title: "Jetzt anmelden", text: "Klicke auf „Anmelden“. Mehr ist nicht nötig!", done: (s) => s.enrolled },
+    { target: "nav-dash", title: "Zurück zur Übersicht", text: "Klicke auf „Übersicht“.", done: (s) => s.page === "dash" },
+    { target: "my-modules", title: "Geschafft", text: "Das neue Modul steht jetzt unter „Meine Module“, die Termine erscheinen rechts daneben." },
+    { target: "nav-zert", title: "Zertifikate", text: "Klicke auf „Zertifikate“. Dort findest du alle Nachweise.", done: (s) => s.page === "zert" },
+    { target: "cert-view", title: "Zertifikat ansehen", text: "Klicke beim Zertifikat auf „Ansehen“.", done: (s) => s.certOpen },
+    {
+      target: "cert-preview",
+      title: "So sieht ein Zertifikat aus",
+      text: "Du bekommst es für jedes abgeschlossene Modul mit mindestens 80 % Anwesenheit, fertig als PDF zum Herunterladen.",
+      apply: { certOpen: false },
+    },
+    { title: "Fertig!", text: HELP },
+  ];
 }
 
-function Pill({ children, primary }: { children: React.ReactNode; primary?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium",
-        primary ? "bg-primary text-primary-foreground" : "bg-foreground/[0.06] text-foreground",
-      )}
-    >
-      {children}
-    </span>
-  );
+function teacherSteps(): Step[] {
+  return [
+    {
+      title: "Willkommen bei ChoiceFTM!",
+      text: "In dieser kurzen Demo trägst du einmal die Anwesenheit ein. Es sind nur Beispieldaten, nichts wird gespeichert. Klicke immer auf das blau umrandete Feld.",
+    },
+    { target: "live-card", title: "Termin läuft gerade", text: "Sobald einer deiner Termine beginnt, erscheint er ganz oben, auf jedem Gerät." },
+    { target: "present-first", title: "Anwesenheit eintragen", text: "Felix ist da. Klicke bei ihm auf „Anwesend“.", done: (s) => s.attendance[FIRST_STUDENT] === "present" },
+    {
+      target: "all-present",
+      title: "Alle auf einmal",
+      text: "Sind alle da? Mit „Alle anwesend“ geht es schneller. Einzelne kannst du danach noch auf „Abwesend“ setzen.",
+      done: (s) => ALL_STUDENTS.every((id) => s.attendance[id]),
+    },
+    { target: "save-attendance", title: "Speichern", text: "Klicke auf „Anwesenheit speichern“.", done: (s) => s.saved },
+    { target: "overview", title: "Überblick", text: "Rechts siehst du die bisherige Anwesenheitsquote jeder Person. Ab 80 % gibt es ein Zertifikat." },
+    {
+      target: "new-module",
+      title: "Eigenes Modul anlegen",
+      text: "Mit „Neues Modul“ legst du ein Modul mit Terminen an. Du kannst eine zweite Lehrperson hinzufügen und auch ganze Klassen eintragen.",
+    },
+    { title: "Fertig!", text: HELP },
+  ];
 }
 
-const STUDENT: Step[] = [
-  {
-    icon: Sparkles,
-    title: "Willkommen bei ChoiceFTM",
-    text: "Hier wählst du deine Wahlmodule, siehst deine Termine und sammelst Stunden. In einer Minute zeigen wir dir, wie es geht.",
-  },
-  {
-    icon: Gauge,
-    title: "Deine Übersicht",
-    text: "Auf der Übersicht siehst du, wie viele Stunden du schon hast, wie viele noch fehlen, deine Module und die nächsten Termine.",
-    demo: (
-      <Demo>
-        <p className="text-xs text-muted-foreground">Deine Stunden im Schuljahr</p>
-        <p className="mt-0.5 font-semibold">
-          42 h <span className="font-normal text-muted-foreground">von 175 h</span>
-        </p>
-        <div className="mt-2 h-1.5 rounded-full bg-foreground/[0.08]">
-          <div className="h-full w-1/4 rounded-full bg-primary" />
-        </div>
-      </Demo>
-    ),
-  },
-  {
-    icon: Search,
-    title: "Modul finden",
-    text: (
-      <>
-        Öffne den Reiter <strong>Module wählen</strong>. Mit der Suche und den Filtern (Kategorie, Lehrkraft, Datum, Dauer) findest du schnell
-        ein passendes Modul. Ein Klick auf den Titel zeigt alle Details und Termine.
-      </>
-    ),
-    demo: (
-      <Demo>
-        <div className="flex flex-wrap gap-1.5">
-          <Pill>
-            <Search className="size-3" /> Suchen …
-          </Pill>
-          <Pill primary>Sport</Pill>
-          <Pill>Technik</Pill>
-          <Pill>Nachhilfe</Pill>
-        </div>
-      </Demo>
-    ),
-    link: { href: "/module", label: "Zu „Module wählen“" },
-  },
-  {
-    icon: MousePointerClick,
-    title: "Anmelden",
-    text: (
-      <>
-        Gefällt dir ein Modul, klicke auf <strong>Anmelden</strong>. Fertig! Das Modul erscheint sofort auf deiner Übersicht. Falls statt des
-        Knopfs ein Hinweis steht (z. B. „voll“ oder „Zeitüberschneidung“), geht die Anmeldung gerade nicht.
-      </>
-    ),
-    demo: (
-      <Demo>
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="font-medium">Robotik-Werkstatt</p>
-            <p className="text-xs text-muted-foreground">Mi 14:00 · 12 / 20 Plätze</p>
-          </div>
-          <Pill primary>Anmelden</Pill>
-        </div>
-      </Demo>
-    ),
-  },
-  {
-    icon: CalendarCheck,
-    title: "Gut zu wissen",
-    text: "Jedes Wahlmodul dauert mindestens ein Semester, danach kannst du neu wählen. Abmelden geht über denselben Knopf, solange die Anmeldung offen ist. Deine Anwesenheit trägt die Lehrperson ein.",
-  },
-  {
-    icon: Award,
-    title: "Zertifikate & Bestätigungen",
-    text: "Unter „Zertifikate & Kurzbestätigung“ lädst du Zertifikate und Stundenbestätigungen als PDF herunter.",
-  },
-  {
-    icon: PartyPopper,
-    title: "Los geht’s!",
-    text: (
-      <>
-        Diese Erklärung findest du jederzeit wieder über das <CircleHelp className="inline size-4 align-[-3px]" /> oben in der Leiste.
-      </>
-    ),
-    link: { href: "/module", label: "Jetzt Module wählen" },
-  },
-];
+function adminSteps(): Step[] {
+  return [
+    {
+      title: "Willkommen bei ChoiceFTM!",
+      text: "Eine kurze Runde durch die Verwaltung, mit Beispieldaten. Nichts wird gespeichert. Klicke immer auf das blau umrandete Feld.",
+    },
+    { target: "admin-classes", title: "Stunden je Klasse", text: "Auf der Übersicht siehst du sofort, in welchen Klassen Schüler zu wenig Stunden gebucht haben." },
+    { target: "nav-modules", title: "Module", text: "Klicke auf „Module“.", done: (s) => s.page === "modules" },
+    { target: "admin-modules", title: "Alle Module", text: "Alle Module des Schuljahres mit Belegung. Von hier legst du Module an oder exportierst sie als CSV." },
+    { target: "nav-people", title: "Personen", text: "Klicke auf „Personen“.", done: (s) => s.page === "people" },
+    { target: "people", title: "Personen verwalten", text: "Lehrpersonen und Schüler suchen, anlegen, Klassen ändern oder Konten sperren." },
+    { title: "Fertig!", text: HELP },
+  ];
+}
 
-const TEACHER: Step[] = [
-  {
-    icon: Sparkles,
-    title: "Willkommen bei ChoiceFTM",
-    text: "Hier verwaltest du deine Wahlmodule, Termine, Teilnehmer und die Anwesenheit. Ein kurzer Überblick:",
-  },
-  {
-    icon: Plus,
-    title: "Modul anlegen",
-    text: (
-      <>
-        Über <strong>Neues Modul</strong> legst du ein Modul mit Beschreibung, Ort, Plätzen und Terminen an. Du bist dann die verantwortliche
-        Lehrperson und kannst eine zweite Lehrperson hinzufügen.
-      </>
-    ),
-    demo: (
-      <Demo>
-        <Pill primary>
-          <Plus className="size-3" /> Neues Modul
-        </Pill>
-      </Demo>
-    ),
-  },
-  {
-    icon: Users,
-    title: "Teilnehmer",
-    text: "Schüler melden sich selbst an. Auf der Modulseite siehst du alle Teilnehmer und kannst einzelne Schüler oder eine ganze Klasse eintragen.",
-  },
-  {
-    icon: ClipboardCheck,
-    title: "Anwesenheit eintragen",
-    text: "Läuft gerade ein Termin von dir, erscheint oben ein blauer Hinweis. Auf „Meine Module“ hakst du ab, wer da ist. Offene Einträge siehst du unter „Anwesenheit eintragen“.",
-  },
-  {
-    icon: PartyPopper,
-    title: "Los geht’s!",
-    text: (
-      <>
-        Diese Erklärung findest du jederzeit wieder über das <CircleHelp className="inline size-4 align-[-3px]" /> oben in der Leiste.
-      </>
-    ),
-  },
-];
+const STEPS: Record<Role, () => Step[]> = { STUDENT: studentSteps, TEACHER: teacherSteps, ADMIN: adminSteps };
 
-const ADMIN: Step[] = [
-  {
-    icon: Sparkles,
-    title: "Willkommen bei ChoiceFTM",
-    text: "Als Administrator behältst du Schuljahre, Module und Personen im Blick. Ein kurzer Überblick:",
-  },
-  {
-    icon: Gauge,
-    title: "Übersicht",
-    text: "Hier siehst du das aktive Schuljahr, Schüler mit zu wenig Stunden (nach Klassen gruppiert) und lädst CSV-Exporte herunter.",
-  },
-  {
-    icon: LayoutGrid,
-    title: "Module",
-    text: "Alle Module des Schuljahres mit Belegung. Du kannst Module anlegen, bearbeiten und Schüler oder ganze Klassen eintragen.",
-  },
-  {
-    icon: ListChecks,
-    title: "Personen",
-    text: "Lehrpersonen und Schüler verwalten, Rollen und Klassen ändern oder Konten sperren.",
-  },
-  {
-    icon: PartyPopper,
-    title: "Los geht’s!",
-    text: (
-      <>
-        Diese Erklärung findest du jederzeit wieder über das <CircleHelp className="inline size-4 align-[-3px]" /> oben in der Leiste.
-      </>
-    ),
-  },
-];
-
-const STEPS: Record<Role, Step[]> = { STUDENT, TEACHER, ADMIN };
-
-/** Fragezeichen in der Kopfzeile: öffnet die Einführung erneut. */
+/** Fragezeichen in der Kopfzeile: startet die Einführung erneut. */
 export function HelpButton() {
   return (
     <Button variant="ghost" size="icon" onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))} aria-label="Kurze Einführung anzeigen" title="Hilfe">
@@ -229,16 +131,8 @@ export function HelpButton() {
   );
 }
 
-export function Tutorial({ role, email }: { role: Role; email: string }) {
-  const steps = STEPS[role];
+export function Tutorial({ role, email, firstName, lastName }: { role: Role; email: string; firstName: string; lastName: string }) {
   const [open, setOpen] = useState(false);
-  const [i, setI] = useState(0);
-  const dialog = useRef<HTMLDivElement>(null);
-
-  const show = useCallback(() => {
-    setI(0);
-    setOpen(true);
-  }, []);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -253,101 +147,270 @@ export function Tutorial({ role, email }: { role: Role; email: string }) {
     try {
       seen = localStorage.getItem(storageKey(email)) !== null || localStorage.getItem(OFF_KEY) === "1";
     } catch {}
-    if (!seen) show();
+    if (!seen) setOpen(true);
+    const show = () => setOpen(true);
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
-  }, [email, show]);
-
-  useEffect(() => {
-    if (!open) return;
-    dialog.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-      else if (e.key === "ArrowRight") setI((n) => Math.min(n + 1, steps.length - 1));
-      else if (e.key === "ArrowLeft") setI((n) => Math.max(n - 1, 0));
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, close, steps.length]);
+  }, [email]);
 
   if (!open) return null;
+  return <DemoTour user={{ role, firstName, lastName }} onClose={close} />;
+}
+
+function DemoTour({ user, onClose }: { user: DemoUser; onClose: () => void }) {
+  const router = useRouter();
+  const [steps] = useState(() => STEPS[user.role]());
+  const [i, setI] = useState(0);
+  const [s, setS] = useState<DemoState>(INITIAL_DEMO);
+  const set = useCallback((patch: Partial<DemoState>) => setS((prev) => ({ ...prev, ...patch })), []);
   const step = steps[Math.min(i, steps.length - 1)]!;
   const last = i === steps.length - 1;
-  const Icon = step.icon;
+
+  // Klick-Schritte gehen von selbst weiter, sobald der Zustand stimmt.
+  useEffect(() => {
+    if (step.done?.(s)) setI((n) => Math.min(n + 1, steps.length - 1));
+  }, [s, step, steps.length]);
+
+  // Seite dahinter nicht mitscrollen; Esc beendet.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  const next = () => {
+    if (step.apply) set(step.apply);
+    setI((n) => Math.min(n + 1, steps.length - 1));
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6">
-      <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px] animate-fade-in" onClick={close} aria-hidden />
+    <div className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain" data-testid="demo-tour">
+      <AmbientBackground />
+      <DemoShell user={user} s={s} set={set} onExit={onClose}>
+        <DemoContent user={user} s={s} set={set} />
+      </DemoShell>
+      <Spotlight
+        key={i}
+        target={step.target}
+        index={i}
+        total={steps.length}
+        title={step.title}
+        text={step.text}
+        clickStep={!!step.done}
+        first={i === 0}
+        last={last}
+        onNext={next}
+        onClose={onClose}
+        finishAction={
+          last && user.role === "STUDENT"
+            ? {
+                label: "Echte Module wählen",
+                run: () => {
+                  onClose();
+                  router.push("/module");
+                },
+              }
+            : undefined
+        }
+      />
+    </div>
+  );
+}
+
+// Spotlight ──────────────────────────────────────────────────────────────────
+
+type Rect = { top: number; left: number; width: number; height: number };
+const PAD = 8;
+
+/** Sucht das sichtbare Element mit data-tour=name (Kopfzeile oder Handy-Leiste) und verfolgt seine Position. */
+function useTargetRect(name?: string) {
+  const [rect, setRect] = useState<Rect | null>(null);
+  useLayoutEffect(() => {
+    if (!name) {
+      setRect(null);
+      return;
+    }
+    let raf = 0;
+    let scrolled = false;
+    const tick = () => {
+      const el = Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)).find((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+      if (el) {
+        if (!scrolled) {
+          scrolled = true;
+          const r = el.getBoundingClientRect();
+          const pinned = el.closest("header, nav");
+          if (!pinned && (r.top < 80 || r.bottom > window.innerHeight - 160)) el.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+        const r = el.getBoundingClientRect();
+        setRect((prev) =>
+          prev && Math.abs(prev.top - r.top) < 0.5 && Math.abs(prev.left - r.left) < 0.5 && prev.width === r.width && prev.height === r.height
+            ? prev
+            : { top: r.top, left: r.left, width: r.width, height: r.height },
+        );
+      } else setRect(null);
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [name]);
+  return rect;
+}
+
+function Spotlight({
+  target,
+  index,
+  total,
+  title,
+  text,
+  clickStep,
+  first,
+  last,
+  onNext,
+  onClose,
+  finishAction,
+}: {
+  target?: string;
+  index: number;
+  total: number;
+  title: string;
+  text: React.ReactNode;
+  clickStep: boolean;
+  first: boolean;
+  last: boolean;
+  onNext: () => void;
+  onClose: () => void;
+  finishAction?: { label: string; run: () => void };
+}) {
+  const rect = useTargetRect(target);
+  const [nudge, setNudge] = useState(0);
+  const bubble = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [vp, setVp] = useState({ w: 0, h: 0 });
+  const found = rect !== null;
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      setVp({ w: window.innerWidth, h: window.innerHeight });
+      if (bubble.current) setSize({ w: bubble.current.offsetWidth, h: bubble.current.offsetHeight });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [title, found]);
+
+  useEffect(() => {
+    bubble.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  }, []);
+
+  const hole = rect && { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + 2 * PAD, height: rect.height + 2 * PAD };
+  const waiting = !!target && !hole;
+
+  // Position der Sprechblase: unter oder über dem Ziel, auf dem Handy am oberen bzw. unteren Rand.
+  let pos: React.CSSProperties;
+  const mobile = vp.w > 0 && vp.w < 640;
+  if (!hole) pos = { inset: 0, margin: "auto", height: "fit-content" };
+  else if (mobile) pos = hole.top + hole.height / 2 > vp.h / 2 ? { top: 12, left: 12, right: 12 } : { bottom: 12, left: 12, right: 12 };
+  else {
+    const w = size.w || 360;
+    const h = size.h || 220;
+    const left = Math.min(Math.max(hole.left + hole.width / 2 - w / 2, 12), vp.w - w - 12);
+    const below = hole.top + hole.height + 14;
+    const above = hole.top - h - 14;
+    // Passt weder darunter noch darüber (sehr großes Ziel): unten rechts in die Ecke.
+    pos = below + h < vp.h - 12 ? { top: below, left } : above > 12 ? { top: above, left } : { bottom: 16, right: 16 };
+  }
+
+  const blocker = "fixed";
+  const block = () => setNudge((n) => n + 1);
+
+  return (
+    <div className="fixed inset-0 z-[70]" style={{ pointerEvents: "none" }}>
+      {/* Abgedunkelter Rest der Seite: fängt Klicks ab, nur das Loch bleibt bedienbar. */}
+      {hole ? (
+        <>
+          <div className={blocker} style={{ top: 0, left: 0, right: 0, height: Math.max(hole.top, 0), pointerEvents: "auto" }} onClick={block} />
+          <div className={blocker} style={{ top: hole.top + hole.height, left: 0, right: 0, bottom: 0, pointerEvents: "auto" }} onClick={block} />
+          <div className={blocker} style={{ top: hole.top, left: 0, width: Math.max(hole.left, 0), height: hole.height, pointerEvents: "auto" }} onClick={block} />
+          <div
+            className={blocker}
+            style={{ top: hole.top, left: hole.left + hole.width, right: 0, height: hole.height, pointerEvents: "auto" }}
+            onClick={block}
+          />
+          {/* Rahmen ums Ziel; sein riesiger Schatten dunkelt alles andere ab (mit runden Ecken). */}
+          <div
+            aria-hidden
+            className="fixed rounded-[16px] border-[2.5px] border-primary shadow-[0_0_0_200vmax_rgb(0_0_0/0.55)] transition-[top,left,width,height] duration-200"
+            style={{ ...hole, pointerEvents: clickStep ? "none" : "auto" }}
+            onClick={clickStep ? undefined : block}
+          >
+            {clickStep && <span className="tour-pulse absolute inset-[-2.5px] rounded-[16px]" />}
+          </div>
+        </>
+      ) : (
+        <div className="fixed inset-0 bg-black/55" style={{ pointerEvents: "auto" }} onClick={waiting ? undefined : block} />
+      )}
+
       <div
-        ref={dialog}
+        ref={bubble}
+        key={nudge}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="tutorial-title"
-        tabIndex={-1}
-        className="glass-thick relative w-full max-w-md rounded-[28px] p-6 shadow-float outline-none animate-fade-in sm:p-7"
-        data-testid="tutorial"
+        aria-labelledby="tour-title"
+        data-testid="tour-bubble"
+        className={cn(
+          "glass-thick fixed rounded-[22px] p-5 shadow-float",
+          hole ? "sm:w-[22.5rem]" : "w-[min(26rem,calc(100vw-24px))]",
+          nudge > 0 ? "tour-nudge" : "animate-fade-in",
+        )}
+        style={{ ...pos, pointerEvents: "auto", visibility: waiting ? "hidden" : "visible" }}
       >
-        <button
-          type="button"
-          onClick={close}
-          className="absolute right-3 top-3 rounded-full p-2 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-          aria-label="Einführung schließen"
-        >
-          <X className="size-4" />
-        </button>
-
-        <div key={i} className="animate-fade-in">
-          <div className="flex size-12 items-center justify-center rounded-[14px] bg-primary/10 text-primary">
-            <Icon className="size-6" aria-hidden />
-          </div>
-          <p className="mt-4 text-xs font-medium text-muted-foreground">
-            Schritt {i + 1} von {steps.length}
+        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          {first ? <Sparkles className="size-4 text-primary" aria-hidden /> : null}
+          <span>
+            Schritt {index + 1} von {total}
+          </span>
+          <span className="ml-auto flex gap-1" aria-hidden>
+            {Array.from({ length: total }, (_, n) => (
+              <span key={n} className={cn("h-1 rounded-full", n === index ? "w-3 bg-primary" : n < index ? "w-1 bg-primary/50" : "w-1 bg-foreground/20")} />
+            ))}
+          </span>
+        </div>
+        <h2 id="tour-title" className="mt-2 text-lg font-semibold tracking-tight">
+          {title}
+        </h2>
+        <div className="mt-1 text-[0.9375rem] leading-relaxed text-muted-foreground">{text}</div>
+        {clickStep && (
+          <p className="mt-3 flex items-center gap-2 text-sm font-medium text-primary">
+            <MousePointerClick className="size-4" aria-hidden /> Klicke auf das markierte Feld
           </p>
-          <h2 id="tutorial-title" className="mt-1 text-xl font-semibold tracking-tight">
-            {step.title}
-          </h2>
-          <div className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">{step.text}</div>
-          {step.demo}
-        </div>
-
-        <div className="mt-6 flex items-center justify-center gap-1.5" aria-hidden>
-          {steps.map((_, n) => (
-            <button
-              key={n}
-              type="button"
-              tabIndex={-1}
-              onClick={() => setI(n)}
-              className={cn("h-1.5 rounded-full transition-all", n === i ? "w-5 bg-primary" : "w-1.5 bg-foreground/20 hover:bg-foreground/40")}
-            />
-          ))}
-        </div>
-
-        <div className="mt-5 flex items-center gap-2">
-          {i === 0 ? (
-            <Button variant="ghost" onClick={close}>
-              Überspringen
-            </Button>
-          ) : (
-            <Button variant="ghost" onClick={() => setI(i - 1)}>
-              Zurück
-            </Button>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            {step.link && !last && (
-              <Link href={step.link.href} onClick={close} className="hidden text-sm font-medium text-primary hover:underline sm:inline">
-                {step.link.label}
-              </Link>
+        )}
+        <div className="mt-4 flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            {first ? "Überspringen" : last ? "Schließen" : "Demo beenden"}
+          </Button>
+          <div className="ml-auto flex gap-2">
+            {last && finishAction && (
+              <Button size="sm" onClick={finishAction.run}>
+                {finishAction.label}
+              </Button>
             )}
-            {last ? (
-              step.link ? (
-                <Link href={step.link.href} onClick={close} className={buttonVariants()}>
-                  {step.link.label}
-                </Link>
-              ) : (
-                <Button onClick={close}>Fertig</Button>
-              )
-            ) : (
-              <Button onClick={() => setI(i + 1)}>Weiter</Button>
+            {last && !finishAction && (
+              <Button size="sm" onClick={onClose} data-autofocus>
+                Fertig
+              </Button>
+            )}
+            {!last && !clickStep && (
+              <Button size="sm" onClick={onNext} data-autofocus>
+                {first ? "Demo starten" : "Weiter"}
+              </Button>
             )}
           </div>
         </div>

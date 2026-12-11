@@ -481,6 +481,33 @@
   }
 }
 
+/* Interaktive Einführung: pulsierender Rahmen um das Ziel, Wackeln bei Klick daneben */
+.tour-pulse {
+  animation: tour-pulse 1.6s ease-out infinite;
+}
+@keyframes tour-pulse {
+  0% {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 14px hsl(var(--primary) / 0);
+  }
+}
+.tour-nudge {
+  animation: tour-nudge 0.35s ease-in-out;
+}
+@keyframes tour-nudge {
+  20%,
+  60% {
+    translate: -6px 0;
+  }
+  40%,
+  80% {
+    translate: 6px 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
