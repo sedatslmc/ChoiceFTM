@@ -10,7 +10,7 @@ import { CODE_MESSAGES, CODE_RESEND_MS, CODE_TTL_MS, checkCode, generateCode, ha
 import { hashPassword, verifyDummyPassword, verifyPassword } from "@/lib/auth/password";
 import { mailEnabled, sendMail } from "@/lib/mail";
 import type { User } from "@/db/schema";
-import { assertUser, endLogin, startLogin } from "@/lib/auth/session";
+import { AuthorizationError, endLogin, getRealUser, startLogin } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { needsSetup } from "@/lib/setup";
 import { isStudentEmail, STUDENT_EMAIL_DOMAIN } from "@/lib/student-email";
@@ -76,7 +76,7 @@ export async function logoutAction(): Promise<void> {
 
 /** Abmelden auf allen Geräten: neuer login_key macht jedes ausgestellte Login-Cookie ungültig. */
 export async function logoutEverywhereAction(): Promise<void> {
-  const me = await assertUser();
+  const me = await assertSelf();
   await getDb().update(schema.users).set({ loginKey: crypto.randomUUID() }).where(eq(schema.users.id, me.id));
   await endLogin();
   redirect("/login?abgemeldet=1");
@@ -230,8 +230,15 @@ export async function setupAction(_: ActionState, formData: FormData): Promise<A
   redirect("/schuljahre?willkommen=1");
 }
 
+/** Immer das eigene Konto, auch wenn ein Administrator im Präsentationsmodus eine andere Ansicht gewählt hat. */
+async function assertSelf() {
+  const me = await getRealUser();
+  if (!me) throw new AuthorizationError();
+  return me;
+}
+
 export async function changePasswordAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const me = await assertUser();
+  const me = await assertSelf();
   const parsed = z
     .object({ current: z.string().min(1, "Bitte das aktuelle Passwort eingeben."), password: passwordSchema, confirm: z.string() })
     .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Die Passwörter stimmen nicht überein." })

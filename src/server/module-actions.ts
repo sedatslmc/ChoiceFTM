@@ -11,10 +11,11 @@ import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, moduleHasAttendance, studentClashes } from "@/lib/data";
 import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
-import { addDays, todayInSchool, utcToZoned, zonedToUtc } from "@/lib/time";
+import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
 import { formatDayShort, formatTimeRange } from "@/lib/utils";
 import { sendMails } from "@/lib/mail";
 import { daySchema, formValues, intSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
+import { getNow, schoolToday } from "@/lib/clock";
 
 const text = (max: number) => z.string().trim().max(max, `Höchstens ${max} Zeichen.`);
 const optionalText = (max: number) => text(max).optional().transform((v) => v || null);
@@ -248,7 +249,8 @@ export async function enrollAction(moduleId: string): Promise<EnrollResult> {
   const db = getDb();
   const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId), with: { schoolYear: true } });
   if (!mod) return { ok: false, message: "Modul nicht gefunden." };
-  if (!canEnroll(mod, todayInSchool())) return { ok: false, message: "Für dieses Modul ist die Anmeldung gerade nicht möglich." };
+  const now = await getNow();
+  if (!canEnroll(mod, await schoolToday(), now)) return { ok: false, message: "Für dieses Modul ist die Anmeldung gerade nicht möglich." };
   const clash = (await studentClashes(user.id, mod.schoolYearId)).get(mod.id);
   if (clash)
     return {
@@ -288,7 +290,7 @@ export async function withdrawAction(moduleId: string): Promise<EnrollResult> {
     .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
     .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id)))
     .limit(1);
-  if (!canWithdraw(mod, todayInSchool(), attended.length > 0))
+  if (!canWithdraw(mod, await schoolToday(), attended.length > 0, await getNow()))
     return {
       ok: false,
       message: attended.length
@@ -394,7 +396,7 @@ export async function saveAttendanceAction(_: ActionState, formData: FormData): 
   const session = await db.query.sessions.findFirst({ where: eq(schema.sessions.id, String(formData.get("sessionId"))) });
   if (!session) return { message: "Termin nicht gefunden." };
   await loadManagedModule(user, session.moduleId);
-  if (utcToZoned(session.startsAt).day > todayInSchool())
+  if (utcToZoned(session.startsAt).day > (await schoolToday()))
     return { message: "Die Anwesenheit kann erst ab dem Tag des Termins erfasst werden." };
 
   const enrolled = new Set(

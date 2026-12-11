@@ -1,16 +1,71 @@
-import { requireUser } from "@/lib/auth/session";
-import { liveSessions } from "@/lib/data";
+import { asc, inArray, and, eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { getPresenter, requireUser, type SessionUser } from "@/lib/auth/session";
+import { getActiveYear, liveSessions, upcomingSessions } from "@/lib/data";
+import { semester2Start } from "@/lib/rules";
+import { addDays, zonedToUtc } from "@/lib/time";
 import { AppShell } from "@/components/layout/app-shell";
+import { PresenterRail, type PresenterData } from "@/components/layout/presenter-rail";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   // Lehrpersonen sehen auf jeder Seite einen Hinweis, wenn gerade ein eigener Termin läuft.
-  const [live] = user.role === "TEACHER" ? await liveSessions(user.id) : [];
+  const [[live], presenter] = await Promise.all([user.role === "TEACHER" ? liveSessions(user.id) : Promise.resolve([]), presenterData(user)]);
   return (
-    <AppShell user={user} live={live ? { title: live.title } : undefined}>
+    <AppShell
+      user={user}
+      live={live ? { title: live.title } : undefined}
+      presenter={presenter ? { active: presenter.clockOffset !== 0 || presenter.viewing.role !== "ADMIN" } : undefined}
+    >
       {children}
+      {presenter && <PresenterRail data={presenter} integrated />}
     </AppShell>
   );
+}
+
+/** Daten für die Präsentationsleiste (nur für Administratoren mit eingeschaltetem Präsentationsmodus). */
+async function presenterData(viewing: SessionUser): Promise<PresenterData | null> {
+  const presenter = await getPresenter();
+  if (!presenter) return null;
+  const [people, year] = await Promise.all([
+    getDb()
+      .select({
+        id: schema.users.id,
+        firstName: schema.users.firstName,
+        lastName: schema.users.lastName,
+        email: schema.users.email,
+        role: schema.users.role,
+        className: schema.users.className,
+      })
+      .from(schema.users)
+      .where(and(eq(schema.users.active, true), inArray(schema.users.role, ["TEACHER", "STUDENT"])))
+      .orderBy(asc(schema.users.lastName), asc(schema.users.firstName)),
+    getActiveYear(),
+  ]);
+
+  const jumps: PresenterData["jumps"] = [];
+  if (year) {
+    const [next] = await upcomingSessions(
+      year.id,
+      viewing.role === "TEACHER" ? { teacherId: viewing.id } : viewing.role === "STUDENT" ? { studentId: viewing.id } : {},
+      1,
+    );
+    if (next) jumps.push({ key: "live", label: "Nächster Termin live", hint: next.title, at: next.startsAt + 10 * 60000 });
+    jumps.push({ key: "sem1", label: "Ende 1. Semester", hint: year.name, at: zonedToUtc(addDays(semester2Start(year), -1), "18:00").getTime() });
+    jumps.push({ key: "year", label: "Schuljahresende", hint: year.name, at: zonedToUtc(year.endDate, "18:00").getTime() });
+  }
+
+  const preferred = (role: "TEACHER" | "STUDENT") =>
+    (people.find((p) => p.role === role && p.email.startsWith("test.")) ?? people.find((p) => p.role === role))?.id ?? null;
+
+  return {
+    adminName: presenter.admin.firstName,
+    viewing: { id: viewing.id, role: viewing.role, name: `${viewing.firstName} ${viewing.lastName}`, className: viewing.className },
+    people: people.map((p) => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, role: p.role, className: p.className })),
+    preferred: { TEACHER: preferred("TEACHER"), STUDENT: preferred("STUDENT") },
+    clockOffset: presenter.clockOffset,
+    jumps,
+  };
 }

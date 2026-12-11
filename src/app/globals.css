@@ -190,6 +190,35 @@
     pointer-events: none;
   }
 
+  /* Präsentationsmodus: Liquid-Glass-Strich am rechten Rand */
+  .presenter-handle {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.92), rgb(214 219 230 / 0.62) 50%, rgb(255 255 255 / 0.85));
+    -webkit-backdrop-filter: blur(14px) saturate(190%);
+    backdrop-filter: blur(14px) saturate(190%);
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.2),
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.9),
+      inset 1px 0 1px rgb(255 255 255 / 0.9),
+      0 6px 18px -4px rgb(20 25 50 / 0.35);
+  }
+  .dark .presenter-handle {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.16) 48%, rgb(255 255 255 / 0.36));
+    box-shadow:
+      0 0 0 0.5px rgb(255 255 255 / 0.18),
+      inset 1px 0 1px rgb(255 255 255 / 0.45),
+      0 6px 18px -4px rgb(0 0 0 / 0.7);
+  }
+  .presenter-handle[data-active="true"] {
+    background: linear-gradient(180deg, hsl(var(--primary) / 0.95), hsl(var(--primary) / 0.55) 50%, hsl(var(--primary) / 0.85));
+    box-shadow:
+      0 0 0 0.5px hsl(var(--primary) / 0.5),
+      inset 1px 0 1px rgb(255 255 255 / 0.6),
+      0 0 14px hsl(var(--primary) / 0.55);
+  }
+  .presenter-panel {
+    box-shadow: var(--float-shadow), 0 0 0 0.5px rgb(255 255 255 / 0.08) inset;
+  }
+
   /* Typografie wie bei SDT OS */
   .type-display {
     font-family: theme("fontFamily.display");
@@ -281,6 +310,13 @@
       inset 0 0 0 0.5px rgb(255 255 255 / 0.35),
       0 4px 14px rgb(0 0 0 / 0.5),
       0 0 18px hsl(var(--primary) / 0.3);
+  }
+  .edge-handle-line[data-active] {
+    background: linear-gradient(180deg, rgb(255 159 10 / 0.75), rgb(255 159 10 / 0.95) 50%, rgb(255 159 10 / 0.75));
+    box-shadow:
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.6),
+      0 4px 14px rgb(255 159 10 / 0.35),
+      0 0 18px rgb(255 159 10 / 0.35);
   }
   .edge-handle:hover .edge-handle-line,
   .edge-handle:focus-visible .edge-handle-line {

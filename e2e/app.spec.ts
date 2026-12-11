@@ -304,3 +304,31 @@ test.describe("Verbesserungen Dezember", () => {
     await b.close();
   });
 });
+
+test.describe("Präsentationsmodus", () => {
+  test("Admin wechselt per Schnellmenü die Ansicht und stellt die Demo-Uhr", async ({ page }) => {
+    await login(page, ADMIN);
+    const panel = page.getByRole("dialog", { name: "Präsentationsmodus" });
+    const menu = page.getByRole("dialog", { name: "Schnellmenü" });
+    await page.getByRole("button", { name: "Schnellmenü öffnen" }).click();
+    await menu.getByRole("button", { name: "Präsentationsmodus" }).click();
+    await expect(menu).toBeHidden();
+    await expect(panel).toBeVisible();
+    await panel.getByRole("button", { name: "Schüler" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/Andrea/);
+    await panel.getByRole("button", { name: /Schuljahresende/ }).click();
+    await expect(panel.getByText(/^\+\d+ T/)).toBeVisible();
+    await panel.getByRole("button", { name: "Zurück zur Echtzeit" }).click();
+    await expect(panel.getByText("Echtzeit", { exact: true })).toBeVisible();
+    await panel.getByRole("button", { name: "Admin" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Andrea/);
+  });
+
+  test("ist für andere Rollen nicht vorhanden", async ({ page }) => {
+    await login(page, TEACHER);
+    await page.getByRole("button", { name: "Schnellmenü öffnen" }).click();
+    await expect(page.getByRole("dialog", { name: "Schnellmenü" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Präsentationsmodus" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Präsentationsmodus" })).toHaveCount(0);
+  });
+});

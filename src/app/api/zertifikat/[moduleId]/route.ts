@@ -5,6 +5,7 @@ import { renderCertificatePdf } from "@/lib/certificate-pdf";
 import { enrollmentStats, getModule } from "@/lib/data";
 import { pdfResponse } from "@/lib/pdf-response";
 import { formatDate, formatHours, fullName } from "@/lib/utils";
+import { getNow } from "@/lib/clock";
 
 /**
  * PDF-Zertifikat für ein erfolgreich abgeschlossenes Modul (Quote ≥ 80 %).
@@ -34,7 +35,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ modu
     period: `${formatDate(mod.startDate)} – ${formatDate(mod.endDate)}`,
     supervisor: mod.partner ? `${fullName(mod.teacher)} (${mod.partner})` : fullName(mod.teacher),
     hours: `${formatHours(stats.presentMinutes)} · Anwesenheit ${stats.quota} %`,
-    issuedOn: formatDate(new Date()),
+    issuedOn: formatDate(new Date(await getNow())),
     schoolName: "",
     place: "",
     signerTitle: "Schulleitung",

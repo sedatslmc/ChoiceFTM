@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, CalendarRange, Info, House, LayoutGrid, LogOut, Moon, Plus, Sun, UserCircle, Users, type LucideIcon } from "lucide-react";
+import { Award, CalendarRange, Info, House, LayoutGrid, LogOut, MonitorPlay, Moon, Plus, Sun, UserCircle, Users, type LucideIcon } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { activeHref, NAVIGATION } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
+import { PRESENTER_EVENT } from "@/lib/presenter-event";
 
 type MenuUser = { firstName: string; lastName: string; email: string; role: Role };
 type Entry = { href: string; label: string; icon: LucideIcon };
@@ -33,7 +34,7 @@ const CLOSE_DELAY_MS = 260;
  * Heranfahren mit der Maus an den rechten Rand ein kleines Liquid-Glass-Menü
  * aufklappt. Per Tastatur oder Touch öffnet ein Klick auf den Strich, Escape schließt.
  */
-export function EdgeMenu({ user }: { user: MenuUser }) {
+export function EdgeMenu({ user, presenter }: { user: MenuUser; presenter?: { active: boolean } }) {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -103,7 +104,7 @@ export function EdgeMenu({ user }: { user: MenuUser }) {
         onClick={() => setOpen((o) => !o)}
         className={cn("edge-handle fixed right-3 top-1/2 z-40 -translate-y-1/2", open && "edge-handle-open")}
       >
-        <span className="edge-handle-line" />
+        <span className="edge-handle-line" data-active={presenter?.active || undefined} />
       </button>
 
       {/* Das Menü */}
@@ -139,6 +140,22 @@ export function EdgeMenu({ user }: { user: MenuUser }) {
         <div className="edge-sep" />
         <div className="flex flex-col gap-0.5 pt-1.5">
           {item({ href: "/profil", label: "Mein Profil", icon: UserCircle }, pathname === "/profil")}
+          {presenter && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                window.dispatchEvent(new Event(PRESENTER_EVENT));
+              }}
+              className="edge-item group"
+            >
+              <span className="edge-icon">
+                <MonitorPlay className="size-[17px]" strokeWidth={1.9} aria-hidden />
+              </span>
+              Präsentationsmodus
+              {presenter.active && <span className="ml-auto size-1.5 rounded-full bg-[#ff9f0a]" aria-label="aktiv" />}
+            </button>
+          )}
           {item({ href: "/ueber", label: "Über ChoiceFTM", icon: Info })}
           <button type="button" onClick={toggleTheme} className="edge-item group">
             <span className="edge-icon">

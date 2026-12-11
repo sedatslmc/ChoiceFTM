@@ -7,12 +7,13 @@ import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { getModule, moduleParticipants } from "@/lib/data";
-import { todayInSchool, utcToZoned } from "@/lib/time";
+import { utcToZoned } from "@/lib/time";
 import { formatDayShort, formatTimeRange } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { AttendanceForm } from "./attendance-form";
+import { schoolToday } from "@/lib/clock";
 
 export const metadata: Metadata = { title: "Anwesenheit" };
 
@@ -29,7 +30,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
     db.select().from(schema.attendances).where(eq(schema.attendances.sessionId, session.id)),
   ]);
   const byStudent = new Map(records.map((r) => [r.studentId, r.present]));
-  const early = utcToZoned(session.startsAt).day > todayInSchool();
+  const early = utcToZoned(session.startsAt).day > (await schoolToday());
 
   return (
     <>

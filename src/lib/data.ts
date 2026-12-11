@@ -8,6 +8,7 @@ import { insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished
 import { parseClasses } from "./classes";
 import type { Category } from "./categories";
 import { utcToZoned } from "./time";
+import { getNow } from "./clock";
 
 /**
  * Lesende Abfragen. Summen (Stunden, Quoten) rechnet die Datenbank in wenigen
@@ -77,7 +78,7 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM sessions s WHERE s.module_id = m.id) AS sessionCount,
            (SELECT coalesce(sum(s.duration_minutes), 0) FROM sessions s WHERE s.module_id = m.id) AS plannedMinutes,
-           (SELECT min(s.starts_at) FROM sessions s WHERE s.module_id = m.id AND s.starts_at >= ${Date.now()}) AS nextSession
+           (SELECT min(s.starts_at) FROM sessions s WHERE s.module_id = m.id AND s.starts_at >= ${await getNow()}) AS nextSession
     FROM modules m JOIN users u ON u.id = m.teacher_id LEFT JOIN users c ON c.id = m.co_teacher_id
     WHERE m.school_year_id = ${yearId} ${teacherFilter}
     ORDER BY m.number`);
@@ -162,7 +163,7 @@ export async function enrollmentStats(
     LEFT JOIN attendances a ON a.session_id = s.id AND a.student_id = e.student_id
     WHERE ${sql.join(where, sql` AND `)}
     GROUP BY e.id ORDER BY m.number`);
-  const now = Date.now();
+  const now = await getNow();
   return rows.map((r) => {
     const q = quota(r.presentMinutes, r.heldMinutes);
     const finished = moduleFinished(r.lastSessionStart, now);
@@ -248,7 +249,7 @@ export async function upcomingSessions(yearId: string, opts: { teacherId?: strin
   return getDb().all<{ id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number }>(sql`
     SELECT s.id, m.id AS moduleId, m.title, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes
     FROM sessions s JOIN modules m ON m.id = s.module_id
-    WHERE m.school_year_id = ${yearId} AND s.starts_at >= ${Date.now()} ${extra}
+    WHERE m.school_year_id = ${yearId} AND s.starts_at >= ${await getNow()} ${extra}
     ORDER BY s.starts_at LIMIT ${limit}`);
 }
 
@@ -260,7 +261,7 @@ export async function openAttendanceChecks(yearId: string, teacherId?: string) {
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM attendances a WHERE a.session_id = s.id) AS recorded
     FROM sessions s JOIN modules m ON m.id = s.module_id
-    WHERE m.school_year_id = ${yearId} AND s.starts_at <= ${Date.now()} ${extra}
+    WHERE m.school_year_id = ${yearId} AND s.starts_at <= ${await getNow()} ${extra}
       AND (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) > (SELECT count(*) FROM attendances a WHERE a.session_id = s.id)
     ORDER BY s.starts_at DESC LIMIT 50`);
 }
@@ -285,7 +286,8 @@ export type Clash = { moduleId: string; otherTitle: string; startsAt: number };
  * überschneiden, für das der Schüler schon angemeldet ist (je Modul die erste Überschneidung).
  * Gleiche Regel wie sessionsOverlap() in src/lib/rules.ts.
  */
-export async function studentClashes(studentId: string, yearId: string, now = Date.now()): Promise<Map<string, Clash>> {
+export async function studentClashes(studentId: string, yearId: string, at?: number): Promise<Map<string, Clash>> {
+  const now = at ?? (await getNow());
   const rows = await getDb().all<Clash>(sql`
     SELECT s1.module_id AS moduleId, m2.title AS otherTitle, min(s1.starts_at) AS startsAt
     FROM enrollments e
@@ -303,7 +305,8 @@ export async function studentClashes(studentId: string, yearId: string, now = Da
 export type LiveSession = { id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number };
 
 /** Termine eigener Module, die gerade laufen (ab 15 Minuten vor Beginn bis zum Ende). */
-export async function liveSessions(teacherId: string, now = Date.now()): Promise<LiveSession[]> {
+export async function liveSessions(teacherId: string, at?: number): Promise<LiveSession[]> {
+  const now = at ?? (await getNow());
   return getDb().all<LiveSession>(sql`
     SELECT s.id, m.id AS moduleId, m.title, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes
     FROM sessions s JOIN modules m ON m.id = s.module_id

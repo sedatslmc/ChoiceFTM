@@ -137,7 +137,17 @@ function BottomBar({ role }: { role: Role }) {
 }
 
 /** App-Rahmen: schlanke Glas-Kopfzeile, Reiter oben (Desktop) bzw. unten (Handy). */
-export function AppShell({ user, live, children }: { user: ShellUser; live?: { title: string }; children: React.ReactNode }) {
+export function AppShell({
+  user,
+  live,
+  presenter,
+  children,
+}: {
+  user: ShellUser;
+  live?: { title: string };
+  presenter?: { active: boolean };
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const hasTabs = NAVIGATION[user.role].length > 1;
   return (
@@ -168,7 +178,7 @@ export function AppShell({ user, live, children }: { user: ShellUser; live?: { t
         <SiteFooter className="mt-12 border-t border-foreground/[0.06] pt-5" />
       </main>
       <BottomBar role={user.role} />
-      <EdgeMenu user={user} />
+      <EdgeMenu user={user} presenter={presenter} />
     </div>
   );
 }
