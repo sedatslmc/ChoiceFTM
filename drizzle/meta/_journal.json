@@ -40,10 +40,15 @@
     {
       "idx": 5,
       "version": "6",
-      "when": 1796987622863,
-      "tag": "0005_anmeldelimit",
       "when": 1796985682900,
       "tag": "0005_email_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797020123996,
+      "tag": "0006_anmeldelimit",
       "breakpoints": true
     }
   ]

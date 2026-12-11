@@ -369,6 +369,8 @@ export async function studentWeeklyMinutes(studentId: string, yearId: string): P
     weeks.set(week, (weeks.get(week) ?? 0) + r.minutes);
   }
   return [...weeks].map(([week, minutes]) => ({ week, minutes })).sort((a, b) => a.week.localeCompare(b.week));
+}
+
 /** Gibt es für einen Termin des Moduls schon erfasste Anwesenheit? */
 export async function moduleHasAttendance(moduleId: string): Promise<boolean> {
   const rows = await getDb()
