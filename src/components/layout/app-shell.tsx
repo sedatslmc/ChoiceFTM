@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Logo } from "./logo";
+import { EdgeMenu } from "./edge-menu";
+import { SiteFooter } from "./site-footer";
 import { ThemeToggle } from "./theme-toggle";
 import { HelpButton, Tutorial } from "./tutorial";
 
@@ -109,7 +111,7 @@ function BottomBar({ role }: { role: Role }) {
       aria-label="Hauptnavigation"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),12px)] sm:hidden"
     >
-      <ul className="glass-chrome pointer-events-auto flex w-full max-w-[420px] items-center gap-1 rounded-full p-1.5 shadow-float">
+      <ul className="glass-chrome bottom-bar pointer-events-auto flex w-full max-w-[420px] items-center gap-1 rounded-full p-1.5 shadow-float">
         {items.map((item) => {
           const Icon = ICONS[item.href] ?? House;
           const on = active === item.href;
@@ -136,7 +138,17 @@ function BottomBar({ role }: { role: Role }) {
 }
 
 /** App-Rahmen: schlanke Glas-Kopfzeile, Reiter oben (Desktop) bzw. unten (Handy). */
-export function AppShell({ user, live, children }: { user: ShellUser; live?: { title: string }; children: React.ReactNode }) {
+export function AppShell({
+  user,
+  live,
+  presenter,
+  children,
+}: {
+  user: ShellUser;
+  live?: { title: string };
+  presenter?: { active: boolean };
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const hasTabs = NAVIGATION[user.role].length > 1;
   return (
@@ -164,9 +176,11 @@ export function AppShell({ user, live, children }: { user: ShellUser; live?: { t
           )}
         </div>
       </header>
-      <main className={cn("mx-auto w-full max-w-[90rem] px-3 py-6 sm:px-6 sm:py-8 lg:px-8", hasTabs && "pb-28 sm:pb-8")}>{children}</main>
+      <main className={cn("mx-auto w-full max-w-[90rem] px-3 py-6 sm:px-6 sm:py-8 lg:px-8", hasTabs && "pb-28 sm:pb-8")}>{children}
+        <SiteFooter className="mt-12 border-t border-foreground/[0.06] pt-5" />
+      </main>
       <BottomBar role={user.role} />
-      <Tutorial role={user.role} email={user.email} />
+      <EdgeMenu user={user} presenter={presenter} />
     </div>
   );
 }

@@ -67,7 +67,7 @@ const userSchema = z.object({
   firstName: nameSchema("Vorname"),
   lastName: nameSchema("Nachname"),
   email: emailSchema,
-  role: z.enum(ROLES, { errorMap: () => ({ message: "Bitte eine Rolle wählen." }) }),
+  role: z.enum(ROLES, { error: "Bitte eine Rolle wählen." }),
   className: z.string().trim().max(20).optional().transform((v) => v || null),
   active: checkboxSchema,
 });

@@ -37,4 +37,16 @@ Falls die Datenbank nicht automatisch angelegt werden kann, im Dashboard unter *
 | Datenbank sichern | `npx wrangler d1 export choiceftm-v2 --remote --output=backup.sql` |
 | Auf früheren Zeitpunkt zurücksetzen | `npx wrangler d1 time-travel restore choiceftm-v2 --timestamp=<ISO-Zeit>` |
 
-Passwort vergessen: Ein Administrator setzt unter *Benutzer → Person → Neues Passwort* ein neues Passwort.
+Passwort vergessen: Mit eingerichtetem Mailversand (siehe unten) setzen Schüler und Lehrpersonen es unter `/passwort-vergessen` selbst per Code zurück. Sonst setzt ein Administrator unter *Benutzer → Person → Neues Passwort* ein neues Passwort.
+
+## E-Mail-Versand (optional, kostenlos)
+
+Mit Mailversand bestätigen Schüler bei der Registrierung ihre Schul-E-Mail mit einem sechsstelligen Code (so kann sich niemand unter fremdem Namen anmelden), „Passwort vergessen“ funktioniert und angemeldete Schüler bekommen eine Mail, wenn ein kommender Termin oder ein Modul abgesagt wird. Ohne Mailversand läuft alles wie bisher; die Admin-Übersicht weist darauf hin.
+
+1. Konto bei [Resend](https://resend.com) anlegen (kostenlos bis 3 000 Mails im Monat, 100 pro Tag).
+2. Unter *Domains* eine eigene Domain hinzufügen und die angezeigten DNS-Einträge setzen. Ohne eigene Domain verschickt Resend nur an die eigene Adresse.
+3. Unter *API Keys* einen Schlüssel mit „Sending access“ erzeugen.
+4. Im Cloudflare-Dashboard: *Workers & Pages → choiceftm → Settings → Variables and Secrets*:
+   - `RESEND_API_KEY` = der Schlüssel (Typ **Secret**)
+   - `MAIL_FROM` = Absender, z. B. `ChoiceFTM <noreply@deine-domain.at>`
+5. Speichern; die Variablen gelten sofort und bleiben bei jedem Deployment erhalten (`keep_vars`).

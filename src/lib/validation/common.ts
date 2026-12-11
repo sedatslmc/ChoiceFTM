@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const emailSchema = z
-  .string({ required_error: "E-Mail-Adresse ist erforderlich." })
+  .string({ error: "E-Mail-Adresse ist erforderlich." })
   .trim()
   .toLowerCase()
   .email("Bitte eine gültige E-Mail-Adresse eingeben.")
@@ -55,12 +55,12 @@ export const checkboxSchema = z.preprocess((v) => v === "on" || v === "true" || 
 /** Kalendertag im Format YYYY-MM-DD */
 export const daySchema = (label: string) =>
   z
-    .string({ required_error: `${label} ist erforderlich.` })
+    .string({ error: `${label} ist erforderlich.` })
     .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} ist erforderlich.`);
 
 export const intSchema = (label: string, min: number, max: number) =>
   z.coerce
-    .number({ invalid_type_error: `${label} muss eine Zahl sein.` })
+    .number({ error: `${label} muss eine Zahl sein.` })
     .int(`${label} muss eine ganze Zahl sein.`)
     .min(min, `${label} muss mindestens ${min} sein.`)
     .max(max, `${label} darf höchstens ${max} sein.`);

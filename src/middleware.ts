@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Die Middleware prüft nur, ob ein Sitzungs-Cookie vorhanden ist, und leitet
 // sonst zur Anmeldung um. Die eigentliche Prüfung der Sitzung und aller
 // Berechtigungen erfolgt serverseitig in Layouts, Seiten und Server Actions.
-const PUBLIC_PATHS = ["/login", "/registrieren", "/einrichtung", "/api/health"];
+const PUBLIC_PATHS = ["/login", "/registrieren", "/einrichtung", "/passwort-vergessen", "/ueber", "/datenschutz", "/impressum", "/api/health"];
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
