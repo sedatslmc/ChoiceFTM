@@ -4,6 +4,9 @@ import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { PasswordForm } from "./password-form";
+import { LogOut } from "lucide-react";
+import { logoutEverywhereAction } from "@/server/auth-actions";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export const metadata: Metadata = { title: "Mein Profil" };
 
@@ -43,6 +46,19 @@ export default async function ProfilePage() {
           </CardHeader>
           <CardContent>
             <PasswordForm />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Auf allen Geräten abmelden</CardTitle>
+            <CardDescription>Zum Beispiel, wenn du dich an einem fremden Computer nicht abgemeldet hast. Danach meldest du dich neu an.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form action={logoutEverywhereAction}>
+              <SubmitButton variant="secondary" pendingText="Abmelden …">
+                <LogOut /> Überall abmelden
+              </SubmitButton>
+            </form>
           </CardContent>
         </Card>
       </div>

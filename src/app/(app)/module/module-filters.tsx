@@ -1,50 +1,86 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories";
-import { DURATIONS, type Duration } from "@/lib/module-filter";
+import { DURATIONS, filterModules, hasFilter, parseModuleFilter, type Duration, type FilterableModule } from "@/lib/module-filter";
 import { cn } from "@/lib/utils";
 import { Input, Select } from "@/components/ui/input";
 
 const KEYS = ["q", "kategorie", "lehrkraft", "datum", "dauer"] as const;
+type Key = (typeof KEYS)[number];
+
+export type FilterModule = FilterableModule & { days: string[] };
 
 /**
- * Suchleiste und Filter der Modulwahl. Änderungen landen sofort in der Adresse (?q=…&kategorie=…),
- * gefiltert wird auf dem Server. Dadurch lässt sich eine Suche auch als Link teilen.
+ * Suchleiste und Filter der Modulwahl. Gefiltert wird direkt im Browser: Die Seite enthält alle
+ * Module, nicht passende Zeilen werden ausgeblendet. Das ist sofort da, und schnelle Filterwechsel
+ * können sich nicht gegenseitig überholen (früher lud jeder Wechsel die Seite vom Server neu, und
+ * manchmal blieb dabei der vorige Filter stehen). Die Filter stehen trotzdem in der Adresse
+ * (?q=…&kategorie=…), eine Suche lässt sich also als Link teilen.
  */
-export function ModuleFilters({ teachers, counts }: { teachers: { id: string; name: string }[]; counts: { shown: number; total: number } }) {
-  const router = useRouter();
+export function ModuleFilters({ teachers, modules, semester2 }: { teachers: { id: string; name: string }[]; modules: FilterModule[]; semester2: string }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  const [pending, startTransition] = useTransition();
-  const [q, setQ] = useState(params.get("q") ?? "");
+  const [values, setValues] = useState(() => fromParams(params));
+  const [q, setQ] = useState(values.q ?? "");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const apply = (key: (typeof KEYS)[number], value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    startTransition(() => router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false }));
-  };
+  // Zurück-/Vor-Taste oder ein Link mit anderen Filtern: Adresse gewinnt.
+  const written = useRef(params.toString());
+  if (params.toString() !== written.current) {
+    written.current = params.toString();
+    const next = fromParams(params);
+    setValues(next);
+    setQ(next.q ?? "");
+  }
 
-  // Freitext mit kurzer Verzögerung, damit nicht jeder Tastendruck neu lädt
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const update = (next: Partial<Record<Key, string>>) => {
+    const all = { ...values, ...next };
+    setValues(all);
+    const search = new URLSearchParams(params);
+    for (const k of KEYS) {
+      if (all[k]) search.set(k, all[k]!);
+      else search.delete(k);
+    }
+    const qs = search.toString();
+    written.current = qs;
+    // Nur die Adresse ändern, ohne neu zu laden (Next übernimmt das in useSearchParams).
+    window.history.replaceState(null, "", `${pathname}${qs ? `?${qs}` : ""}`);
+  };
+  const apply = (key: Key, value: string) => update({ [key]: value });
+
   const onSearch = (value: string) => {
     setQ(value);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => apply("q", value.trim()), 250);
+    timer.current = setTimeout(() => apply("q", value.trim()), 150);
+  };
+  const reset = () => {
+    clearTimeout(timer.current);
+    setQ("");
+    update(Object.fromEntries(KEYS.map((k) => [k, ""])));
   };
 
-  const category = params.get("kategorie") ?? "";
-  const active = KEYS.some((k) => params.get(k));
-  const reset = () => {
-    setQ("");
-    const next = new URLSearchParams(params);
-    KEYS.forEach((k) => next.delete(k));
-    startTransition(() => router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false }));
-  };
+  const filter = parseModuleFilter(values);
+  const visible = useMemo(() => {
+    if (!hasFilter(filter)) return null;
+    const days = new Map(modules.map((m) => [m.id, new Set(m.days)]));
+    return new Set(filterModules(modules, filter, days, (day) => (day >= semester2 ? 2 : 1)).map((m) => m.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modules, semester2, values]);
+
+  const shown = visible ? visible.size : modules.length;
+  const hiddenIds = visible ? modules.filter((m) => !visible.has(m.id)).map((m) => m.id) : [];
+  const emptySemesters = visible
+    ? ([1, 2] as const).filter((sem) => !modules.some((m) => visible.has(m.id) && (m.startDate >= semester2 ? 2 : 1) === sem))
+    : [];
+  const css = [
+    ...hiddenIds.map((id) => `[data-mid="${id}"]`),
+    ...emptySemesters.map((sem) => `[data-sem="${sem}"]`),
+  ];
+  const category = values.kategorie ?? "";
+  const active = KEYS.some((k) => values[k]);
 
   return (
     <form
@@ -52,9 +88,12 @@ export function ModuleFilters({ teachers, counts }: { teachers: { id: string; na
       className="glass mb-6 space-y-3 rounded-[22px] p-4 sm:p-5"
       onSubmit={(e) => {
         e.preventDefault();
+        clearTimeout(timer.current);
         apply("q", q.trim());
       }}
     >
+      {/* Ausblenden per CSS: die Zeilen selbst rendert der Server */}
+      <style>{(css.length ? `${css.join(",")}{display:none!important}` : "") + (visible && shown === 0 ? "[data-filter-empty]{display:block!important}" : "")}</style>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input
@@ -86,7 +125,7 @@ export function ModuleFilters({ teachers, counts }: { teachers: { id: string; na
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Select name="lehrkraft" aria-label="Lehrkraft" value={params.get("lehrkraft") ?? ""} onChange={(e) => apply("lehrkraft", e.target.value)}>
+        <Select name="lehrkraft" aria-label="Lehrkraft" value={values.lehrkraft ?? ""} onChange={(e) => apply("lehrkraft", e.target.value)}>
           <option value="">Alle Lehrkräfte</option>
           {teachers.map((t) => (
             <option key={t.id} value={t.id}>
@@ -94,7 +133,7 @@ export function ModuleFilters({ teachers, counts }: { teachers: { id: string; na
             </option>
           ))}
         </Select>
-        <Select name="dauer" aria-label="Dauer" value={params.get("dauer") ?? ""} onChange={(e) => apply("dauer", e.target.value)}>
+        <Select name="dauer" aria-label="Dauer" value={values.dauer ?? ""} onChange={(e) => apply("dauer", e.target.value)}>
           <option value="">Jede Dauer</option>
           <optgroup label="Laufzeit">
             {(["semester", "jahr"] as Duration[]).map((d) => (
@@ -118,7 +157,7 @@ export function ModuleFilters({ teachers, counts }: { teachers: { id: string; na
             type="date"
             aria-label="Termin am"
             title="Nur Module mit einem Termin an diesem Tag"
-            value={params.get("datum") ?? ""}
+            value={values.datum ?? ""}
             onChange={(e) => apply("datum", e.target.value)}
             className="pl-[5.75rem]"
           />
@@ -126,9 +165,7 @@ export function ModuleFilters({ teachers, counts }: { teachers: { id: string; na
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-        <span aria-live="polite" className={cn("transition-opacity", pending && "opacity-50")}>
-          {counts.shown === counts.total ? `${counts.total} Module` : `${counts.shown} von ${counts.total} Modulen`}
-        </span>
+        <span aria-live="polite">{shown === modules.length ? `${modules.length} Module` : `${shown} von ${modules.length} Modulen`}</span>
         <span className="flex items-center gap-2">
           {active && (
             <button type="button" onClick={reset} className="inline-flex items-center gap-1 rounded-full px-2 py-1 font-medium text-primary hover:bg-primary/10">
@@ -139,4 +176,13 @@ export function ModuleFilters({ teachers, counts }: { teachers: { id: string; na
       </div>
     </form>
   );
+}
+
+function fromParams(params: URLSearchParams | { get(k: string): string | null }): Partial<Record<Key, string>> {
+  const out: Partial<Record<Key, string>> = {};
+  for (const k of KEYS) {
+    const v = params.get(k);
+    if (v) out[k] = v;
+  }
+  return out;
 }
