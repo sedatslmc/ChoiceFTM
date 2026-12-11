@@ -19,7 +19,7 @@ import {
 } from "@/components/tour/demo-pages";
 
 /**
- * Interaktive Einführung: eine Demo der App mit Beispieldaten, in der Schritt für Schritt
+ * Interaktive Einführung: ein Nachbau der App mit Beispieldaten, in der Schritt für Schritt
  * genau das Feld hervorgehoben wird, das man anklicken soll. Der Rest der Seite wird abgedunkelt
  * und ist gesperrt. Nichts davon wird gespeichert.
  *
@@ -37,46 +37,60 @@ type Step = {
   target?: string;
   title: string;
   text: React.ReactNode;
-  /** Klick-Schritt: geht weiter, sobald die Demo diesen Zustand erreicht */
+  /** Klick-Schritt: geht weiter, sobald der Nachbau diesen Zustand erreicht */
   done?: (s: DemoState) => boolean;
-  /** Info-Schritt: Knopf „Weiter“, optional mit Änderung an der Demo */
+  /** Info-Schritt: Knopf „Weiter“, optional mit Änderung am Nachbau */
   apply?: Partial<DemoState>;
 };
 
 const HELP = (
   <>
-    Über das <CircleHelp className="inline size-4 align-[-3px]" /> oben in der Leiste kannst du diese Demo jederzeit wieder starten.
+    Die Einführung findest du jederzeit wieder über das <CircleHelp className="inline size-4 align-[-3px]" /> oben in der Leiste.
   </>
 );
+
+const TRY = "Du klickst dabei selbst mit, an einem Beispiel. An deinen echten Daten wird nichts verändert.";
 
 function studentSteps(): Step[] {
   return [
     {
       title: "Willkommen bei ChoiceFTM!",
-      text: "In dieser kurzen Demo probierst du alles selbst aus: ein Modul suchen, dich anmelden und ein Zertifikat ansehen. Es sind nur Beispieldaten, nichts wird gespeichert. Klicke immer auf das blau umrandete Feld.",
+      text: `Hier wählst du deine Wahlmodule und sammelst Stunden. In ein paar kurzen Schritten zeigen wir dir, wie alles funktioniert. ${TRY}`,
     },
-    { target: "hours", title: "Deine Stunden", text: "Hier siehst du, wie viele Stunden du schon besucht hast und wie viele bis zum Jahresziel fehlen." },
-    { target: "nav-modules", title: "Module wählen", text: "Klicke auf „Module wählen“, um alle Angebote zu sehen.", done: (s) => s.page === "modules" },
-    { target: "cat-SPORT", title: "Nach Kategorie filtern", text: "Du interessierst dich für Sport? Klicke auf „Sport“.", done: (s) => s.category === "SPORT" },
+    {
+      target: "hours",
+      title: "Deine Übersicht",
+      text: "Das ist deine Startseite. Hier siehst du, wie viele Stunden du schon besucht hast und wie viele dir bis zum Jahresziel noch fehlen.",
+    },
+    { target: "nav-modules", title: "Module finden", text: "Alle Angebote findest du unter „Module wählen“. Klicke darauf.", done: (s) => s.page === "modules" },
+    { target: "cat-SPORT", title: "Liste eingrenzen", text: "Mit den Kategorien siehst du nur, was dich interessiert. Klicke auf „Sport“.", done: (s) => s.category === "SPORT" },
     {
       target: `module-${DEMO_MODULE_ID}`,
-      title: "Modul öffnen",
-      text: "Klicke auf „Klettern & Bouldern“, um Details und alle Termine zu sehen.",
+      title: "Modul ansehen",
+      text: "Klicke auf „Klettern & Bouldern“, um mehr über das Modul zu erfahren.",
       done: (s) => s.page === "detail",
     },
-    { target: "detail-sessions", title: "Termine prüfen", text: "Hier stehen alle Termine. Passt das in deinen Wochenplan? Überschneidungen mit deinen Modulen erkennt ChoiceFTM automatisch." },
-    { target: "enroll", title: "Jetzt anmelden", text: "Klicke auf „Anmelden“. Mehr ist nicht nötig!", done: (s) => s.enrolled },
+    {
+      target: "detail-sessions",
+      title: "Termine prüfen",
+      text: "Hier stehen alle Termine. Wenn sich ein Modul mit einem überschneidet, das du schon hast, kannst du dich nicht anmelden. Das prüft ChoiceFTM automatisch.",
+    },
+    { target: "enroll", title: "Anmelden", text: "Passt alles? Dann klicke auf „Anmelden“. Das war es schon!", done: (s) => s.enrolled },
     { target: "nav-dash", title: "Zurück zur Übersicht", text: "Klicke auf „Übersicht“.", done: (s) => s.page === "dash" },
-    { target: "my-modules", title: "Geschafft", text: "Das neue Modul steht jetzt unter „Meine Module“, die Termine erscheinen rechts daneben." },
-    { target: "nav-zert", title: "Zertifikate", text: "Klicke auf „Zertifikate“. Dort findest du alle Nachweise.", done: (s) => s.page === "zert" },
+    {
+      target: "my-modules",
+      title: "Du bist dabei",
+      text: "Das Modul steht jetzt unter „Meine Module“, die Termine siehst du rechts daneben. Abmelden kannst du dich auf der Modulseite, solange die Anmeldung offen ist.",
+    },
+    { target: "nav-zert", title: "Zertifikate", text: "Unter „Zertifikate“ findest du alle deine Nachweise. Klicke darauf.", done: (s) => s.page === "zert" },
     { target: "cert-view", title: "Zertifikat ansehen", text: "Klicke beim Zertifikat auf „Ansehen“.", done: (s) => s.certOpen },
     {
       target: "cert-preview",
-      title: "So sieht ein Zertifikat aus",
-      text: "Du bekommst es für jedes abgeschlossene Modul mit mindestens 80 % Anwesenheit, fertig als PDF zum Herunterladen.",
+      title: "Dein Zertifikat",
+      text: "Für jedes abgeschlossene Modul mit mindestens 80 % Anwesenheit bekommst du so ein Zertifikat als PDF. Eine Bestätigung über deine Stunden kannst du jederzeit herunterladen.",
       apply: { certOpen: false },
     },
-    { title: "Fertig!", text: HELP },
+    { title: "Alles klar!", text: <>Jetzt kennst du die wichtigsten Schritte. {HELP}</> },
   ];
 }
 
@@ -84,24 +98,24 @@ function teacherSteps(): Step[] {
   return [
     {
       title: "Willkommen bei ChoiceFTM!",
-      text: "In dieser kurzen Demo trägst du einmal die Anwesenheit ein. Es sind nur Beispieldaten, nichts wird gespeichert. Klicke immer auf das blau umrandete Feld.",
+      text: `Hier verwaltest du deine Wahlmodule und trägst die Anwesenheit ein. In ein paar kurzen Schritten zeigen wir dir, wie das geht. ${TRY}`,
     },
-    { target: "live-card", title: "Termin läuft gerade", text: "Sobald einer deiner Termine beginnt, erscheint er ganz oben, auf jedem Gerät." },
+    { target: "live-card", title: "Termin läuft gerade", text: "Sobald einer deiner Termine beginnt, erscheint er ganz oben auf deiner Startseite, auch am Handy." },
     { target: "present-first", title: "Anwesenheit eintragen", text: "Felix ist da. Klicke bei ihm auf „Anwesend“.", done: (s) => s.attendance[FIRST_STUDENT] === "present" },
     {
       target: "all-present",
       title: "Alle auf einmal",
-      text: "Sind alle da? Mit „Alle anwesend“ geht es schneller. Einzelne kannst du danach noch auf „Abwesend“ setzen.",
+      text: "Sind alle da? Mit „Alle anwesend“ geht es schneller. Wer fehlt, setzt du danach einfach auf „Abwesend“.",
       done: (s) => ALL_STUDENTS.every((id) => s.attendance[id]),
     },
     { target: "save-attendance", title: "Speichern", text: "Klicke auf „Anwesenheit speichern“.", done: (s) => s.saved },
-    { target: "overview", title: "Überblick", text: "Rechts siehst du die bisherige Anwesenheitsquote jeder Person. Ab 80 % gibt es ein Zertifikat." },
+    { target: "overview", title: "Überblick", text: "Rechts siehst du die bisherige Anwesenheit jeder Person. Ab 80 % bekommt sie am Ende ein Zertifikat." },
     {
       target: "new-module",
       title: "Eigenes Modul anlegen",
-      text: "Mit „Neues Modul“ legst du ein Modul mit Terminen an. Du kannst eine zweite Lehrperson hinzufügen und auch ganze Klassen eintragen.",
+      text: "Mit „Neues Modul“ legst du ein Modul mit allen Terminen an. Du kannst eine zweite Lehrperson dazunehmen und auch ganze Klassen eintragen.",
     },
-    { title: "Fertig!", text: HELP },
+    { title: "Alles klar!", text: <>Jetzt kennst du die wichtigsten Schritte. {HELP}</> },
   ];
 }
 
@@ -109,14 +123,14 @@ function adminSteps(): Step[] {
   return [
     {
       title: "Willkommen bei ChoiceFTM!",
-      text: "Eine kurze Runde durch die Verwaltung, mit Beispieldaten. Nichts wird gespeichert. Klicke immer auf das blau umrandete Feld.",
+      text: `Als Administrator behältst du Schuljahre, Module und Personen im Blick. In ein paar kurzen Schritten zeigen wir dir, wo du was findest. ${TRY}`,
     },
     { target: "admin-classes", title: "Stunden je Klasse", text: "Auf der Übersicht siehst du sofort, in welchen Klassen Schüler zu wenig Stunden gebucht haben." },
     { target: "nav-modules", title: "Module", text: "Klicke auf „Module“.", done: (s) => s.page === "modules" },
-    { target: "admin-modules", title: "Alle Module", text: "Alle Module des Schuljahres mit Belegung. Von hier legst du Module an oder exportierst sie als CSV." },
+    { target: "admin-modules", title: "Alle Module", text: "Hier stehen alle Module des Schuljahres mit ihrer Belegung. Du kannst neue anlegen oder die Liste als CSV herunterladen." },
     { target: "nav-people", title: "Personen", text: "Klicke auf „Personen“.", done: (s) => s.page === "people" },
-    { target: "people", title: "Personen verwalten", text: "Lehrpersonen und Schüler suchen, anlegen, Klassen ändern oder Konten sperren." },
-    { title: "Fertig!", text: HELP },
+    { target: "people", title: "Personen verwalten", text: "Hier suchst und legst du Lehrpersonen und Schüler an, änderst Klassen oder sperrst Konten." },
+    { title: "Alles klar!", text: <>Jetzt kennst du die wichtigsten Stellen. {HELP}</> },
   ];
 }
 
@@ -209,7 +223,7 @@ function DemoTour({ user, onClose }: { user: DemoUser; onClose: () => void }) {
         finishAction={
           last && user.role === "STUDENT"
             ? {
-                label: "Echte Module wählen",
+                label: "Module wählen",
                 run: () => {
                   onClose();
                   router.push("/module");
@@ -394,7 +408,7 @@ function Spotlight({
         )}
         <div className="mt-4 flex items-center gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>
-            {first ? "Überspringen" : last ? "Schließen" : "Demo beenden"}
+            {first ? "Überspringen" : "Schließen"}
           </Button>
           <div className="ml-auto flex gap-2">
             {last && finishAction && (
@@ -409,7 +423,7 @@ function Spotlight({
             )}
             {!last && !clickStep && (
               <Button size="sm" onClick={onNext} data-autofocus>
-                {first ? "Demo starten" : "Weiter"}
+                {first ? "Los geht’s" : "Weiter"}
               </Button>
             )}
           </div>

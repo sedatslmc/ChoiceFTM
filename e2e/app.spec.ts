@@ -353,12 +353,12 @@ test.describe("Tools am rechten Rand", () => {
 test.describe("Einführung beim ersten Login", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("Schüler spielt die Demo durch, ohne dass etwas gespeichert wird; Fragezeichen startet sie erneut", async ({ page }) => {
+  test("Schüler klickt die Einführung durch, ohne dass etwas gespeichert wird; Fragezeichen startet sie erneut", async ({ page }) => {
     await login(page, STUDENT);
     const bubble = page.getByTestId("tour-bubble");
     const tour = page.getByTestId("demo-tour");
     await expect(bubble).toContainText("Willkommen bei ChoiceFTM");
-    await bubble.getByRole("button", { name: "Demo starten" }).click();
+    await bubble.getByRole("button", { name: "Los geht’s" }).click();
     await bubble.getByRole("button", { name: "Weiter" }).click();
     // Klick neben das markierte Feld bewirkt nichts
     await page.mouse.click(5, 400);
@@ -376,7 +376,7 @@ test.describe("Einführung beim ersten Login", () => {
     await tour.locator('[data-tour="cert-view"]').click();
     await expect(tour.locator('[data-tour="cert-preview"]')).toContainText("Zertifikat");
     await bubble.getByRole("button", { name: "Weiter" }).click();
-    await expect(bubble).toContainText("Fertig!");
+    await expect(bubble).toContainText("Alles klar!");
     await bubble.getByRole("button", { name: "Schließen" }).click();
     await expect(tour).toHaveCount(0);
 
@@ -390,11 +390,11 @@ test.describe("Einführung beim ersten Login", () => {
     await expect(page.getByTestId("tour-bubble")).toContainText("Willkommen bei ChoiceFTM");
   });
 
-  test("Lehrpersonen tragen in der Demo die Anwesenheit ein", async ({ page }) => {
+  test("Lehrpersonen tragen in der Einführung die Anwesenheit ein", async ({ page }) => {
     await login(page, TEACHER);
     const bubble = page.getByTestId("tour-bubble");
     const tour = page.getByTestId("demo-tour");
-    await bubble.getByRole("button", { name: "Demo starten" }).click();
+    await bubble.getByRole("button", { name: "Los geht’s" }).click();
     await bubble.getByRole("button", { name: "Weiter" }).click();
     await tour.locator('[data-tour="present-first"]').click();
     await tour.locator('[data-tour="all-present"]').click();
