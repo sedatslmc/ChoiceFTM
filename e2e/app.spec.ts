@@ -292,16 +292,17 @@ test.describe("Verbesserungen Dezember", () => {
     await expect(page.getByRole("link", { name: "Passwort vergessen?" })).toBeVisible();
   });
 
-  test("Seitenmenü rechts klappt beim Heranfahren auf", async ({ page, isMobile }) => {
+  test("Tools rechts klappen beim Heranfahren auf", async ({ page, isMobile }) => {
     test.skip(isMobile, "nur Desktop");
     await login(page, ADMIN);
-    const menu = page.getByRole("dialog", { name: "Schnellmenü" });
-    await expect(menu).toBeHidden();
-    await page.getByRole("button", { name: "Schnellmenü öffnen" }).hover();
-    await expect(menu).toBeVisible();
-    await menu.getByRole("link", { name: "Personen" }).click();
-    await expect(page).toHaveURL(/\/benutzer/);
-    await expect(menu).toBeHidden();
+    const tools = page.getByRole("dialog", { name: "Tools" });
+    await expect(tools).toBeHidden();
+    await page.getByRole("button", { name: "Tools öffnen" }).hover();
+    await expect(tools).toBeVisible();
+    await expect(tools.getByRole("link")).toHaveCount(0);
+    // Maus weg vom Rand: das Menü zieht sich wieder zurück
+    await page.mouse.move(300, 300);
+    await expect(tools).toBeHidden();
   });
 
   test("Termine mit erfasster Anwesenheit lassen sich nicht löschen", async ({ page }) => {
@@ -330,14 +331,11 @@ test.describe("Verbesserungen Dezember", () => {
   });
 });
 
-test.describe("Präsentationsmodus", () => {
-  test("Admin wechselt per Schnellmenü die Ansicht und stellt die Demo-Uhr", async ({ page }) => {
+test.describe("Tools am rechten Rand", () => {
+  test("Admin wechselt die Ansicht und stellt die Demo-Uhr", async ({ page }) => {
     await login(page, ADMIN);
-    const panel = page.getByRole("dialog", { name: "Präsentationsmodus" });
-    const menu = page.getByRole("dialog", { name: "Schnellmenü" });
-    await page.getByRole("button", { name: "Schnellmenü öffnen" }).hover();
-    await menu.getByRole("button", { name: "Präsentationsmodus" }).click();
-    await expect(menu).toBeHidden();
+    const panel = page.getByRole("dialog", { name: "Tools" });
+    await page.getByRole("button", { name: "Tools öffnen" }).click();
     await expect(panel).toBeVisible();
     await panel.getByRole("button", { name: "Schüler" }).click();
     await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/Andrea/);
@@ -349,12 +347,10 @@ test.describe("Präsentationsmodus", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Andrea/);
   });
 
-  test("ist für andere Rollen nicht vorhanden", async ({ page }) => {
+  test("sind für andere Rollen nicht vorhanden", async ({ page }) => {
     await login(page, TEACHER);
-    await page.getByRole("button", { name: "Schnellmenü öffnen" }).hover();
-    await expect(page.getByRole("dialog", { name: "Schnellmenü" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Präsentationsmodus" })).toHaveCount(0);
-    await expect(page.getByRole("dialog", { name: "Präsentationsmodus" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Tools öffnen" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Tools" })).toHaveCount(0);
   });
 });
 

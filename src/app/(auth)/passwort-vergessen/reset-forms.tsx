@@ -5,7 +5,27 @@ import { requestPasswordResetAction, resetPasswordAction } from "@/server/auth-a
 import { Alert } from "@/components/ui/alert";
 import { Field, Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { CodeInput } from "../registrieren/bestaetigen/verify-form";
+
+export function CodeInput({ error, defaultValue }: { error?: string; defaultValue?: string }) {
+  return (
+    <Field label="Code aus der E-Mail" htmlFor="code" error={error}>
+      <Input
+        id="code"
+        name="code"
+        defaultValue={defaultValue}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9 ]*"
+        maxLength={7}
+        required
+        autoFocus
+        aria-invalid={Boolean(error)}
+        placeholder="123456"
+        className="text-center text-xl font-semibold tracking-[0.4em]"
+      />
+    </Field>
+  );
+}
 
 export function RequestForm() {
   const [state, action] = useActionState(requestPasswordResetAction, {});

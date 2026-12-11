@@ -14,18 +14,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Lehrpersonen sehen auf jeder Seite einen Hinweis, wenn gerade ein eigener Termin läuft.
   const [[live], presenter] = await Promise.all([user.role === "TEACHER" ? liveSessions(user.id) : Promise.resolve([]), presenterData(user)]);
   return (
-    <AppShell
-      user={user}
-      live={live ? { title: live.title } : undefined}
-      presenter={presenter ? { active: presenter.clockOffset !== 0 || presenter.viewing.role !== "ADMIN" } : undefined}
-    >
+    <AppShell user={user} live={live ? { title: live.title } : undefined}>
       {children}
-      {presenter && <PresenterRail data={presenter} integrated />}
+      {presenter && <PresenterRail data={presenter} />}
     </AppShell>
   );
 }
 
-/** Daten für die Präsentationsleiste (nur für Administratoren mit eingeschaltetem Präsentationsmodus). */
+/** Daten für die Tools-Leiste rechts (nur für Administratoren, solange sie eingeblendet ist). */
 async function presenterData(viewing: SessionUser): Promise<PresenterData | null> {
   const presenter = await getPresenter();
   if (!presenter) return null;

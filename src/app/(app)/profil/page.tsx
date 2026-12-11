@@ -56,7 +56,7 @@ export default async function ProfilePage() {
         {showPresenter && (
           <Card>
             <CardHeader>
-              <CardTitle>Präsentationsmodus</CardTitle>
+              <CardTitle>Tools</CardTitle>
               <CardDescription>
                 Schmaler Strich am rechten Bildschirmrand: Maus an den Rand oder Alt + P öffnet ein Menü, mit dem du zwischen Admin-,
                 Lehrer- und Schüleransicht wechselst und Datum und Uhrzeit vorstellst. Nur für Administratoren, nur in diesem Browser.
@@ -65,7 +65,7 @@ export default async function ProfilePage() {
             <CardContent>
               <form action={setPresenterAction.bind(null, hidden)}>
                 <Button type="submit" variant={hidden ? "primary" : "secondary"}>
-                  {hidden ? "Präsentationsmodus einschalten" : "Präsentationsmodus ausschalten"}
+                  {hidden ? "Tools einblenden" : "Tools ausblenden"}
                 </Button>
               </form>
             </CardContent>
