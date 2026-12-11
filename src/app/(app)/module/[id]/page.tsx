@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth/session";
 import { CATEGORY_LABELS } from "@/lib/categories";
 import { enrollmentStats, getModule, moduleParticipants, moduleSessions, studentClashes } from "@/lib/data";
 import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
-import { todayInSchool, utcToZoned } from "@/lib/time";
+import { utcToZoned } from "@/lib/time";
 import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
 import { deleteSessionAction, staffUnenrollAction } from "@/server/module-actions";
 import { ActionButton } from "@/components/app/action-button";
@@ -23,6 +23,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "../enroll-button";
 import { AddSessionForm, StaffEnrollForm } from "./forms";
+import { getNow } from "@/lib/clock";
 
 export const metadata: Metadata = { title: "Modul" };
 
@@ -61,7 +62,8 @@ export default async function ModulePage({
       ])
     : [new Map<string, boolean>(), undefined];
   const plannedMinutes = sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
-  const today = todayInSchool();
+  const now = await getNow();
+  const today = utcToZoned(new Date(now)).day;
   const { angelegt, gespeichert } = await searchParams;
 
   const otherStudents = manage
@@ -111,7 +113,7 @@ export default async function ModulePage({
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone="outline">Modul {mod.number}</Badge>
             <Badge tone="outline">{semesterOf(mod.startDate, mod.schoolYear)}. Semester</Badge>
-            <RegistrationBadge status={registrationStatus(mod, today)} />
+            <RegistrationBadge status={registrationStatus(mod, today, now)} />
           </span>
         }
         actions={
@@ -126,7 +128,7 @@ export default async function ModulePage({
                 <Pencil /> Bearbeiten
               </Link>
             )}
-            {isStudent && !clash && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0) : canEnroll(mod, today)) && (
+            {isStudent && !clash && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0, now) : canEnroll(mod, today, now)) && (
               <EnrollButton
                 moduleId={mod.id}
                 enrolled={Boolean(myStats)}
@@ -141,7 +143,7 @@ export default async function ModulePage({
           {angelegt ? `Modul angelegt mit ${sessions.length} Terminen.` : "Gespeichert."}
         </Alert>
       )}
-      {clash && canEnroll(mod, today) && (
+      {clash && canEnroll(mod, today, now) && (
         <Alert tone="warning" className="mb-6">
           Die Termine überschneiden sich mit deinem Modul „{clash.otherTitle}“ (z. B. {formatDayShort(new Date(clash.startsAt))}). Deshalb
           kannst du dich nicht selbst anmelden. Bei Fragen hilft dir die Lehrperson.
@@ -182,7 +184,7 @@ export default async function ModulePage({
                   {sessions.map((s) => {
                     const reached = utcToZoned(new Date(s.startsAt)).day <= today;
                     return (
-                      <TR key={s.id} className={s.startsAt + s.durationMinutes * 60000 < Date.now() ? "text-muted-foreground" : undefined}>
+                      <TR key={s.id} className={s.startsAt + s.durationMinutes * 60000 < now ? "text-muted-foreground" : undefined}>
                         <TD className="whitespace-nowrap">{formatDayShort(new Date(s.startsAt))}</TD>
                         <TD className="whitespace-nowrap text-muted-foreground">
                           {formatTimeRange(s.startsAt, s.durationMinutes)}

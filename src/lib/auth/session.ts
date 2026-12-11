@@ -32,11 +32,14 @@ export async function startLogin(user: Pick<User, "id" | "loginKey">): Promise<v
 }
 
 export async function endLogin(): Promise<void> {
-  (await cookies()).delete(LOGIN_COOKIE);
+  const jar = await cookies();
+  jar.delete(LOGIN_COOKIE);
+  jar.delete(VIEW_AS_COOKIE);
+  jar.delete(CLOCK_COOKIE);
 }
 
-/** Aktueller Benutzer der Anfrage (einmal pro Request geprüft). */
-export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+/** Angemeldeter Benutzer laut Login-Cookie (ohne Präsentationsmodus). */
+export const getRealUser = cache(async (): Promise<SessionUser | null> => {
   const value = (await cookies()).get(LOGIN_COOKIE)?.value;
   if (!value) return null;
   const userId = value.split(".")[0];
@@ -44,8 +47,48 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   await ensureSchema();
   const user = await getDb().query.users.findFirst({ where: eq(schema.users.id, userId) });
   if (!user || !user.active || !(await verifyLogin(value, user.loginKey))) return null;
+  return pick(user);
+});
+
+function pick(user: User): SessionUser {
   const { id, email, firstName, lastName, role, className } = user;
   return { id, email, firstName, lastName, role, className };
+}
+
+/**
+ * Präsentationsmodus (nur Administratoren): Ansicht als andere Person und
+ * verstellte Demo-Uhr. Beides liegt in Cookies dieses Browsers und gilt nur,
+ * solange das Login-Cookie einem aktiven Administrator gehört.
+ */
+export const PRESENTER_COOKIE = "cftm_presenter";
+export const VIEW_AS_COOKIE = "cftm_view_as";
+export const CLOCK_COOKIE = "cftm_clock";
+
+export type Presenter = { admin: SessionUser; viewAsId: string | null; clockOffset: number };
+
+export const getPresenter = cache(async (): Promise<Presenter | null> => {
+  const admin = await getRealUser();
+  if (!admin || admin.role !== "ADMIN") return null;
+  const jar = await cookies();
+  if (jar.get(PRESENTER_COOKIE)?.value === "off") return null;
+  const viewAsId = jar.get(VIEW_AS_COOKIE)?.value || null;
+  const clockOffset = Number(jar.get(CLOCK_COOKIE)?.value);
+  return { admin, viewAsId: viewAsId === admin.id ? null : viewAsId, clockOffset: Number.isFinite(clockOffset) ? clockOffset : 0 };
+});
+
+/** Ist der Präsentationsmodus für diesen Administrator ausgeschaltet? */
+export async function presenterHidden(): Promise<boolean> {
+  return (await cookies()).get(PRESENTER_COOKIE)?.value === "off";
+}
+
+/** Aktueller Benutzer der Anfrage (einmal pro Request geprüft); im Präsentationsmodus die gewählte Person. */
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+  const real = await getRealUser();
+  if (!real || real.role !== "ADMIN") return real;
+  const presenter = await getPresenter();
+  if (!presenter?.viewAsId) return real;
+  const target = await getDb().query.users.findFirst({ where: eq(schema.users.id, presenter.viewAsId) });
+  return target && target.active ? pick(target) : real;
 });
 
 /** Für Seiten: ohne Login zur Anmeldung, mit falscher Rolle zum Dashboard. */

@@ -5,7 +5,6 @@ import type { SessionUser } from "@/lib/auth/session";
 import { countUsers, getYears, listModules, studentTotals } from "@/lib/data";
 import { LIGHT_LABELS, semester2Start, semesterOf, type Light } from "@/lib/rules";
 import { formatDate, formatHours } from "@/lib/utils";
-import { todayInSchool } from "@/lib/time";
 import { LightBadge } from "@/components/app/badges";
 import { YearSelect } from "@/components/app/year-select";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { schoolToday } from "@/lib/clock";
 
 const EXPORTS = [
   ["module", "Module"],
@@ -60,7 +60,7 @@ export async function AdminDashboard({
   const enrollments = modules.reduce((s, m) => s + m.enrolled, 0);
   const completed = totals.reduce((s, t) => s + t.completedMinutes, 0);
   const insufficient = totals.filter((t) => t.insufficient);
-  const semester = semesterOf(todayInSchool(), year);
+  const semester = semesterOf(await schoolToday(), year);
   const lights = (["green", "yellow", "red", "neutral"] as Light[]).map((l) => ({ l, n: totals.filter((t) => t.light === l).length }));
   const filter = lights.some((x) => x.l === lightFilter) ? (lightFilter as Light) : undefined;
   const shown = filter ? totals.filter((t) => t.light === filter) : totals;

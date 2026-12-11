@@ -7,6 +7,7 @@ import { enrollmentStats, getModule, listModules, studentTotals, yearFromParam }
 import { LIGHT_LABELS } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { minutesToHours } from "@/lib/utils";
+import { getNow } from "@/lib/clock";
 
 /**
  * CSV-Exporte (Excel-tauglich, Semikolon):
@@ -95,7 +96,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
           JOIN enrollments e ON e.module_id = m.id
           JOIN users u ON u.id = e.student_id
           LEFT JOIN attendances a ON a.session_id = s.id AND a.student_id = u.id
-          WHERE ${filter} AND s.starts_at <= ${Date.now()}
+          WHERE ${filter} AND s.starts_at <= ${await getNow()}
           ORDER BY m.number, s.starts_at, u.last_name, u.first_name`);
         rows = data.map((r) => {
           const { day, time } = utcToZoned(new Date(r.startsAt));

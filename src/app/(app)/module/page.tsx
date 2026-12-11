@@ -8,7 +8,6 @@ import { CATEGORY_LABELS } from "@/lib/categories";
 import { getYears, listModules, moduleSessionDays, studentClashes, yearFromParam, type ModuleRow } from "@/lib/data";
 import { filterModules, hasFilter, parseModuleFilter } from "@/lib/module-filter";
 import { REGISTRATION_LABELS, registrationStatus, semesterOf, type RegistrationStatus } from "@/lib/rules";
-import { todayInSchool } from "@/lib/time";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { YearSelect } from "@/components/app/year-select";
 import { Alert } from "@/components/ui/alert";
@@ -20,6 +19,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "./enroll-button";
 import { ModuleFilters } from "./module-filters";
+import { getNow } from "@/lib/clock";
+import { utcToZoned } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Module" };
 
@@ -83,7 +84,8 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
       )
     : new Set<string>();
   const clashes = isStudent ? await studentClashes(user.id, year.id) : new Map();
-  const today = todayInSchool();
+  const now = await getNow();
+  const today = utcToZoned(new Date(now)).day;
   const offered = isStudent ? modules.filter((m) => m.endDate >= today) : modules;
   const visible = hasFilter(filter)
     ? filterModules(offered, filter, filter.datum ? await moduleSessionDays(year.id) : new Map(), (day) => semesterOf(day, year))
@@ -170,7 +172,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                 <TBody>
                   {list.map((m) => {
                     const enrolled = mine.has(m.id);
-                    const status = registrationStatus(m, today);
+                    const status = registrationStatus(m, today, now);
                     return (
                       <TR key={m.id}>
                         <TD className="tabular text-muted-foreground">{m.number}</TD>

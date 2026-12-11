@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth/session";
+import { getRealUser, presenterHidden, requireUser } from "@/lib/auth/session";
+import { setPresenterAction } from "@/server/presenter-actions";
+import { Button } from "@/components/ui/button";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -9,6 +11,9 @@ export const metadata: Metadata = { title: "Mein Profil" };
 
 export default async function ProfilePage() {
   const user = await requireUser();
+  const real = await getRealUser();
+  const showPresenter = real?.role === "ADMIN" && real.id === user.id;
+  const hidden = showPresenter && (await presenterHidden());
   return (
     <>
       <PageHeader title="Mein Profil" description="Deine Kontodaten. Änderungen an Name oder E-Mail nimmt die Administration vor." />
@@ -45,6 +50,24 @@ export default async function ProfilePage() {
             <PasswordForm />
           </CardContent>
         </Card>
+        {showPresenter && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Präsentationsmodus</CardTitle>
+              <CardDescription>
+                Schmaler Strich am rechten Bildschirmrand: Maus an den Rand oder Alt + P öffnet ein Menü, mit dem du zwischen Admin-,
+                Lehrer- und Schüleransicht wechselst und Datum und Uhrzeit vorstellst. Nur für Administratoren, nur in diesem Browser.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form action={setPresenterAction.bind(null, hidden)}>
+                <Button type="submit" variant={hidden ? "primary" : "secondary"}>
+                  {hidden ? "Präsentationsmodus einschalten" : "Präsentationsmodus ausschalten"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </>
   );

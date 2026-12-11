@@ -5,7 +5,6 @@ import type { SessionUser } from "@/lib/auth/session";
 import { enrollmentStats, upcomingSessions } from "@/lib/data";
 import { openMinutes, quota, semesterOf, trafficLight } from "@/lib/rules";
 import { formatHours, progressPercent } from "@/lib/utils";
-import { todayInSchool } from "@/lib/time";
 import { LightBadge } from "@/components/app/badges";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +12,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { SessionList } from "./shared";
+import { getNow } from "@/lib/clock";
+import { utcToZoned } from "@/lib/time";
 
 /** Schüler: Fortschritt, eigene Module mit Quote und Zertifikat, nächste Termine. */
 export async function StudentDashboard({ user, year }: { user: SessionUser; year: SchoolYear }) {
@@ -25,13 +26,14 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
   const planned = stats.reduce((s, r) => s + r.plannedMinutes, 0);
   const q = quota(completed, held);
   const pct = progressPercent(completed, year.targetHours * 60);
-  const semester = semesterOf(todayInSchool(), year);
+  const now = await getNow();
+  const semester = semesterOf(utcToZoned(new Date(now)).day, year);
   const missing = year.targetHours * 60 - planned;
 
   return (
     <>
       <p className="type-eyebrow text-muted-foreground">
-        {new Intl.DateTimeFormat("de-AT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Vienna" }).format(new Date())}
+        {new Intl.DateTimeFormat("de-AT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Vienna" }).format(new Date(now))}
       </p>
       <h1 className="type-display mb-6 mt-1 text-[1.75rem] sm:text-[2.125rem]">Hallo {user.firstName}</h1>
 
