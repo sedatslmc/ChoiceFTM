@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AttendanceForm } from "../module/[id]/termin/[terminId]/attendance-form";
+import { getNow } from "@/lib/clock";
 
 /**
  * Live-Ansicht für einen laufenden Termin: zuerst die Anwesenheit kontrollieren,
@@ -22,7 +23,7 @@ export async function LivePanel({ session, yearId }: { session: LiveSession; yea
   ]);
   const byStudent = new Map(records.map((r) => [r.studentId, r.present]));
   const statsBy = new Map(stats.map((s) => [s.studentId, s]));
-  const started = Date.now() >= session.startsAt;
+  const started = (await getNow()) >= session.startsAt;
   const present = records.filter((r) => r.present).length;
 
   return (

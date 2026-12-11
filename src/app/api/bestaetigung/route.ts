@@ -5,6 +5,7 @@ import { renderConfirmationPdf } from "@/lib/certificate-pdf";
 import { enrollmentStats, getModule, getYears } from "@/lib/data";
 import { pdfResponse } from "@/lib/pdf-response";
 import { formatDate, formatHours, fullName } from "@/lib/utils";
+import { getNow } from "@/lib/clock";
 
 /**
  * Kurzbestätigung als PDF, aus den erfassten Anwesenheiten erzeugt:
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
 
   const moduleId = url.searchParams.get("modul");
   const yearId = url.searchParams.get("jahr");
-  const today = formatDate(new Date());
+  const today = formatDate(new Date(await getNow()));
   const row = (s: Awaited<ReturnType<typeof enrollmentStats>>[number]) => ({
     module: s.title,
     period: `${formatDate(s.startDate)} – ${formatDate(s.endDate)}`,

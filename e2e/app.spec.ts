@@ -253,3 +253,24 @@ test.describe("Klassen", () => {
   });
 });
 
+
+test.describe("Präsentationsmodus", () => {
+  test("Admin wechselt per Randleiste die Ansicht und stellt die Demo-Uhr", async ({ page }) => {
+    await login(page, ADMIN);
+    const panel = page.getByRole("dialog", { name: "Präsentationsmodus" });
+    await page.getByRole("button", { name: "Präsentationsmodus öffnen" }).click();
+    await panel.getByRole("button", { name: "Schüler" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/Andrea/);
+    await panel.getByRole("button", { name: /Schuljahresende/ }).click();
+    await expect(panel.getByText(/^\+\d+ T/)).toBeVisible();
+    await panel.getByRole("button", { name: "Zurück zur Echtzeit" }).click();
+    await expect(panel.getByText("Echtzeit", { exact: true })).toBeVisible();
+    await panel.getByRole("button", { name: "Admin" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Andrea/);
+  });
+
+  test("ist für andere Rollen nicht vorhanden", async ({ page }) => {
+    await login(page, TEACHER);
+    await expect(page.getByRole("button", { name: "Präsentationsmodus öffnen" })).toHaveCount(0);
+  });
+});
