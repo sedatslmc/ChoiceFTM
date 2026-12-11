@@ -6,6 +6,7 @@ import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { SCHEDULES } from "@/db/schema";
+import { CATEGORIES } from "@/lib/categories";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, studentClashes } from "@/lib/data";
@@ -26,6 +27,7 @@ const optionalDateTime = z
 const moduleSchema = z
   .object({
     title: text(120).min(1, "Titel ist erforderlich."),
+    category: z.enum(CATEGORIES, { message: "Bitte eine Kategorie wählen." }).default("SONSTIGES"),
     description: text(4000).default(""),
     partner: optionalText(120),
     contact: optionalText(200),
@@ -256,23 +258,37 @@ export async function staffEnrollAction(_: ActionState, formData: FormData): Pro
   const user = await assertUser("ADMIN", "TEACHER");
   const mod = await loadManagedModule(user, String(formData.get("moduleId")));
   const moduleId = mod.id;
-  const ids = formData.getAll("studentId").map(String).filter(Boolean);
-  if (!ids.length) return { errors: { studentId: "Bitte einen Schüler wählen." } };
   const db = getDb();
-  const students = await db
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(and(inArray(schema.users.id, ids), eq(schema.users.role, "STUDENT"), eq(schema.users.active, true)));
-  if (students.length)
+  const className = String(formData.get("klasse") ?? "").trim();
+  let students: { id: string }[];
+  if (className) {
+    // Ganze Klasse: alle aktiven Schüler dieser Klasse (bereits Eingetragene bleiben unverändert)
+    students = await db
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(and(eq(schema.users.className, className), eq(schema.users.role, "STUDENT"), eq(schema.users.active, true)));
+    if (!students.length) return { errors: { klasse: "In dieser Klasse gibt es keine aktiven Schüler." } };
+  } else {
+    const ids = formData.getAll("studentId").map(String).filter(Boolean);
+    if (!ids.length) return { errors: { studentId: "Bitte einen Schüler wählen." } };
+    students = await db
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(and(inArray(schema.users.id, ids.slice(0, 90)), eq(schema.users.role, "STUDENT"), eq(schema.users.active, true)));
+  }
+  // Pakete zu 25 Zeilen bleiben unter der D1-Grenze von 100 Parametern pro Anweisung
+  for (const rows of chunk(students, 25))
     await db
       .insert(schema.enrollments)
-      .values(students.map((s) => ({ studentId: s.id, moduleId })))
+      .values(rows.map((s) => ({ studentId: s.id, moduleId })))
       .onConflictDoNothing();
   const [{ n }] = (await db.select({ n: count() }).from(schema.enrollments).where(eq(schema.enrollments.moduleId, moduleId))) as [{ n: number }];
   revalidatePath("/", "layout");
   return {
     ok: true,
-    message: n > mod.maxParticipants ? `Eingetragen. Achtung: ${n} Teilnehmer bei höchstens ${mod.maxParticipants}.` : "Eingetragen.",
+    message:
+      (className ? `Klasse ${className} eingetragen (${students.length} Schüler).` : "Eingetragen.") +
+      (n > mod.maxParticipants ? ` Achtung: ${n} Teilnehmer bei höchstens ${mod.maxParticipants}.` : ""),
   };
 }
 

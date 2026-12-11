@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +7,7 @@ import { ClipboardCheck, Download, Pencil, Trash2 } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import { CATEGORY_LABELS } from "@/lib/categories";
 import { enrollmentStats, getModule, moduleParticipants, moduleSessions, studentClashes } from "@/lib/data";
 import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
 import { todayInSchool, utcToZoned } from "@/lib/time";
@@ -77,10 +79,16 @@ export default async function ModulePage({
             ),
           ),
         )
-        .orderBy(asc(schema.users.lastName), asc(schema.users.firstName))
+        .orderBy(asc(schema.users.className), asc(schema.users.lastName), asc(schema.users.firstName))
     : [];
+  const openByClass = new Map<string, number>();
+  for (const s of otherStudents) if (s.className) openByClass.set(s.className, (openByClass.get(s.className) ?? 0) + 1);
+  const classOptions = [...openByClass]
+    .map(([name, open]) => ({ name, open }))
+    .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
 
   const facts: [string, React.ReactNode][] = [
+    ["Kategorie", CATEGORY_LABELS[mod.category]],
     ["Lehrperson", mod.coTeacher ? `${fullName(mod.teacher)} & ${fullName(mod.coTeacher)}` : fullName(mod.teacher)],
     ...(mod.partner ? ([["Externer Partner", mod.partner]] as [string, string][]) : []),
     ["Zeitraum", `${formatDate(mod.startDate)} – ${formatDate(mod.endDate)}`],
@@ -263,10 +271,19 @@ export default async function ModulePage({
                     </TR>
                   </THead>
                   <TBody>
-                    {participants.map((p) => {
+                    {participants.map((p, i) => {
                       const st = statsByStudent.get(p.id);
+                      const newClass = i === 0 || participants[i - 1]!.className !== p.className;
                       return (
-                        <TR key={p.id}>
+                        <Fragment key={p.id}>
+                        {newClass && (
+                          <TR className="bg-foreground/[0.03] hover:bg-foreground/[0.03]">
+                            <TD colSpan={5} className="py-1.5 text-xs font-semibold text-muted-foreground">
+                              Klasse {p.className ?? "unbekannt"} · {participants.filter((x) => x.className === p.className).length}
+                            </TD>
+                          </TR>
+                        )}
+                        <TR>
                           <TD className="font-medium">
                             {isAdmin ? (
                               <Link href={`/benutzer/${p.id}`} className="hover:text-primary">
@@ -296,6 +313,7 @@ export default async function ModulePage({
                             </TD>
                           )}
                         </TR>
+                        </Fragment>
                       );
                     })}
                   </TBody>
@@ -310,7 +328,8 @@ export default async function ModulePage({
                   <p className="mb-2 text-xs text-muted-foreground">Jederzeit möglich, auch außerhalb des Anmeldezeitraums und über die Höchstzahl hinaus.</p>
                   <StaffEnrollForm
                     moduleId={mod.id}
-                    students={otherStudents.map((s) => ({ id: s.id, label: `${s.lastName}, ${s.firstName}${s.className ? ` (${s.className})` : ""}` }))}
+                    students={otherStudents.map((s) => ({ id: s.id, label: `${s.lastName}, ${s.firstName}${s.className ? ` (${s.className})` : ""}`, className: s.className }))}
+                    classes={classOptions}
                   />
                   </div>
                 </details>

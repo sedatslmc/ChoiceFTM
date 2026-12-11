@@ -6,6 +6,8 @@ import { getDb, schema } from "@/db";
 import type { SchoolYear } from "@/db/schema";
 import { insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight, type Light } from "./rules";
 import { parseClasses } from "./classes";
+import type { Category } from "./categories";
+import { utcToZoned } from "./time";
 
 /**
  * Lesende Abfragen. Summen (Stunden, Quoten) rechnet die Datenbank in wenigen
@@ -38,6 +40,8 @@ export type ModuleRow = {
   id: string;
   number: number;
   title: string;
+  category: Category;
+  description: string;
   partner: string | null;
   location: string;
   startDate: string;
@@ -49,7 +53,11 @@ export type ModuleRow = {
   registrationStart: number | null;
   registrationEnd: number | null;
   teacherId: string;
+  /** Beide Lehrpersonen, z. B. "Thomas Lehrer & Katharina Berger" */
   teacherName: string;
+  primaryTeacherName: string;
+  coTeacherId: string | null;
+  coTeacherName: string | null;
   enrolled: number;
   sessionCount: number;
   plannedMinutes: number;
@@ -59,10 +67,12 @@ export type ModuleRow = {
 export async function listModules(yearId: string, opts: { teacherId?: string } = {}): Promise<ModuleRow[]> {
   const teacherFilter = opts.teacherId ? sql`AND (m.teacher_id = ${opts.teacherId} OR m.co_teacher_id = ${opts.teacherId})` : sql``;
   return getDb().all<ModuleRow>(sql`
-    SELECT m.id, m.number, m.title, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
+    SELECT m.id, m.number, m.title, m.category, m.description, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
            m.schedule, m.min_participants AS minParticipants, m.max_participants AS maxParticipants,
            m.cost_cents AS costCents, m.registration_start AS registrationStart, m.registration_end AS registrationEnd,
-           m.teacher_id AS teacherId,
+           m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
+           u.first_name || ' ' || u.last_name AS primaryTeacherName,
+           c.first_name || ' ' || c.last_name AS coTeacherName,
            u.first_name || ' ' || u.last_name || coalesce(' & ' || c.first_name || ' ' || c.last_name, '') AS teacherName,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM sessions s WHERE s.module_id = m.id) AS sessionCount,
@@ -71,6 +81,21 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
     FROM modules m JOIN users u ON u.id = m.teacher_id LEFT JOIN users c ON c.id = m.co_teacher_id
     WHERE m.school_year_id = ${yearId} ${teacherFilter}
     ORDER BY m.number`);
+}
+
+/** Kalendertage (Schulzeit) aller Termine je Modul eines Schuljahres, für den Datumsfilter. */
+export async function moduleSessionDays(yearId: string): Promise<Map<string, Set<string>>> {
+  const rows = await getDb().all<{ moduleId: string; startsAt: number }>(sql`
+    SELECT s.module_id AS moduleId, s.starts_at AS startsAt
+    FROM sessions s JOIN modules m ON m.id = s.module_id
+    WHERE m.school_year_id = ${yearId}`);
+  const days = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const set = days.get(r.moduleId) ?? new Set<string>();
+    set.add(utcToZoned(new Date(r.startsAt)).day);
+    days.set(r.moduleId, set);
+  }
+  return days;
 }
 
 export async function getModule(id: string) {
@@ -210,7 +235,7 @@ export async function moduleParticipants(moduleId: string): Promise<Participant[
     .from(schema.enrollments)
     .innerJoin(schema.users, eq(schema.users.id, schema.enrollments.studentId))
     .where(eq(schema.enrollments.moduleId, moduleId))
-    .orderBy(asc(schema.users.lastName), asc(schema.users.firstName));
+    .orderBy(asc(schema.users.className), asc(schema.users.lastName), asc(schema.users.firstName));
 }
 
 /** Kommende Termine (für Dashboards), optional nur eigene Module bzw. eigene Anmeldungen. */

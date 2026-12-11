@@ -1,0 +1,115 @@
+/**
+ * Suche und Filter der Ansicht „Module wählen“, ohne Datenbankzugriff
+ * (dadurch einfach zu testen, siehe tests/module-filter.test.ts).
+ *
+ *   q          Freitext: Titel, Beschreibung, Partner, Ort, Lehrperson, Nummer
+ *   kategorie  z. B. NACHHILFE
+ *   lehrkraft  Id einer Lehrperson (verantwortlich oder 2. Lehrperson)
+ *   datum      JJJJ-MM-TT: Modul hat an diesem Tag einen Termin
+ *   dauer      Laufzeit (ein Semester / ganzes Schuljahr) oder Stundenumfang
+ */
+import { CATEGORIES, type Category } from "./categories";
+
+export const DURATIONS = {
+  semester: "Ein Semester",
+  jahr: "Ganzes Schuljahr",
+  kurz: "Bis 15 Stunden",
+  mittel: "15 bis 30 Stunden",
+  lang: "Über 30 Stunden",
+} as const;
+export type Duration = keyof typeof DURATIONS;
+
+export type ModuleFilter = {
+  q?: string;
+  kategorie?: Category;
+  lehrkraft?: string;
+  datum?: string;
+  dauer?: Duration;
+};
+
+export type FilterableModule = {
+  id: string;
+  number: number;
+  title: string;
+  category: Category;
+  description: string;
+  partner: string | null;
+  location: string;
+  teacherId: string;
+  coTeacherId: string | null;
+  teacherName: string;
+  plannedMinutes: number;
+  startDate: string;
+  endDate: string;
+};
+
+/** Liest die Filter aus den Suchparametern; Ungültiges wird ignoriert. */
+export function parseModuleFilter(params: Record<string, string | string[] | undefined>): ModuleFilter {
+  const one = (k: string) => {
+    const v = params[k];
+    return (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
+  };
+  const kategorie = one("kategorie");
+  const datum = one("datum");
+  const dauer = one("dauer");
+  return {
+    q: one("q")?.slice(0, 100),
+    kategorie: CATEGORIES.includes(kategorie as Category) ? (kategorie as Category) : undefined,
+    lehrkraft: one("lehrkraft"),
+    datum: datum && /^\d{4}-\d{2}-\d{2}$/.test(datum) ? datum : undefined,
+    dauer: dauer && dauer in DURATIONS ? (dauer as Duration) : undefined,
+  };
+}
+
+export function hasFilter(f: ModuleFilter): boolean {
+  return Boolean(f.q || f.kategorie || f.lehrkraft || f.datum || f.dauer);
+}
+
+/** Kleinbuchstaben ohne Akzente, damit „fussball“ auch „Fußball“ findet. */
+export function normalize(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
+
+function matchesDuration(m: FilterableModule, dauer: Duration, semesterOf: (day: string) => 1 | 2): boolean {
+  const hours = m.plannedMinutes / 60;
+  switch (dauer) {
+    case "semester":
+      return semesterOf(m.startDate) === semesterOf(m.endDate);
+    case "jahr":
+      return semesterOf(m.startDate) !== semesterOf(m.endDate);
+    case "kurz":
+      return hours <= 15;
+    case "mittel":
+      return hours > 15 && hours <= 30;
+    case "lang":
+      return hours > 30;
+  }
+}
+
+/**
+ * Wendet alle gesetzten Filter an (UND-verknüpft). Mehrere Suchwörter müssen alle vorkommen.
+ * `sessionDays`: Termintage je Modul; `semesterOf`: Semester eines Tages im Schuljahr.
+ */
+export function filterModules<T extends FilterableModule>(
+  modules: T[],
+  f: ModuleFilter,
+  sessionDays: Map<string, Set<string>>,
+  semesterOf: (day: string) => 1 | 2,
+): T[] {
+  const words = f.q ? normalize(f.q).split(/\s+/).filter(Boolean) : [];
+  return modules.filter((m) => {
+    if (f.kategorie && m.category !== f.kategorie) return false;
+    if (f.lehrkraft && m.teacherId !== f.lehrkraft && m.coTeacherId !== f.lehrkraft) return false;
+    if (f.datum && !sessionDays.get(m.id)?.has(f.datum)) return false;
+    if (f.dauer && !matchesDuration(m, f.dauer, semesterOf)) return false;
+    if (words.length) {
+      const haystack = normalize([m.number, m.title, m.description, m.partner, m.location, m.teacherName].filter(Boolean).join(" "));
+      if (!words.every((w) => haystack.includes(w))) return false;
+    }
+    return true;
+  });
+}

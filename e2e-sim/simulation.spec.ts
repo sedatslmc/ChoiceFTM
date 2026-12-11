@@ -444,7 +444,7 @@ test.describe.serial("Simulation Schuljahr", () => {
         if ((await details.getAttribute("open")) === null) await page.getByText("+ Schüler eintragen").click();
         await page.getByLabel("Schüler suchen").fill(`${s.last}, ${s.first} (${s.className})`);
         await expect(page.getByLabel("Schüler", { exact: true })).not.toHaveValue("");
-        await page.getByRole("button", { name: "Eintragen" }).click();
+        await page.getByRole("button", { name: "Eintragen", exact: true }).click();
         await expect(page.getByText(/^Eingetragen/)).toBeVisible();
       }
       await expect(page.getByRole("heading", { name: "Teilnehmer (10)" })).toBeVisible();
@@ -519,7 +519,7 @@ test.describe.serial("Simulation Schuljahr", () => {
       const text = await page.locator("main").innerText();
       if (!text.includes(`${h}`)) issue(`${s.email}: Übersicht zeigt die Stunden (${minutes} min) nicht`);
       // Zertifikate
-      for (const href of await page.getByRole("link", { name: "Zertifikat" }).evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute("href")!))) {
+      for (const href of await page.getByRole("link", { name: "Zertifikat", exact: true }).evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute("href")!))) {
         const res = await page.request.get(href);
         if (res.status() !== 200 || res.headers()["content-type"] !== "application/pdf") issue(`${s.email}: Zertifikat ${href} → ${res.status()}`);
       }

@@ -17,6 +17,7 @@
  */
 import { relations, sql } from "drizzle-orm";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { CATEGORIES } from "../lib/categories";
 
 export const ROLES = ["ADMIN", "TEACHER", "STUDENT"] as const;
 export type Role = (typeof ROLES)[number];
@@ -97,6 +98,8 @@ export const modules = sqliteTable(
     /** Optionale zweite Lehrperson mit denselben Rechten */
     coTeacherId: text("co_teacher_id").references(() => users.id),
     title: text("title").notNull(),
+    /** Kategorie, z. B. "NACHHILFE" */
+    category: text("category", { enum: CATEGORIES }).notNull().default("SONSTIGES"),
     description: text("description").notNull().default(""),
     /** Externer Partner, z. B. "Rotes Kreuz" (leer = schulintern) */
     partner: text("partner"),

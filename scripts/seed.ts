@@ -38,9 +38,17 @@ async function main() {
     }),
   );
 
+  // Vorjahr als Historie (nicht aktiv) mit abgeschlossenen Modulen
+  out.push(
+    insert("school_years", {
+      id: sid("year-prev"), name: "Demo-Vorjahr", start_date: addDays(today, -425), end_date: addDays(today, -70), target_hours: 175, classes: "2a\n2b\n3a", active: false,
+    }),
+  );
+
   user("admin", "admin@choiceftm.local", "Andrea", "Admin", "ADMIN");
   user("teacher", "lehrer@choiceftm.local", "Thomas", "Lehrer", "TEACHER");
   user("teacher2", "k.berger@choiceftm.local", "Katharina", "Berger", "TEACHER");
+  user("teacher3", "s.winkler@choiceftm.local", "Sabine", "Winkler", "TEACHER");
   const students: string[] = [];
   for (let i = 0; i < 20; i++) {
     const key = `student-${i}`;
@@ -49,27 +57,54 @@ async function main() {
     students.push(sid(key));
   }
 
-  const modules = [
-    { key: "fussball", title: "Fußball-AG", teacher: "teacher", start: -56, end: 120, time: "14:00", dur: 90, max: 22, partner: null, members: 14, location: "Turnhalle" },
-    { key: "erstehilfe", title: "Erste Hilfe Grundkurs", teacher: "teacher2", coTeacher: "teacher", start: -42, end: -14, time: "15:00", dur: 120, max: 16, partner: "Rotes Kreuz", members: 8, location: "Rotkreuz-Haus" },
-    { key: "robotik", title: "Robotik und Programmieren", teacher: "teacher", start: 7, end: 180, time: "15:45", dur: 90, max: 12, partner: null, members: 4, location: "Informatikraum" },
-    { key: "theater", title: "Schultheater", teacher: "teacher2", start: -30, end: 150, time: "16:00", dur: 120, max: 6, partner: null, members: 6, location: "Aula" },
+  type SeedModule = {
+    key: string; title: string; teacher: string; coTeacher?: string; category: string; start: number; end: number; time: string; dur: number; max: number;
+    partner: string | null; members: number; location: string; description?: string;
+    /** Feste Teilnehmer (Index in `students`) statt der Standardauswahl */
+    memberIdx?: number[];
+    /** Alle 14 Tage statt wöchentlich */
+    biweekly?: boolean;
+    year?: string;
+  };
+  const modules: SeedModule[] = [
+    { key: "fussball", title: "Fußball-AG", teacher: "teacher", category: "SPORT", start: -56, end: 120, time: "14:00", dur: 90, max: 22, partner: null, members: 14, location: "Turnhalle" },
+    { key: "erstehilfe", title: "Erste Hilfe Grundkurs", teacher: "teacher2", coTeacher: "teacher", category: "GESUNDHEIT", start: -42, end: -14, time: "15:00", dur: 120, max: 16, partner: "Rotes Kreuz", members: 8, location: "Rotkreuz-Haus" },
+    { key: "robotik", title: "Robotik und Programmieren", teacher: "teacher", category: "TECHNIK", start: 7, end: 180, time: "15:45", dur: 90, max: 12, partner: null, members: 4, location: "Informatikraum" },
+    { key: "theater", title: "Schultheater", teacher: "teacher2", category: "KREATIV", start: -30, end: 150, time: "16:00", dur: 120, max: 6, partner: null, members: 6, location: "Aula" },
     // Gleicher Wochentag wie die Fußball-AG und zeitlich überlappend → zeigt die Zeitüberschneidung
-    { key: "chor", title: "Schulchor", teacher: "teacher2", start: 7, end: 150, time: "14:30", dur: 60, max: 20, partner: null, members: 0, location: "Musiksaal" },
+    { key: "chor", title: "Schulchor", teacher: "teacher2", category: "KREATIV", start: 7, end: 150, time: "14:30", dur: 60, max: 20, partner: null, members: 0, location: "Musiksaal" },
+    // Nachhilfe (ein Semester, Mittagspause, andere Wochentage als die Fußball-AG)
+    { key: "nh-mathe", title: "Nachhilfe Mathematik", teacher: "teacher", category: "NACHHILFE", start: -54, end: 84, time: "13:10", dur: 50, max: 12, partner: null, members: 6, memberIdx: [3, 6, 9, 12, 15, 18], location: "R105",
+      description: "Gleichungen, Funktionen und Prozentrechnung: Wir üben gezielt den aktuellen Schularbeitsstoff in kleinen Gruppen." },
+    { key: "nh-deutsch", title: "Nachhilfe Deutsch", teacher: "teacher3", category: "NACHHILFE", start: -53, end: 84, time: "13:10", dur: 50, max: 12, partner: null, members: 5, memberIdx: [2, 5, 8, 11, 14], location: "R106",
+      description: "Rechtschreibung, Grammatik und Textsorten für die Schularbeit (Erörterung, Kommentar, Zusammenfassung)." },
+    { key: "nh-englisch", title: "Nachhilfe Englisch", teacher: "teacher3", category: "NACHHILFE", start: -55, end: 84, time: "13:10", dur: 50, max: 12, partner: null, members: 6, memberIdx: [0, 4, 7, 10, 13, 16], location: "R107",
+      description: "Grammar, vocabulary and writing: Wir bereiten Schularbeiten vor und üben Sprechen in kleinen Gruppen." },
+    { key: "eh-kurs", title: "Erste-Hilfe-Kurs (16 h)", teacher: "teacher2", category: "GESUNDHEIT", start: 98, end: 196, time: "14:00", dur: 120, max: 16, partner: "Rotes Kreuz", members: 0, biweekly: true, location: "Rotkreuz-Haus",
+      description: "16-stündiger Erste-Hilfe-Kurs des Roten Kreuzes, alle zwei Wochen über das 2. Semester: Notruf, stabile Seitenlage, Wiederbelebung und Defibrillator. Mit Teilnahmebestätigung." },
+    // Vorjahr: abgeschlossene Module von Sam Schüler → Zertifikate und Kurzbestätigungen
+    { key: "vj-nh-mathe", year: "year-prev", title: "Nachhilfe Mathematik", teacher: "teacher", category: "NACHHILFE", start: -411, end: -250, time: "13:10", dur: 50, max: 12, partner: null, members: 6, memberIdx: [0, 1, 4, 7, 10, 13], location: "R105",
+      description: "Gleichungen, Funktionen und Prozentrechnung im kleinen Kreis." },
+    { key: "vj-eh-kurs", year: "year-prev", title: "Erste-Hilfe-Kurs (16 h)", teacher: "teacher2", category: "GESUNDHEIT", start: -230, end: -132, time: "14:00", dur: 120, max: 16, partner: "Rotes Kreuz", members: 9, memberIdx: [0, 2, 3, 5, 6, 8, 9, 11, 12], biweekly: true, location: "Rotkreuz-Haus",
+      description: "16-stündiger Erste-Hilfe-Kurs des Roten Kreuzes mit Teilnahmebestätigung." },
   ];
   modules.forEach((m, index) => {
     const id = sid(`module-${m.key}`);
     out.push(
       insert("modules", {
-        id, number: index + 1, school_year_id: sid("year"), teacher_id: sid(m.teacher),
-        co_teacher_id: "coTeacher" in m && m.coTeacher ? sid(m.coTeacher) : null, title: m.title,
-        description: `${m.title}: Demomodul für ChoiceFTM.`, partner: m.partner, contact: m.partner ? "kurse@rotes-kreuz.example" : null,
-        location: m.location, start_date: addDays(today, m.start), end_date: addDays(today, m.end), schedule: "WEEKLY",
-        min_participants: 6, max_participants: m.max, cost_cents: m.partner ? 1500 : null, created_at: now,
+        id, number: index + 1, school_year_id: sid(m.year ?? "year"), teacher_id: sid(m.teacher),
+        co_teacher_id: m.coTeacher ? sid(m.coTeacher) : null, title: m.title, category: m.category,
+        description: m.description ?? `${m.title}: Demomodul für ChoiceFTM.`, partner: m.partner, contact: m.partner ? "kurse@rotes-kreuz.example" : null,
+        location: m.location, start_date: addDays(today, m.start), end_date: addDays(today, m.end), schedule: m.biweekly ? "CUSTOM" : "WEEKLY",
+        min_participants: m.category === "NACHHILFE" ? 3 : 6, max_participants: m.max, cost_cents: m.partner ? 1500 : null, created_at: now,
       }),
     );
-    const starts = planSessions({ schedule: "WEEKLY", startDate: addDays(today, m.start), endDate: addDays(today, m.end), time: m.time, durationMinutes: m.dur });
-    const members = students.slice(index, index + m.members);
+    const dates: string[] = [];
+    if (m.biweekly) for (let d = m.start; d <= m.end; d += 14) dates.push(addDays(today, d));
+    const starts = planSessions({
+      schedule: m.biweekly ? "CUSTOM" : "WEEKLY", startDate: addDays(today, m.start), endDate: addDays(today, m.end), time: m.time, durationMinutes: m.dur, dates,
+    });
+    const members = m.memberIdx ? m.memberIdx.map((i) => students[i]!) : students.slice(index, index + m.members);
     for (const s of members) out.push(insert("enrollments", { id: `${id}-${s}`, student_id: s, module_id: id, created_at: now }));
     starts.forEach((start, i) => {
       const sessionId = `${id}-s${i}`;
@@ -77,7 +112,8 @@ async function main() {
       // Vergangene Termine erfassen, außer dem letzten (offene Kontrolle für das Dashboard)
       if (start.getTime() < now - 7 * 86400000)
         members.forEach((s, j) => {
-          const present = (i + j) % (j % 4 === 3 ? 2 : 7) !== 0; // einige Schüler fehlen öfter → gelbe/rote Ampel
+          // Sam Schüler (Index 0) fehlt in Nachhilfe und Erste Hilfe nur selten → Zertifikate im Vorjahr
+          const present = m.memberIdx && s === students[0] ? i % 9 !== 4 : (i + j) % (j % 4 === 3 ? 2 : 7) !== 0; // einige fehlen öfter → gelbe/rote Ampel
           out.push(insert("attendances", { session_id: sessionId, student_id: s, present, recorded_at: now }));
         });
     });

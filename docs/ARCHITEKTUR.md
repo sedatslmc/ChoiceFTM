@@ -18,7 +18,7 @@ flowchart LR
 |---|---|
 | `src/app/(auth)` | Login und Ersteinrichtung |
 | `src/app/(app)` | Alle Seiten nach dem Login: Übersicht (je Rolle), Module, Personen, Schuljahr, Profil |
-| `src/app/api` | CSV-Exporte, PDF-Zertifikate, Health-Check |
+| `src/app/api` | CSV-Exporte, PDF-Zertifikate und Kurzbestätigungen, Health-Check |
 | `src/server` | Server Actions: alles, was Daten ändert (Formulare und Knöpfe) |
 | `src/lib/rules.ts` | **Alle Rechenregeln** an einer Stelle (Stunden, Quote, Ampel, Semester, Anmeldung, Live-Termin, Termine) |
 | `src/lib/data.ts` | Lesende Datenbankabfragen (Summen rechnet die Datenbank) |
@@ -97,6 +97,7 @@ erDiagram
     text teacher_id FK "zuständige Lehrperson"
     text co_teacher_id FK "optionale 2. Lehrperson"
     text title
+    text category "NACHHILFE, GESUNDHEIT, SPORT …"
     text description
     text partner "externer Anbieter, optional"
     text contact
@@ -133,13 +134,13 @@ erDiagram
 - Eine Anmeldung ist pro Schüler und Modul eindeutig (`UNIQUE(student_id, module_id)`).
 - Eine Anwesenheit ist pro Termin und Schüler eindeutig (Primärschlüssel aus beiden).
 - Löscht man ein Modul, verschwinden dessen Termine, Anmeldungen und Anwesenheiten mit (`ON DELETE CASCADE`).
-- Zertifikate werden nicht gespeichert, sondern bei jedem Abruf aus diesen Daten erzeugt.
+- Zertifikate und Kurzbestätigungen werden nicht gespeichert, sondern bei jedem Abruf aus diesen Daten erzeugt (passen also immer zu den besuchten Modulen).
 
 ## 4. Ablauf der Anmeldung
 
 ```mermaid
 flowchart TD
-  R[Schüler registriert sich selbst<br/>mit Schul-E-Mail] --> B[Schüler öffnet „Module wählen“<br/>sortiert nach Semester]
+  R[Schüler registriert sich selbst<br/>mit Schul-E-Mail] --> B[Schüler öffnet „Module wählen“<br/>sortiert nach Semester, mit Suche und Filtern]
   B --> C{Anmeldung für dieses Modul offen?<br/>ohne Zeitraum: bis das Modul vorbei ist<br/>mit Zeitraum der Lehrperson: nur darin}
   C -- nein --> X[Hinweis: beginnt bald oder geschlossen]
   C -- ja --> K{Überschneiden sich kommende Termine<br/>mit einem gebuchten Modul?}
@@ -199,7 +200,7 @@ Bewusst wenige Ansichten: oben eine Kopfzeile mit höchstens drei Reitern, recht
 |---|---|
 | Administrator | Übersicht · Module · Personen |
 | Lehrperson | nur die Übersicht „Meine Module“ |
-| Schüler | Übersicht · Module wählen |
+| Schüler | Übersicht · Module wählen · Zertifikate & Kurzbestätigung |
 
 Alles Weitere liegt auf der Übersicht: Der Administrator steuert dort die Anmeldung, sieht die Kennzahlen, die zu wenig zugeteilten Schüler, die Stunden aller Schüler mit Ampel und lädt die Exporte. Schuljahr-Einstellungen öffnet der Knopf „Schuljahr“.
 

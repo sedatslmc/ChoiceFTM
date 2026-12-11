@@ -29,6 +29,7 @@ describe("Migrationen erhalten bestehende Daten", async () => {
     for (const m of rest) run(m.sql);
     expect(db.prepare("SELECT name, semester2_start FROM school_years").get()).toEqual({ name: "2026/27", semester2_start: null });
     expect(db.prepare("SELECT title, co_teacher_id, registration_start FROM modules").get()).toEqual({ title: "Fußball", co_teacher_id: null, registration_start: null });
+    expect(db.prepare("SELECT category FROM modules").get()).toEqual({ category: "SPORT" });
     expect(db.prepare("SELECT count(*) AS n FROM enrollments").get()).toEqual({ n: 1 });
     expect(db.prepare("SELECT present FROM attendances").get()).toEqual({ present: 1 });
   });

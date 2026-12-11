@@ -34,7 +34,27 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 }
 
 /** Administrator: Schuljahr und Anmeldung, Kennzahlen, Zuteilung, Exporte und Stunden aller Schüler auf einer Seite. */
-export async function AdminDashboard({ user, year, lightFilter }: { user: SessionUser; year: SchoolYear; lightFilter?: string }) {
+/** Schüler nach Klasse gruppieren (Klassen natürlich sortiert, z. B. 2a vor 10a). */
+function byClass<T extends { className: string | null }>(list: T[]): [string, T[]][] {
+  const map = new Map<string, T[]>();
+  for (const t of list) {
+    const key = t.className ?? "Ohne Klasse";
+    map.set(key, [...(map.get(key) ?? []), t]);
+  }
+  return [...map].sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true }));
+}
+
+export async function AdminDashboard({
+  user,
+  year,
+  lightFilter,
+  classFilter,
+}: {
+  user: SessionUser;
+  year: SchoolYear;
+  lightFilter?: string;
+  classFilter?: string;
+}) {
   const [counts, modules, totals, years] = await Promise.all([countUsers(), listModules(year.id), studentTotals(year), getYears()]);
   const n = (role: string) => counts.find((c) => c.role === role)?.n ?? 0;
   const enrollments = modules.reduce((s, m) => s + m.enrolled, 0);
@@ -45,6 +65,12 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
   const filter = lights.some((x) => x.l === lightFilter) ? (lightFilter as Light) : undefined;
   const shown = filter ? totals.filter((t) => t.light === filter) : totals;
   const yearParam = year.active ? "" : `jahr=${year.id}&`;
+  // Bei vielen Schülern zuerst nach Klassen: Übersicht je Klasse, Klick zeigt die Schüler der Klasse
+  const classes = byClass(shown);
+  const klasse = classFilter === "alle" || classes.some(([c]) => c === classFilter) ? classFilter : undefined;
+  const students = klasse && klasse !== "alle" ? shown.filter((t) => (t.className ?? "Ohne Klasse") === klasse) : shown;
+  const href = (p: { ampel?: string; klasse?: string }) =>
+    `/dashboard?${yearParam}${p.ampel ? `ampel=${p.ampel}&` : ""}${p.klasse ? `klasse=${encodeURIComponent(p.klasse)}` : ""}`;
 
   return (
     <>
@@ -77,22 +103,35 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
           {insufficient.length === 0 ? (
             <CardContent className="text-sm text-muted-foreground">Alle Schüler haben genug Stunden gebucht.</CardContent>
           ) : (
-            <ul className="max-h-80 divide-y overflow-y-auto border-t">
-              {insufficient.map((t) => (
-                <li key={t.id}>
-                  <Link href={`/benutzer/${t.id}`} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm hover:bg-foreground/[0.04] sm:px-6">
-                    <span>
-                      {t.lastName}, {t.firstName} <span className="text-xs text-muted-foreground">{t.className}</span>
+            <div className="max-h-80 divide-y overflow-y-auto border-t">
+              {byClass(insufficient).map(([cls, list]) => (
+                <details key={cls} className="group">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-2.5 text-sm hover:bg-foreground/[0.04] sm:px-6 [&::-webkit-details-marker]:hidden">
+                    <span className="font-medium">Klasse {cls}</span>
+                    <span className="flex items-center gap-2 text-muted-foreground">
+                      {list.filter((t) => t.modules === 0).length > 0 && <Badge tone="danger">{list.filter((t) => t.modules === 0).length} ohne Modul</Badge>}
+                      <span className="tabular">{list.length} Schüler</span>
                     </span>
-                    {t.modules === 0 ? (
-                      <Badge tone="danger">kein Modul</Badge>
-                    ) : (
-                      <span className="tabular text-muted-foreground">{formatHours(t.plannedMinutes)}</span>
-                    )}
-                  </Link>
-                </li>
+                  </summary>
+                  <ul className="pb-1">
+                    {list.map((t) => (
+                      <li key={t.id}>
+                        <Link href={`/benutzer/${t.id}`} className="flex items-center justify-between gap-3 py-1.5 pl-9 pr-5 text-sm hover:bg-foreground/[0.04] sm:pr-6">
+                          <span>
+                            {t.lastName}, {t.firstName}
+                          </span>
+                          {t.modules === 0 ? (
+                            <Badge tone="danger">kein Modul</Badge>
+                          ) : (
+                            <span className="tabular text-muted-foreground">{formatHours(t.plannedMinutes)}</span>
+                          )}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               ))}
-            </ul>
+            </div>
           )}
         </Card>
         <Card className="h-fit">
@@ -115,13 +154,13 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
         <CardHeader>
           <CardTitle>Stunden je Schüler</CardTitle>
           <div className="flex flex-wrap gap-1.5 pt-2">
-            <Link href={`/dashboard?${yearParam}`} scroll={false} className={buttonVariants({ size: "sm", variant: filter ? "ghost" : "secondary" })}>
+            <Link href={href({ klasse })} scroll={false} className={buttonVariants({ size: "sm", variant: filter ? "ghost" : "secondary" })}>
               Alle ({totals.length})
             </Link>
             {lights.map(({ l, n }) => (
               <Link
                 key={l}
-                href={`/dashboard?${yearParam}ampel=${l}`}
+                href={href({ ampel: l, klasse })}
                 scroll={false}
                 className={buttonVariants({ size: "sm", variant: filter === l ? "secondary" : "ghost" })}
               >
@@ -129,9 +168,65 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
               </Link>
             ))}
           </div>
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            <Link href={href({ ampel: filter })} scroll={false} className={buttonVariants({ size: "sm", variant: klasse ? "ghost" : "secondary" })}>
+              Nach Klassen
+            </Link>
+            {classes.map(([cls, list]) => (
+              <Link
+                key={cls}
+                href={href({ ampel: filter, klasse: cls })}
+                scroll={false}
+                className={buttonVariants({ size: "sm", variant: klasse === cls ? "secondary" : "ghost" })}
+              >
+                {cls} ({list.length})
+              </Link>
+            ))}
+            <Link href={href({ ampel: filter, klasse: "alle" })} scroll={false} className={buttonVariants({ size: "sm", variant: klasse === "alle" ? "secondary" : "ghost" })}>
+              Alle einzeln
+            </Link>
+          </div>
         </CardHeader>
         {shown.length === 0 ? (
           <CardContent className="text-sm text-muted-foreground">Keine Schüler in dieser Auswahl.</CardContent>
+        ) : !klasse ? (
+          <Table>
+            <THead>
+              <TR>
+                <TH>Klasse</TH>
+                <TH>Schüler</TH>
+                <TH>Ø absolviert</TH>
+                <TH className="hidden md:table-cell">Zu wenig gebucht</TH>
+                <TH className="hidden sm:table-cell">Ampel</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {classes.map(([cls, list]) => {
+                const avg = list.reduce((sum, t) => sum + t.completedMinutes, 0) / list.length;
+                const few = list.filter((t) => t.insufficient).length;
+                return (
+                  <TR key={cls}>
+                    <TD>
+                      <Link href={href({ ampel: filter, klasse: cls })} scroll={false} className="font-medium hover:text-primary">
+                        {cls}
+                      </Link>
+                    </TD>
+                    <TD className="tabular">{list.length}</TD>
+                    <TD className="tabular">{formatHours(Math.round(avg))}</TD>
+                    <TD className="tabular hidden md:table-cell">{few > 0 ? <Badge tone="warning">{few}</Badge> : "–"}</TD>
+                    <TD className="hidden sm:table-cell">
+                      <span className="flex gap-1.5">
+                        {(["green", "yellow", "red"] as Light[]).map((l) => {
+                          const n = list.filter((t) => t.light === l).length;
+                          return n > 0 ? <LightBadge key={l} light={l} quota={null} label={String(n)} /> : null;
+                        })}
+                      </span>
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </Table>
         ) : (
           <Table>
             <THead>
@@ -144,7 +239,7 @@ export async function AdminDashboard({ user, year, lightFilter }: { user: Sessio
               </TR>
             </THead>
             <TBody>
-              {shown.map((t) => (
+              {students.map((t) => (
                 <TR key={t.id}>
                   <TD>
                     <Link href={`/benutzer/${t.id}`} className="font-medium hover:text-primary">

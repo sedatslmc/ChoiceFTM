@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
+import { Award, ChevronDown, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { activeHref, NAVIGATION } from "@/lib/navigation";
@@ -59,7 +59,7 @@ function AccountMenu({ user }: { user: ShellUser }) {
   );
 }
 
-const ICONS: Record<string, LucideIcon> = { "/dashboard": House, "/module": LayoutGrid, "/benutzer": Users };
+const ICONS: Record<string, LucideIcon> = { "/dashboard": House, "/module": LayoutGrid, "/benutzer": Users, "/zertifikate": Award };
 
 /** Markiert den angeklickten Reiter sofort, nicht erst wenn die neue Seite geladen ist. */
 function useOptimisticActive(role: Role) {
@@ -124,7 +124,7 @@ function BottomBar({ role }: { role: Role }) {
                 )}
               >
                 <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.8} aria-hidden />
-                {item.label}
+                {item.short ?? item.label}
               </Link>
             </li>
           );
