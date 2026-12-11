@@ -14,6 +14,7 @@ import { Logo } from "./logo";
 import { EdgeMenu } from "./edge-menu";
 import { SiteFooter } from "./site-footer";
 import { ThemeToggle } from "./theme-toggle";
+import { HelpButton, Tutorial } from "./tutorial";
 
 type ShellUser = { firstName: string; lastName: string; email: string; role: Role };
 
@@ -160,6 +161,7 @@ export function AppShell({
             </Link>
             <Tabs role={user.role} className="ml-2 hidden sm:block" />
             <div className="ml-auto flex items-center gap-1">
+              <HelpButton />
               <ThemeToggle />
               <AccountMenu user={user} />
             </div>
