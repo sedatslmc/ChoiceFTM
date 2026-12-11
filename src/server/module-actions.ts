@@ -9,6 +9,7 @@ import { SCHEDULES } from "@/db/schema";
 import { CATEGORIES } from "@/lib/categories";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, type SessionUser } from "@/lib/auth/session";
+import { getActiveYear, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { getActiveYear, moduleHasAttendance, studentClashes } from "@/lib/data";
 import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
@@ -257,6 +258,8 @@ export async function enrollAction(moduleId: string): Promise<EnrollResult> {
       ok: false,
       message: `Überschneidet sich mit „${clash.otherTitle}“ (z. B. ${formatDayShort(new Date(clash.startsAt))}). Bitte wende dich an die Lehrperson.`,
     };
+  if ((await studentLimitBlocks(user.id, mod.schoolYear)).has(mod.id))
+    return { ok: false, message: limitMessage(mod.schoolYear.maxParallelModules) };
 
   // Platzprüfung und Eintrag in einer Anweisung: Bei gleichzeitigen Anmeldungen
   // kann das Modul dadurch nicht überbucht werden.
@@ -270,6 +273,10 @@ export async function enrollAction(moduleId: string): Promise<EnrollResult> {
   }
   revalidatePath("/", "layout");
   return { ok: true, message: `Du bist für „${mod.title}“ angemeldet.` };
+}
+
+function limitMessage(limit: number): string {
+  return `Du besuchst in diesem Zeitraum schon ${limit} Module gleichzeitig (Höchstgrenze). Bitte wende dich an die Lehrperson.`;
 }
 
 function sqlInsertIfSeat(id: string, studentId: string, moduleId: string, max: number) {

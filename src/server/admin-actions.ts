@@ -22,6 +22,7 @@ const yearSchema = z
     startDate: daySchema("Beginn"),
     endDate: daySchema("Ende"),
     targetHours: intSchema("Stundenziel", 1, 2000),
+    maxParallelModules: intSchema("Höchstens gleichzeitig", 1, 20),
     semester2Start: z
       .string()
       .optional()

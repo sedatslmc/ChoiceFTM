@@ -1,0 +1,1 @@
+ALTER TABLE `school_years` ADD `max_parallel_modules` integer DEFAULT 4 NOT NULL;

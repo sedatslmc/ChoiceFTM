@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Award } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
-import { enrollmentStats, upcomingSessions } from "@/lib/data";
-import { openMinutes, quota, semesterOf, trafficLight } from "@/lib/rules";
+import { enrollmentStats, studentWeeklyMinutes, upcomingSessions } from "@/lib/data";
+import { expectedMinutes, hourBalance, openMinutes, quota, semesterOf, trafficLight, weeklyTargetMinutes, weekStart } from "@/lib/rules";
 import { formatHours, progressPercent } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { Alert } from "@/components/ui/alert";
@@ -13,13 +13,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { SessionList } from "./shared";
 import { getNow } from "@/lib/clock";
-import { utcToZoned } from "@/lib/time";
+import { addDays, utcToZoned } from "@/lib/time";
 
 /** Schüler: Fortschritt, eigene Module mit Quote und Zertifikat, nächste Termine. */
 export async function StudentDashboard({ user, year }: { user: SessionUser; year: SchoolYear }) {
-  const [stats, upcoming] = await Promise.all([
+  const [stats, upcoming, weekly] = await Promise.all([
     enrollmentStats(year.id, { studentId: user.id }),
     upcomingSessions(year.id, { studentId: user.id }, 4),
+    studentWeeklyMinutes(user.id, year.id),
   ]);
   const completed = stats.reduce((s, r) => s + r.presentMinutes, 0);
   const held = stats.reduce((s, r) => s + r.heldMinutes, 0);
@@ -29,6 +30,9 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
   const now = await getNow();
   const semester = semesterOf(utcToZoned(new Date(now)).day, year);
   const missing = year.targetHours * 60 - planned;
+  const today = utcToZoned(new Date(now)).day;
+  const balance = hourBalance(completed, expectedMinutes(year, today));
+  const weeks = accountWeeks(year, weekly, today);
 
   return (
     <>
@@ -64,6 +68,17 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
             <span className="flex items-center gap-2">
               Anwesenheit: <LightBadge light={trafficLight(q)} quota={q} />
             </span>
+          </div>
+          <div className="mt-4 border-t pt-4">
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              Stundenkonto:
+              <Badge tone={balance >= 0 ? "success" : "warning"}>{balanceLabel(balance)}</Badge>
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Soll bis heute: {formatWholeHours(expectedMinutes(year, today))} (im Schnitt etwa {formatWholeHours(weeklyTargetMinutes(year))} pro
+              Woche). Du musst nicht jede Woche gleich viel machen: Stunden über dem Schnitt, z. B. ein ganztägiger Kurs, werden
+              automatisch auf die folgenden Wochen angerechnet.
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -105,13 +120,66 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
             </ul>
           )}
         </Card>
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Nächste Termine</CardTitle>
-          </CardHeader>
-          <SessionList sessions={upcoming} />
-        </Card>
+        <div className="space-y-6">
+          <Card className="h-fit">
+            <CardHeader>
+              <CardTitle>Nächste Termine</CardTitle>
+            </CardHeader>
+            <SessionList sessions={upcoming} />
+          </Card>
+          {weeks.length > 0 && (
+            <Card className="h-fit">
+              <CardHeader>
+                <CardTitle>Stundenkonto je Woche</CardTitle>
+              </CardHeader>
+              <ul className="divide-y border-t text-sm">
+                {weeks.map((w) => (
+                  <li key={w.week} className="flex items-center justify-between gap-3 px-5 py-2.5 sm:px-6">
+                    <span className="text-muted-foreground">ab {formatWeek(w.week)}</span>
+                    <span className="tabular flex items-center gap-3">
+                      <span>{formatHours(w.minutes)}</span>
+                      <Badge tone={w.balance >= 0 ? "success" : "warning"}>{balanceLabel(w.balance)}</Badge>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
       </div>
     </>
   );
+}
+
+const formatWholeHours = (minutes: number) => `${Math.round(minutes / 60)} h`;
+
+/** „+3 h Guthaben“, „−4 h Rückstand“ oder „ausgeglichen“ (auf ganze Stunden gerundet). */
+function balanceLabel(minutes: number): string {
+  const h = Math.round(minutes / 60);
+  if (h === 0) return "ausgeglichen";
+  return h > 0 ? `+${h} h Guthaben` : `−${-h} h Rückstand`;
+}
+
+function formatWeek(monday: string): string {
+  return new Intl.DateTimeFormat("de-AT", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(monday));
+}
+
+/**
+ * Die letzten sechs Wochen bis heute: besuchte Stunden der Woche und der
+ * Kontostand am Ende der Woche (bzw. heute), damit man sieht, wie Mehrstunden nachwirken.
+ */
+function accountWeeks(year: SchoolYear, weekly: { week: string; minutes: number }[], today: string) {
+  const byWeek = new Map(weekly.map((w) => [w.week, w.minutes]));
+  const first = weekStart(year.startDate);
+  const current = weekStart(today < year.endDate ? today : year.endDate);
+  if (today < year.startDate) return [];
+  const result: { week: string; minutes: number; balance: number }[] = [];
+  let done = 0;
+  for (let w = first; w <= current; w = addDays(w, 7)) {
+    const minutes = byWeek.get(w) ?? 0;
+    done += minutes;
+    const end = addDays(w, 6) < today ? addDays(w, 6) : today;
+    result.push({ week: w, minutes, balance: hourBalance(done, expectedMinutes(year, end)) });
+  }
+  return result.slice(-6).reverse();
 }

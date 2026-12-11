@@ -8,7 +8,7 @@ import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { CATEGORY_LABELS } from "@/lib/categories";
-import { enrollmentStats, getModule, moduleParticipants, moduleSessions, studentClashes } from "@/lib/data";
+import { enrollmentStats, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
@@ -50,7 +50,7 @@ export default async function ModulePage({
   const myStats = user.role === "STUDENT" ? statsByStudent.get(user.id) : undefined;
   const isStudent = user.role === "STUDENT";
   // Schüler: eigene Anwesenheit je Termin und mögliche Zeitüberschneidung
-  const [myAttendance, clash] = isStudent
+  const [myAttendance, clash, limited] = isStudent
     ? await Promise.all([
         getDb()
           .select({ sessionId: schema.attendances.sessionId, present: schema.attendances.present })
@@ -59,8 +59,9 @@ export default async function ModulePage({
           .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id)))
           .then((rows) => new Map(rows.map((r) => [r.sessionId, r.present]))),
         myStats ? undefined : studentClashes(user.id, mod.schoolYearId).then((c) => c.get(mod.id)),
+        myStats ? false : studentLimitBlocks(user.id, mod.schoolYear).then((b) => b.has(mod.id)),
       ])
-    : [new Map<string, boolean>(), undefined];
+    : [new Map<string, boolean>(), undefined, false];
   const plannedMinutes = sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
   const now = await getNow();
   const today = utcToZoned(new Date(now)).day;
@@ -128,7 +129,7 @@ export default async function ModulePage({
                 <Pencil /> Bearbeiten
               </Link>
             )}
-            {isStudent && !clash && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0, now) : canEnroll(mod, today, now)) && (
+            {isStudent && !clash && !limited && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0, now) : canEnroll(mod, today, now)) && (
               <EnrollButton
                 moduleId={mod.id}
                 enrolled={Boolean(myStats)}
@@ -147,6 +148,12 @@ export default async function ModulePage({
         <Alert tone="warning" className="mb-6">
           Die Termine überschneiden sich mit deinem Modul „{clash.otherTitle}“ (z. B. {formatDayShort(new Date(clash.startsAt))}). Deshalb
           kannst du dich nicht selbst anmelden. Bei Fragen hilft dir die Lehrperson.
+        </Alert>
+      )}
+      {limited && !clash && canEnroll(mod, today, now) && (
+        <Alert tone="warning" className="mb-6">
+          Du besuchst in diesem Zeitraum schon {mod.schoolYear.maxParallelModules} Module gleichzeitig. Mehr kannst du dir nicht selbst
+          buchen, damit du dich nicht übernimmst. Eintägige Kurse gehen immer. Bei Fragen hilft dir die Lehrperson.
         </Alert>
       )}
       {participants.length > mod.maxParticipants && manage && (

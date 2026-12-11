@@ -9,6 +9,9 @@
  *   Erfolgreich         = Modul abgeschlossen und Quote ≥ 80 %
  *   Anmeldung           = jederzeit, außer die Lehrperson setzt einen Zeitraum
  *   Termindauer         = Uhrzeit "bis" − Uhrzeit "von" (gespeichert in Minuten)
+ *   Stundenkonto        = absolviert − Soll bis heute (kein festes Wochenpensum, Mehrstunden zählen weiter)
+ *   Anmeldelimit        = höchstens N mehrtägige Module gleichzeitig selbst buchen (eintägige Kurse frei)
+ *   Überschneidung      = Selbstanmeldung gesperrt, wenn Termine mit einem gebuchten Modul kollidieren
  *
  * "Stattgefunden" heißt: Für den Termin ist die Anwesenheit des Schülers erfasst.
  */
@@ -194,4 +197,87 @@ export function sessionsOverlap(
   b: { startsAt: number; durationMinutes: number },
 ): boolean {
   return a.startsAt < b.startsAt + b.durationMinutes * 60000 && b.startsAt < a.startsAt + a.durationMinutes * 60000;
+}
+
+// Stundenkonto ────────────────────────────────────────────────────────────────
+
+/**
+ * Es gibt kein festes Wochenpensum: Das Jahresziel verteilt sich gleichmäßig über
+ * das Schuljahr („Soll bis heute“). Wer an einem Tag mehr macht (z. B. 8 h
+ * Erste-Hilfe-Kurs), hat ein Guthaben, das automatisch für die folgenden Wochen zählt.
+ *
+ *   Soll bis heute = Stundenziel × vergangene Tage ÷ Tage des Schuljahres
+ *   Kontostand     = absolvierte Stunden − Soll bis heute (positiv = Guthaben)
+ */
+const DAY_MS = 86400000;
+
+function dayIndex(day: string): number {
+  return Math.round(Date.parse(day) / DAY_MS);
+}
+
+/** Durchschnittliches Wochenpensum in Minuten (Stundenziel ÷ Wochen des Schuljahres). */
+export function weeklyTargetMinutes(year: { startDate: string; endDate: string; targetHours: number }): number {
+  const days = Math.max(1, dayIndex(year.endDate) - dayIndex(year.startDate) + 1);
+  return Math.round((year.targetHours * 60 * 7) / days);
+}
+
+/** Soll bis einschließlich `today` in Minuten (0 vor Beginn, volles Ziel nach Ende). */
+export function expectedMinutes(year: { startDate: string; endDate: string; targetHours: number }, today: string): number {
+  const total = dayIndex(year.endDate) - dayIndex(year.startDate) + 1;
+  const elapsed = Math.min(total, Math.max(0, dayIndex(today) - dayIndex(year.startDate) + 1));
+  return Math.round((year.targetHours * 60 * elapsed) / Math.max(1, total));
+}
+
+/** Kontostand in Minuten: positiv = Guthaben (vorgearbeitet), negativ = Rückstand. */
+export function hourBalance(completedMinutes: number, expected: number): number {
+  return completedMinutes - expected;
+}
+
+/** Montag der Woche eines Kalendertages (JJJJ-MM-TT). */
+export function weekStart(day: string): string {
+  const weekday = (new Date(Date.parse(day)).getUTCDay() + 6) % 7; // 0 = Montag
+  return addDays(day, -weekday);
+}
+
+// Anmeldelimit ────────────────────────────────────────────────────────────────
+
+/** Zeitraum eines Moduls: erster bis letzter Termintag (JJJJ-MM-TT). */
+export type ModuleSpan = { firstDay: string; lastDay: string };
+
+/** Eintägige Kurse (alle Termine am selben Tag) zählen nicht zum Limit. */
+export function isOneDay(span: ModuleSpan): boolean {
+  return span.firstDay === span.lastDay;
+}
+
+/** Höchste Zahl gleichzeitig laufender Zeiträume (Tage jeweils einschließlich). */
+function peak(spans: ModuleSpan[]): number {
+  const events: [string, number][] = [];
+  for (const s of spans) events.push([s.firstDay, 1], [addDays(s.lastDay, 1), -1]);
+  // Ende vor Beginn am selben Tag: direkt anschließende Module laufen nicht parallel
+  events.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
+  let current = 0;
+  let max = 0;
+  for (const [, delta] of events) max = Math.max(max, (current += delta));
+  return max;
+}
+
+/** Höchste Zahl gleichzeitig laufender mehrtägiger Module. */
+export function maxParallel(spans: ModuleSpan[]): number {
+  return peak(spans.filter((s) => !isOneDay(s)));
+}
+
+/**
+ * Darf sich ein Schüler selbst zu `candidate` anmelden, ohne mehr als `limit`
+ * Module gleichzeitig zu besuchen? Gezählt wird nur im Zeitraum des neuen Moduls;
+ * eintägige Kurse gehen immer und zählen nicht mit.
+ */
+export function withinParallelLimit(booked: ModuleSpan[], candidate: ModuleSpan, limit: number): boolean {
+  if (isOneDay(candidate)) return true;
+  const clipped = booked
+    .filter((b) => !isOneDay(b) && b.firstDay <= candidate.lastDay && candidate.firstDay <= b.lastDay)
+    .map((b) => ({
+      firstDay: b.firstDay > candidate.firstDay ? b.firstDay : candidate.firstDay,
+      lastDay: b.lastDay < candidate.lastDay ? b.lastDay : candidate.lastDay,
+    }));
+  return peak([...clipped, candidate]) <= limit;
 }
