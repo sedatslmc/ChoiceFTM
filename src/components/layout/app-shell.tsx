@@ -177,7 +177,7 @@ export function AppShell({
         <SiteFooter className="mt-12 border-t border-foreground/[0.06] pt-5" />
       </main>
       <BottomBar role={user.role} />
-      <Tutorial role={user.role} email={user.email} />
+      <Tutorial role={user.role} email={user.email} firstName={user.firstName} lastName={user.lastName} />
     </div>
   );
 }

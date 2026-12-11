@@ -357,28 +357,53 @@ test.describe("Tools am rechten Rand", () => {
 test.describe("Einführung beim ersten Login", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("öffnet sich einmal von selbst und über das Fragezeichen erneut", async ({ page }) => {
+  test("Schüler spielt die Demo durch, ohne dass etwas gespeichert wird; Fragezeichen startet sie erneut", async ({ page }) => {
     await login(page, STUDENT);
-    const tour = page.getByTestId("tutorial");
-    await expect(page.getByRole("dialog", { name: "Willkommen bei ChoiceFTM" })).toBeVisible();
-    await tour.getByRole("button", { name: "Weiter" }).click();
-    await tour.getByRole("button", { name: "Weiter" }).click();
-    await tour.getByRole("button", { name: "Weiter" }).click();
-    await expect(page.getByRole("dialog", { name: "Anmelden" })).toBeVisible();
-    await page.getByRole("button", { name: "Einführung schließen" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const bubble = page.getByTestId("tour-bubble");
+    const tour = page.getByTestId("demo-tour");
+    await expect(bubble).toContainText("Willkommen bei ChoiceFTM");
+    await bubble.getByRole("button", { name: "Demo starten" }).click();
+    await bubble.getByRole("button", { name: "Weiter" }).click();
+    // Klick neben das markierte Feld bewirkt nichts
+    await page.mouse.click(5, 400);
+    await expect(bubble).toContainText("Module wählen");
+    await tour.locator('[data-tour="nav-modules"]:visible').click();
+    await tour.locator('[data-tour="cat-SPORT"]').click();
+    await tour.locator('[data-tour="module-klettern"]').click();
+    await bubble.getByRole("button", { name: "Weiter" }).click();
+    await tour.locator('[data-tour="enroll"]').click();
+    await expect(tour.getByText(/Du bist angemeldet/)).toBeVisible();
+    await tour.locator('[data-tour="nav-dash"]:visible').click();
+    await expect(tour.locator('[data-tour="my-modules"]')).toContainText("Klettern & Bouldern");
+    await bubble.getByRole("button", { name: "Weiter" }).click();
+    await tour.locator('[data-tour="nav-zert"]:visible').click();
+    await tour.locator('[data-tour="cert-view"]').click();
+    await expect(tour.locator('[data-tour="cert-preview"]')).toContainText("Zertifikat");
+    await bubble.getByRole("button", { name: "Weiter" }).click();
+    await expect(bubble).toContainText("Fertig!");
+    await bubble.getByRole("button", { name: "Schließen" }).click();
+    await expect(tour).toHaveCount(0);
 
+    // Nichts gespeichert: echtes Modul "Klettern" gibt es nicht, und die Demo kommt nicht wieder von selbst
     await page.reload();
     await expect(page.getByText(/^Hallo /)).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText("Klettern & Bouldern")).toHaveCount(0);
+    await expect(page.getByTestId("demo-tour")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Kurze Einführung anzeigen" }).click();
-    await expect(page.getByRole("dialog", { name: "Willkommen bei ChoiceFTM" })).toBeVisible();
+    await expect(page.getByTestId("tour-bubble")).toContainText("Willkommen bei ChoiceFTM");
   });
 
-  test("Lehrpersonen bekommen eigene Schritte", async ({ page }) => {
+  test("Lehrpersonen tragen in der Demo die Anwesenheit ein", async ({ page }) => {
     await login(page, TEACHER);
-    const tour = page.getByRole("dialog", { name: "Willkommen bei ChoiceFTM" });
-    await expect(tour).toContainText("Hier verwaltest du deine Wahlmodule");
+    const bubble = page.getByTestId("tour-bubble");
+    const tour = page.getByTestId("demo-tour");
+    await bubble.getByRole("button", { name: "Demo starten" }).click();
+    await bubble.getByRole("button", { name: "Weiter" }).click();
+    await tour.locator('[data-tour="present-first"]').click();
+    await tour.locator('[data-tour="all-present"]').click();
+    await tour.locator('[data-tour="save-attendance"]').click();
+    await expect(tour.getByText(/Gespeichert: 6 anwesend/)).toBeVisible();
+    await expect(bubble).toContainText("Überblick");
   });
 });
