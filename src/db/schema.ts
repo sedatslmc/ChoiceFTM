@@ -58,6 +58,17 @@ export const users = sqliteTable(
     failedLogins: integer("failed_logins").notNull().default(0),
     lockedUntil: integer("locked_until"),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
+    /** Schul-E-Mail per Code bestätigt (bei Selbstregistrierung mit E-Mail-Versand). Bestehende Konten gelten als bestätigt. */
+    emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(true),
+    /**
+     * Einmalcode per E-Mail (Registrierung bestätigen oder Passwort zurücksetzen):
+     * nur als SHA-256-Hash, mit Ablaufzeit (ms) und Zähler für Fehlversuche.
+     */
+    codeHash: text("code_hash"),
+    codePurpose: text("code_purpose", { enum: ["VERIFY", "RESET"] }),
+    codeExpires: integer("code_expires"),
+    codeAttempts: integer("code_attempts").notNull().default(0),
+    codeSentAt: integer("code_sent_at"),
     createdAt: createdAt(),
   },
   (t) => [index("users_role_idx").on(t.role, t.lastName)],

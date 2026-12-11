@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { cn } from "@/lib/utils";
+import { PRESENTER_EVENT } from "@/lib/presenter-event";
 import { utcToZoned, zonedToUtc } from "@/lib/time";
 import { setClockAction, setPresenterAction, viewAsAction } from "@/server/presenter-actions";
 import { Avatar } from "@/components/ui/avatar";
@@ -72,7 +73,7 @@ function describeOffset(ms: number): string {
  * Ansicht wechseln (Admin / Lehrer / Schüler) und Demo-Uhr verstellen.
  * Tastatur: Alt + P öffnet und schließt, Esc schließt.
  */
-export function PresenterRail({ data }: { data: PresenterData }) {
+export function PresenterRail({ data, integrated = false }: { data: PresenterData; integrated?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -149,6 +150,13 @@ export function PresenterRail({ data }: { data: PresenterData }) {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // Am Desktop öffnet das Schnellmenü am rechten Rand den Präsentationsmodus.
+  useEffect(() => {
+    const onOpen = () => show();
+    window.addEventListener(PRESENTER_EVENT, onOpen);
+    return () => window.removeEventListener(PRESENTER_EVENT, onOpen);
+  }, [show]);
+
   const run = (key: string, fn: () => Promise<unknown>, after?: () => void) => {
     setBusy(key);
     setError(null);
@@ -203,7 +211,7 @@ export function PresenterRail({ data }: { data: PresenterData }) {
         aria-hidden
         onMouseEnter={show}
         onMouseLeave={hideSoon}
-        className="fixed inset-y-0 right-0 z-[60] w-3.5"
+        className={cn("fixed inset-y-0 right-0 z-[60] w-3.5", integrated && "sm:hidden")}
       />
       {/* Sichtbarer Glas-Strich */}
       <button
@@ -217,6 +225,7 @@ export function PresenterRail({ data }: { data: PresenterData }) {
         className={cn(
           "group fixed right-0 top-1/2 z-[61] flex h-36 w-6 -translate-y-1/2 items-center justify-end pr-[5px] outline-none transition-opacity duration-300",
           open && "pointer-events-none opacity-0",
+          integrated && "sm:hidden",
         )}
       >
         <span

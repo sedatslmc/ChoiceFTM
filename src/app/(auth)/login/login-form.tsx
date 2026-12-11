@@ -46,7 +46,11 @@ export function LoginForm({ next }: { next?: string }) {
           Jetzt registrieren
         </Link>
       </p>
-      <p className="text-center text-xs text-muted-foreground">Passwort vergessen? Die Administration setzt es dir zurück.</p>
+      <p className="text-center text-sm">
+        <Link href="/passwort-vergessen" className="text-muted-foreground hover:text-foreground hover:underline">
+          Passwort vergessen?
+        </Link>
+      </p>
     </form>
   );
 }

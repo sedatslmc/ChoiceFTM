@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { Logo } from "@/components/layout/logo";
+import { CreditsCard } from "@/components/app/credits";
+import { SiteFooter } from "@/components/layout/site-footer";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   if (await getCurrentUser()) redirect("/dashboard");
@@ -11,7 +13,8 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10 animate-fade-in">
           <div className="glass rounded-[28px] p-6 sm:p-8">{children}</div>
         </div>
-        <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} ChoiceFTM</p>
+        <CreditsCard compact className="mx-auto w-full max-w-sm" />
+        <SiteFooter names={false} className="mx-auto w-full max-w-sm pb-0" />
       </div>
       <div className="relative hidden overflow-hidden lg:block">
         <div className="relative flex h-full flex-col justify-end p-12">

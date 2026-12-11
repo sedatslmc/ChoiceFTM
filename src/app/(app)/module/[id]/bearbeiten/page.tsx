@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { getModule } from "@/lib/data";
+import { getModule, moduleHasAttendance } from "@/lib/data";
 import { copyToNextSemesterAction, deleteModuleAction } from "@/server/module-actions";
 import { semesterOf } from "@/lib/rules";
 import { Alert } from "@/components/ui/alert";
@@ -21,6 +21,7 @@ export default async function EditModulePage({ params, searchParams }: { params:
   if (!mod) notFound();
   if (!canManageModule(user, mod)) redirect(`/module/${id}`);
   const { teacher, coTeacher, schoolYear, ...module } = mod;
+  const locked = await moduleHasAttendance(mod.id);
   void teacher;
   void coTeacher;
   void schoolYear;
@@ -52,13 +53,19 @@ export default async function EditModulePage({ params, searchParams }: { params:
         <Card className="border-danger/30">
           <CardHeader>
             <CardTitle>Modul löschen</CardTitle>
-            <CardDescription>Löscht das Modul mit allen Terminen, Anmeldungen und erfassten Anwesenheiten. Das lässt sich nicht rückgängig machen.</CardDescription>
+            <CardDescription>
+              {locked
+                ? "Für dieses Modul wurde schon Anwesenheit erfasst. Damit die Stunden und Zertifikate der Schüler erhalten bleiben, kann es nicht mehr gelöscht werden. Kommende Termine kannst du auf der Modulseite einzeln löschen."
+                : "Löscht das Modul mit allen Terminen und Anmeldungen. Das lässt sich nicht rückgängig machen."}
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <ActionButton variant="secondary" action={deleteModuleAction.bind(null, mod.id)} confirm="Endgültig löschen">
-              Modul löschen
-            </ActionButton>
-          </CardContent>
+          {!locked && (
+            <CardContent>
+              <ActionButton variant="secondary" action={deleteModuleAction.bind(null, mod.id)} confirm="Endgültig löschen">
+                Modul löschen
+              </ActionButton>
+            </CardContent>
+          )}
         </Card>
       </div>
     </>

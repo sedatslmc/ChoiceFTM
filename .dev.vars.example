@@ -2,3 +2,6 @@
 # Kopieren nach .dev.vars
 # Optional: Code, der bei der Ersteinrichtung (/einrichtung) abgefragt wird.
 # SETUP_CODE=""
+# Optional: E-Mail-Versand über Resend (Bestätigungscodes, Passwort vergessen, Terminabsagen).
+# RESEND_API_KEY=""
+# MAIL_FROM="ChoiceFTM <noreply@deine-domain.at>"

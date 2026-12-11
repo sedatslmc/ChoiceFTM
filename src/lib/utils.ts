@@ -14,8 +14,9 @@ export function minutesToHours(minutes: number): number {
   return Math.round((minutes / 60) * 100) / 100;
 }
 
+/** Stunden für die Anzeige: immer ganze Zahlen (z. B. 25 h). Exporte (CSV) bleiben genau. */
 export function formatHours(minutes: number): string {
-  return `${minutesToHours(minutes).toLocaleString(LOCALE, { maximumFractionDigits: 2 })} h`;
+  return `${Math.round(minutes / 60).toLocaleString(LOCALE)} h`;
 }
 
 export function formatDate(date: Date | string | number | null | undefined): string {

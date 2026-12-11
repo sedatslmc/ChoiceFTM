@@ -88,7 +88,13 @@ async function main() {
     { key: "vj-eh-kurs", year: "year-prev", title: "Erste-Hilfe-Kurs (16 h)", teacher: "teacher2", category: "GESUNDHEIT", start: -230, end: -132, time: "14:00", dur: 120, max: 16, partner: "Rotes Kreuz", members: 9, memberIdx: [0, 2, 3, 5, 6, 8, 9, 11, 12], biweekly: true, location: "Rotkreuz-Haus",
       description: "16-stündiger Erste-Hilfe-Kurs des Roten Kreuzes mit Teilnahmebestätigung." },
   ];
-  modules.forEach((m, index) => {
+  /** Tage bis zum nächsten Schultag (Mo–Fr): Demo-Termine liegen nie am Wochenende. */
+  const toWeekday = (offset: number) => {
+    const dow = new Date(`${addDays(today, offset)}T12:00:00Z`).getUTCDay();
+    return dow === 6 ? 2 : dow === 0 ? 1 : 0;
+  };
+  modules.forEach((m0, index) => {
+    const m = { ...m0, start: m0.start + toWeekday(m0.start) };
     const id = sid(`module-${m.key}`);
     out.push(
       insert("modules", {

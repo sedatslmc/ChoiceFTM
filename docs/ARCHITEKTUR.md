@@ -218,7 +218,11 @@ CSV-Exporte (auf der Übersicht des Administrators, für Excel mit Semikolon): M
 - Passwörter nur als PBKDF2-Hash, Login-Cookie `HttpOnly`, `Secure`, `SameSite=Lax`.
 - Rollenprüfung auf dem Server bei jeder Anfrage; Schüler sehen ausschließlich eigene Daten.
 - Sicherheits-Header (CSP, HSTS, X-Frame-Options) in `next.config.ts`.
-- Keine externen Dienste, kein Tracking, keine Cookies außer dem Login.
+- Kein Tracking, keine Cookies außer dem Login. Einziger externer Dienst ist optional Resend für Bestätigungscodes und Absagen per Mail.
+- Selbstregistrierung mit Bestätigungscode an die Schul-E-Mail (wenn Mailversand eingerichtet); Codes nur als SHA-256-Hash, 15 Minuten gültig, höchstens 5 Versuche.
+- Löschschutz: Module und Termine mit erfasster Anwesenheit lassen sich nicht löschen, damit Stunden und Zertifikate erhalten bleiben.
+- „Auf allen Geräten abmelden“ im Profil erneuert den `login_key`.
+- Datenschutzerklärung (`/datenschutz`) und Impressum (`/impressum`) sind ohne Anmeldung erreichbar.
 - Deaktivierte Konten können sich nicht anmelden; ihre Daten bleiben für die Historie erhalten.
 
 ## 9. Kostenloser Cloudflare-Tarif

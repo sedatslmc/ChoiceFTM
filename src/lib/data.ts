@@ -315,3 +315,14 @@ export async function liveSessions(teacherId: string, at?: number): Promise<Live
       AND s.starts_at + s.duration_minutes * 60000 >= ${now}
     ORDER BY s.starts_at`);
 }
+
+/** Gibt es für einen Termin des Moduls schon erfasste Anwesenheit? */
+export async function moduleHasAttendance(moduleId: string): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: schema.attendances.sessionId })
+    .from(schema.attendances)
+    .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
+    .where(eq(schema.sessions.moduleId, moduleId))
+    .limit(1);
+  return rows.length > 0;
+}

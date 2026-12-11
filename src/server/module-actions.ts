@@ -2,17 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { SCHEDULES } from "@/db/schema";
 import { CATEGORIES } from "@/lib/categories";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, type SessionUser } from "@/lib/auth/session";
-import { getActiveYear, studentClashes } from "@/lib/data";
+import { getActiveYear, moduleHasAttendance, studentClashes } from "@/lib/data";
 import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
-import { formatDayShort } from "@/lib/utils";
+import { formatDayShort, formatTimeRange } from "@/lib/utils";
+import { sendMails } from "@/lib/mail";
 import { daySchema, formValues, intSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
 import { getNow, schoolToday } from "@/lib/clock";
 
@@ -159,12 +160,30 @@ export async function updateModuleAction(_: ActionState, formData: FormData): Pr
   redirect(`/module/${mod.id}?gespeichert=1`);
 }
 
-export async function deleteModuleAction(moduleId: string): Promise<void> {
+export async function deleteModuleAction(moduleId: string): Promise<EnrollResult> {
   const user = await assertUser("ADMIN", "TEACHER");
   const mod = await loadManagedModule(user, moduleId);
-  // Termine, Anmeldungen und Anwesenheiten werden per ON DELETE CASCADE mitgelöscht.
-  // D1 prüft Fremdschlüssel; die Anwesenheiten hängen an den Terminen.
+  // Löschschutz: Erfasste Anwesenheiten sind die Stunden der Schüler (und ihre Zertifikate).
+  // Ein Modul mit erfasster Anwesenheit kann daher nicht gelöscht werden.
+  if (await moduleHasAttendance(mod.id))
+    return {
+      ok: false,
+      message: "Für dieses Modul wurde schon Anwesenheit erfasst. Damit die Stunden der Schüler erhalten bleiben, kann es nicht gelöscht werden. Lösche stattdessen die kommenden Termine.",
+    };
+  const upcoming = await getDb()
+    .select({ startsAt: schema.sessions.startsAt, durationMinutes: schema.sessions.durationMinutes })
+    .from(schema.sessions)
+    .where(and(eq(schema.sessions.moduleId, mod.id), gt(schema.sessions.startsAt, new Date())));
+  const recipients = upcoming.length ? await enrolledRecipients(mod.id) : [];
+  // Termine und Anmeldungen werden per ON DELETE CASCADE mitgelöscht.
   await getDb().delete(schema.modules).where(eq(schema.modules.id, mod.id));
+  await sendMails(
+    recipients.map((r) => ({
+      to: r.email,
+      subject: `Abgesagt: ${mod.title}`,
+      text: `Hallo ${r.firstName},\n\ndas Wahlmodul „${mod.title}“ findet nicht statt und wurde entfernt. Deine Anmeldung ist damit aufgehoben.\n\nBitte wähle in ChoiceFTM bei Bedarf ein anderes Modul.`,
+    })),
+  );
   revalidatePath("/", "layout");
   redirect("/module?geloescht=1");
 }
@@ -183,13 +202,41 @@ export async function addSessionAction(_: ActionState, formData: FormData): Prom
   return { ok: true, message: "Termin hinzugefügt." };
 }
 
-export async function deleteSessionAction(sessionId: string): Promise<void> {
+export async function deleteSessionAction(sessionId: string): Promise<EnrollResult | void> {
   const user = await assertUser("ADMIN", "TEACHER");
   const session = await getDb().query.sessions.findFirst({ where: eq(schema.sessions.id, sessionId) });
   if (!session) return;
   await loadManagedModule(user, session.moduleId);
+  const recorded = await getDb()
+    .select({ id: schema.attendances.sessionId })
+    .from(schema.attendances)
+    .where(eq(schema.attendances.sessionId, sessionId))
+    .limit(1);
+  if (recorded.length)
+    return { ok: false, message: "Anwesenheit erfasst, Termin bleibt erhalten." };
+  const mod = await getDb().query.modules.findFirst({ where: eq(schema.modules.id, session.moduleId) });
+  // Kommende Termine: angemeldete Schüler per Mail informieren (falls Mailversand eingerichtet).
+  if (mod && session.startsAt.getTime() > Date.now()) {
+    const when = `${formatDayShort(session.startsAt)}, ${formatTimeRange(session.startsAt, session.durationMinutes)}`;
+    await sendMails(
+      (await enrolledRecipients(mod.id)).map((r) => ({
+        to: r.email,
+        subject: `Termin abgesagt: ${mod.title} am ${formatDayShort(session.startsAt)}`,
+        text: `Hallo ${r.firstName},\n\nder Termin von „${mod.title}“ am ${when}${mod.location ? ` (${mod.location})` : ""} wurde abgesagt.\n\nDie weiteren Termine findest du in ChoiceFTM.`,
+      })),
+    );
+  }
   await getDb().delete(schema.sessions).where(eq(schema.sessions.id, sessionId));
   revalidatePath(`/module/${session.moduleId}`);
+}
+
+/** Aktive angemeldete Schüler eines Moduls (für Benachrichtigungen). */
+async function enrolledRecipients(moduleId: string) {
+  return getDb()
+    .select({ email: schema.users.email, firstName: schema.users.firstName })
+    .from(schema.enrollments)
+    .innerJoin(schema.users, eq(schema.users.id, schema.enrollments.studentId))
+    .where(and(eq(schema.enrollments.moduleId, moduleId), eq(schema.users.active, true)));
 }
 
 // Anmeldung ───────────────────────────────────────────────────────────────────
