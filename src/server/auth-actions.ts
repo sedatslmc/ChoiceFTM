@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -10,7 +11,7 @@ import { CODE_MESSAGES, CODE_RESEND_MS, CODE_TTL_MS, checkCode, generateCode, ha
 import { hashPassword, verifyDummyPassword, verifyPassword } from "@/lib/auth/password";
 import { mailEnabled, sendMail } from "@/lib/mail";
 import type { User } from "@/db/schema";
-import { AuthorizationError, endLogin, getRealUser, startLogin } from "@/lib/auth/session";
+import { AuthorizationError, endLogin, getRealUser, isGuest, LOGIN_COOKIE, startLogin } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { needsSetup } from "@/lib/setup";
 import { isStudentEmail, STUDENT_EMAIL_DOMAIN } from "@/lib/student-email";
@@ -32,7 +33,7 @@ export async function loginAction(_: ActionState, formData: FormData): Promise<A
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
 
   await ensureSchema();
-  const db = getDb();
+  const db = await getDb();
   const { email, password } = parsed.data;
   const user = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
   const fail: ActionState = { message: "E-Mail-Adresse oder Passwort ist falsch.", values: formValues(formData) };
@@ -64,14 +65,20 @@ export async function loginAction(_: ActionState, formData: FormData): Promise<A
 }
 
 export async function logoutAction(): Promise<void> {
+  if (await isGuest()) {
+    await endLogin();
+    // Wer zusätzlich echt angemeldet ist (z. B. der Vortragende), landet wieder in seiner Ansicht.
+    redirect((await cookies()).has(LOGIN_COOKIE) ? "/dashboard" : "/gast?beendet=1");
+  }
   await endLogin();
   redirect("/login");
 }
 
 /** Abmelden auf allen Geräten: neuer login_key macht jedes ausgestellte Login-Cookie ungültig. */
 export async function logoutEverywhereAction(): Promise<void> {
+  if (await isGuest()) return logoutAction();
   const me = await assertSelf();
-  await getDb().update(schema.users).set({ loginKey: crypto.randomUUID() }).where(eq(schema.users.id, me.id));
+  await (await getDb()).update(schema.users).set({ loginKey: crypto.randomUUID() }).where(eq(schema.users.id, me.id));
   await endLogin();
   redirect("/login?abgemeldet=1");
 }
@@ -88,7 +95,7 @@ async function issueCode(user: CodeUser, purpose: "RESET"): Promise<"sent" | "wa
   const now = Date.now();
   if (user.codeSentAt && now - user.codeSentAt < CODE_RESEND_MS) return "wait";
   const code = generateCode();
-  await getDb()
+  await (await getDb())
     .update(schema.users)
     .set({ codeHash: await hashCode(user.id, code), codePurpose: purpose, codeExpires: now + CODE_TTL_MS, codeAttempts: 0, codeSentAt: now })
     .where(eq(schema.users.id, user.id));
@@ -107,7 +114,7 @@ async function issueCode(user: CodeUser, purpose: "RESET"): Promise<"sent" | "wa
 }
 
 async function countFailedAttempt(userId: string, attempts: number) {
-  await getDb().update(schema.users).set({ codeAttempts: attempts + 1 }).where(eq(schema.users.id, userId));
+  await (await getDb()).update(schema.users).set({ codeAttempts: attempts + 1 }).where(eq(schema.users.id, userId));
 }
 
 const clearCode = { codeHash: null, codePurpose: null, codeExpires: null, codeAttempts: 0 } as const;
@@ -118,7 +125,7 @@ export async function requestPasswordResetAction(_: ActionState, formData: FormD
   if (!email.success) return { errors: { email: "Bitte eine gültige E-Mail-Adresse eingeben." }, values: formValues(formData) };
   if (!mailEnabled()) return { message: "Der Mailversand ist nicht eingerichtet. Bitte wende dich an die Administration." };
   await ensureSchema();
-  const user = await getDb().query.users.findFirst({ where: eq(schema.users.email, email.data) });
+  const user = await (await getDb()).query.users.findFirst({ where: eq(schema.users.email, email.data) });
   if (user?.active) {
     const r = await issueCode(user, "RESET");
     if (r === "wait") return { message: "Bitte warte eine Minute, bevor du einen neuen Code anforderst.", values: formValues(formData) };
@@ -134,7 +141,7 @@ export async function resetPasswordAction(_: ActionState, formData: FormData): P
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
   await ensureSchema();
-  const db = getDb();
+  const db = await getDb();
   const user = await db.query.users.findFirst({ where: eq(schema.users.email, parsed.data.email) });
   if (!user || !user.active) return { errors: { code: CODE_MESSAGES.wrong }, values: formValues(formData) };
   const result = await checkCode(user.id, user, "RESET", parsed.data.code);
@@ -180,7 +187,7 @@ export async function setupAction(_: ActionState, formData: FormData): Promise<A
     return { errors: { code: "Der Einrichtungscode stimmt nicht." }, values: formValues(formData) };
 
   const { firstName, lastName, email, password } = parsed.data;
-  const [user] = await getDb()
+  const [user] = await (await getDb())
     .insert(schema.users)
     .values({ firstName, lastName, email, role: "ADMIN", passwordHash: await hashPassword(password) })
     .returning();
@@ -196,6 +203,7 @@ async function assertSelf() {
 }
 
 export async function changePasswordAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  if (await isGuest()) return { message: "Im Gastzugang kann das Passwort nicht geändert werden." };
   const me = await assertSelf();
   const parsed = z
     .object({ current: z.string().min(1, "Bitte das aktuelle Passwort eingeben."), password: passwordSchema, confirm: z.string() })
@@ -203,7 +211,7 @@ export async function changePasswordAction(_: ActionState, formData: FormData): 
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: toFieldErrors(parsed.error) };
 
-  const db = getDb();
+  const db = await getDb();
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, me.id) });
   if (!user || !(await verifyPassword(user.passwordHash, parsed.data.current)))
     return { errors: { current: "Das aktuelle Passwort ist falsch." } };
@@ -237,7 +245,7 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
 
   await ensureSchema();
-  const db = getDb();
+  const db = await getDb();
   const { confirm: _c, password, ...data } = parsed.data;
   void _c;
   if (!(await registrationClasses()).includes(data.className))

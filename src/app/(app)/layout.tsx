@@ -1,6 +1,6 @@
 import { asc, inArray, and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { getPresenter, requireUser, type SessionUser } from "@/lib/auth/session";
+import { getPresenter, isGuest, requireUser, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, liveSessions, upcomingSessions } from "@/lib/data";
 import { semester2Start } from "@/lib/rules";
 import { addDays, zonedToUtc } from "@/lib/time";
@@ -12,9 +12,13 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   // Lehrpersonen sehen auf jeder Seite einen Hinweis, wenn gerade ein eigener Termin läuft.
-  const [[live], presenter] = await Promise.all([user.role === "TEACHER" ? liveSessions(user.id) : Promise.resolve([]), presenterData(user)]);
+  const [[live], presenter, guest] = await Promise.all([
+    user.role === "TEACHER" ? liveSessions(user.id) : Promise.resolve([]),
+    presenterData(user),
+    isGuest(),
+  ]);
   return (
-    <AppShell user={user} live={live ? { title: live.title } : undefined}>
+    <AppShell user={user} live={live ? { title: live.title } : undefined} guest={guest}>
       {children}
       {presenter && <PresenterRail data={presenter} />}
     </AppShell>
@@ -26,7 +30,7 @@ async function presenterData(viewing: SessionUser): Promise<PresenterData | null
   const presenter = await getPresenter();
   if (!presenter) return null;
   const [people, year] = await Promise.all([
-    getDb()
+    (await getDb())
       .select({
         id: schema.users.id,
         firstName: schema.users.firstName,

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isGuestRequest } from "@/db";
 import { env } from "./env";
 
 /**
@@ -27,6 +28,8 @@ export async function sendMails(mails: Mail[]): Promise<number> {
   const key = env("RESEND_API_KEY");
   const from = env("MAIL_FROM");
   if (!key || !from || !mails.length) return 0;
+  // Gastzugang: Die Testumgebung verschickt nie echte Mails.
+  if (await isGuestRequest()) return 0;
   let sent = 0;
   for (let i = 0; i < mails.length; i += 100) {
     const part = mails.slice(i, i + 100).map((m) => ({ from, to: [m.to], subject: m.subject, text: m.text, html: m.html ?? htmlMail(m.text) }));

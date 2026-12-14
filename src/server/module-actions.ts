@@ -8,7 +8,7 @@ import { getDb, schema } from "@/db";
 import { SCHEDULES } from "@/db/schema";
 import { CATEGORIES } from "@/lib/categories";
 import { canManageModule } from "@/lib/auth/permissions";
-import { assertUser, AuthorizationError, type SessionUser } from "@/lib/auth/session";
+import { assertUser, AuthorizationError, isGuest, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, moduleHasAttendance, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
@@ -77,7 +77,7 @@ function withDuration<T extends { time: string; endTime: string }>(schema: z.Zod
 const planSchema = withDuration(z.object({ ...timeRangeShape, dates: z.string().optional() }));
 
 async function loadManagedModule(user: SessionUser, moduleId: string) {
-  const mod = await getDb().query.modules.findFirst({ where: eq(schema.modules.id, moduleId) });
+  const mod = await (await getDb()).query.modules.findFirst({ where: eq(schema.modules.id, moduleId) });
   if (!mod || !canManageModule(user, mod)) throw new AuthorizationError();
   return mod;
 }
@@ -91,7 +91,7 @@ async function resolveTeacher(user: SessionUser, teacherId: string | undefined):
 /** Gültige Lehrperson bzw. Admin (aktiv, kein Schüler) oder null. */
 async function staffId(teacherId: string | undefined): Promise<string | null> {
   if (!teacherId) return null;
-  const t = await getDb().query.users.findFirst({ where: eq(schema.users.id, teacherId) });
+  const t = await (await getDb()).query.users.findFirst({ where: eq(schema.users.id, teacherId) });
   return t && t.role !== "STUDENT" && t.active ? t.id : null;
 }
 
@@ -121,7 +121,7 @@ export async function createModuleAction(_: ActionState, formData: FormData): Pr
 
   const year = await getActiveYear();
   if (!year) return { message: "Bitte zuerst ein Schuljahr anlegen.", values: formValues(formData) };
-  const db = getDb();
+  const db = await getDb();
   const id = crypto.randomUUID();
   const sessionRows = starts.map((d) => ({ moduleId: id, startsAt: d, durationMinutes: plan.data.durationMinutes }));
   await db.batch([
@@ -155,13 +155,14 @@ export async function updateModuleAction(_: ActionState, formData: FormData): Pr
   if (!teacherId) return { errors: { teacherId: "Bitte eine Lehrperson wählen." }, values: formValues(formData) };
   const co = await staffId(coInput);
   const coTeacherId = co && co !== teacherId ? co : null;
-  await getDb().update(schema.modules).set({ ...data, costCents: cost, teacherId, coTeacherId }).where(eq(schema.modules.id, mod.id));
+  await (await getDb()).update(schema.modules).set({ ...data, costCents: cost, teacherId, coTeacherId }).where(eq(schema.modules.id, mod.id));
   revalidatePath("/", "layout");
   redirect(`/module/${mod.id}?gespeichert=1`);
 }
 
 export async function deleteModuleAction(moduleId: string): Promise<EnrollResult> {
   const user = await assertUser("ADMIN", "TEACHER");
+  if (await isGuest()) return GUEST_NO_DELETE;
   const mod = await loadManagedModule(user, moduleId);
   // Löschschutz: Erfasste Anwesenheiten sind die Stunden der Schüler (und ihre Zertifikate).
   // Ein Modul mit erfasster Anwesenheit kann daher nicht gelöscht werden.
@@ -170,13 +171,13 @@ export async function deleteModuleAction(moduleId: string): Promise<EnrollResult
       ok: false,
       message: "Für dieses Modul wurde schon Anwesenheit erfasst. Damit die Stunden der Schüler erhalten bleiben, kann es nicht gelöscht werden. Lösche stattdessen die kommenden Termine.",
     };
-  const upcoming = await getDb()
+  const upcoming = await (await getDb())
     .select({ startsAt: schema.sessions.startsAt, durationMinutes: schema.sessions.durationMinutes })
     .from(schema.sessions)
     .where(and(eq(schema.sessions.moduleId, mod.id), gt(schema.sessions.startsAt, new Date())));
   const recipients = upcoming.length ? await enrolledRecipients(mod.id) : [];
   // Termine und Anmeldungen werden per ON DELETE CASCADE mitgelöscht.
-  await getDb().delete(schema.modules).where(eq(schema.modules.id, mod.id));
+  await (await getDb()).delete(schema.modules).where(eq(schema.modules.id, mod.id));
   await sendMails(
     recipients.map((r) => ({
       to: r.email,
@@ -188,6 +189,9 @@ export async function deleteModuleAction(moduleId: string): Promise<EnrollResult
   redirect("/module?geloescht=1");
 }
 
+/** Im Gastzugang teilen sich alle Zuschauer die Testumgebung: Löschen ist dort gesperrt. */
+const GUEST_NO_DELETE: EnrollResult = { ok: false, message: "Im Gastzugang kann nichts gelöscht werden, damit alle Zuschauer dieselben Module sehen." };
+
 // Termine ─────────────────────────────────────────────────────────────────────
 
 export async function addSessionAction(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -195,7 +199,7 @@ export async function addSessionAction(_: ActionState, formData: FormData): Prom
   const mod = await loadManagedModule(user, String(formData.get("moduleId")));
   const parsed = withDuration(z.object({ day: daySchema("Datum"), ...timeRangeShape })).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
-  await getDb()
+  await (await getDb())
     .insert(schema.sessions)
     .values({ moduleId: mod.id, startsAt: zonedToUtc(parsed.data.day, parsed.data.time), durationMinutes: parsed.data.durationMinutes });
   revalidatePath(`/module/${mod.id}`);
@@ -204,17 +208,18 @@ export async function addSessionAction(_: ActionState, formData: FormData): Prom
 
 export async function deleteSessionAction(sessionId: string): Promise<EnrollResult | void> {
   const user = await assertUser("ADMIN", "TEACHER");
-  const session = await getDb().query.sessions.findFirst({ where: eq(schema.sessions.id, sessionId) });
+  if (await isGuest()) return GUEST_NO_DELETE;
+  const session = await (await getDb()).query.sessions.findFirst({ where: eq(schema.sessions.id, sessionId) });
   if (!session) return;
   await loadManagedModule(user, session.moduleId);
-  const recorded = await getDb()
+  const recorded = await (await getDb())
     .select({ id: schema.attendances.sessionId })
     .from(schema.attendances)
     .where(eq(schema.attendances.sessionId, sessionId))
     .limit(1);
   if (recorded.length)
     return { ok: false, message: "Anwesenheit erfasst, Termin bleibt erhalten." };
-  const mod = await getDb().query.modules.findFirst({ where: eq(schema.modules.id, session.moduleId) });
+  const mod = await (await getDb()).query.modules.findFirst({ where: eq(schema.modules.id, session.moduleId) });
   // Kommende Termine: angemeldete Schüler per Mail informieren (falls Mailversand eingerichtet).
   if (mod && session.startsAt.getTime() > Date.now()) {
     const when = `${formatDayShort(session.startsAt)}, ${formatTimeRange(session.startsAt, session.durationMinutes)}`;
@@ -226,13 +231,13 @@ export async function deleteSessionAction(sessionId: string): Promise<EnrollResu
       })),
     );
   }
-  await getDb().delete(schema.sessions).where(eq(schema.sessions.id, sessionId));
+  await (await getDb()).delete(schema.sessions).where(eq(schema.sessions.id, sessionId));
   revalidatePath(`/module/${session.moduleId}`);
 }
 
 /** Aktive angemeldete Schüler eines Moduls (für Benachrichtigungen). */
 async function enrolledRecipients(moduleId: string) {
-  return getDb()
+  return (await getDb())
     .select({ email: schema.users.email, firstName: schema.users.firstName })
     .from(schema.enrollments)
     .innerJoin(schema.users, eq(schema.users.id, schema.enrollments.studentId))
@@ -246,7 +251,7 @@ export type EnrollResult = { ok: boolean; message: string };
 /** Schüler meldet sich selbst an (nur im Anmeldezeitraum, nur bei freiem Platz). */
 export async function enrollAction(moduleId: string): Promise<EnrollResult> {
   const user = await assertUser("STUDENT");
-  const db = getDb();
+  const db = await getDb();
   const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId), with: { schoolYear: true } });
   if (!mod) return { ok: false, message: "Modul nicht gefunden." };
   const now = await getNow();
@@ -287,7 +292,7 @@ function sqlInsertIfSeat(id: string, studentId: string, moduleId: string, max: n
 /** Schüler meldet sich selbst ab (nur im Anmeldezeitraum). */
 export async function withdrawAction(moduleId: string): Promise<EnrollResult> {
   const user = await assertUser("STUDENT");
-  const db = getDb();
+  const db = await getDb();
   const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId), with: { schoolYear: true } });
   if (!mod) return { ok: false, message: "Modul nicht gefunden." };
   const attended = await db
@@ -313,7 +318,7 @@ export async function staffEnrollAction(_: ActionState, formData: FormData): Pro
   const user = await assertUser("ADMIN", "TEACHER");
   const mod = await loadManagedModule(user, String(formData.get("moduleId")));
   const moduleId = mod.id;
-  const db = getDb();
+  const db = await getDb();
   const className = String(formData.get("klasse") ?? "").trim();
   let students: { id: string }[];
   if (className) {
@@ -350,7 +355,7 @@ export async function staffEnrollAction(_: ActionState, formData: FormData): Pro
 export async function staffUnenrollAction(moduleId: string, studentId: string): Promise<void> {
   const user = await assertUser("ADMIN", "TEACHER");
   await loadManagedModule(user, moduleId);
-  await getDb()
+  await (await getDb())
     .delete(schema.enrollments)
     .where(and(eq(schema.enrollments.moduleId, moduleId), eq(schema.enrollments.studentId, studentId)));
   revalidatePath("/", "layout");
@@ -363,7 +368,7 @@ export async function staffUnenrollAction(moduleId: string, studentId: string): 
 export async function copyToNextSemesterAction(moduleId: string): Promise<void> {
   const user = await assertUser("ADMIN", "TEACHER");
   const mod = await loadManagedModule(user, moduleId);
-  const db = getDb();
+  const db = await getDb();
   const year = await db.query.schoolYears.findFirst({ where: eq(schema.schoolYears.id, mod.schoolYearId) });
   if (!year) return;
   const target = semester2Start(year);
@@ -398,7 +403,7 @@ export async function copyToNextSemesterAction(moduleId: string): Promise<void> 
  */
 export async function saveAttendanceAction(_: ActionState, formData: FormData): Promise<ActionState> {
   const user = await assertUser("ADMIN", "TEACHER");
-  const db = getDb();
+  const db = await getDb();
   const session = await db.query.sessions.findFirst({ where: eq(schema.sessions.id, String(formData.get("sessionId"))) });
   if (!session) return { message: "Termin nicht gefunden." };
   await loadManagedModule(user, session.moduleId);

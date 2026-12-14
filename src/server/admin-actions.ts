@@ -41,7 +41,7 @@ export async function saveSchoolYearAction(_: ActionState, formData: FormData): 
   const parsed = yearSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
   const id = String(formData.get("id") ?? "");
-  const db = getDb();
+  const db = await getDb();
   const duplicate = await db.query.schoolYears.findFirst({
     where: id
       ? and(eq(schema.schoolYears.name, parsed.data.name), ne(schema.schoolYears.id, id))
@@ -84,7 +84,7 @@ export async function saveUserAction(_: ActionState, formData: FormData): Promis
   const { password, ...data } = parsed.data;
   if (data.role !== "STUDENT") data.className = null;
 
-  const db = getDb();
+  const db = await getDb();
   const clash = await db.query.users.findFirst({ where: eq(schema.users.email, data.email) });
   if (clash && clash.id !== id) return { errors: { email: "Diese E-Mail-Adresse ist schon vergeben." }, values: formValues(formData) };
   if (id === me.id && (data.role !== "ADMIN" || !data.active))
@@ -137,7 +137,7 @@ export async function importStudentsAction(_: ActionState, formData: FormData): 
     if (!r.success) return { errors: { rows: `Zeile ${i + 1}: ${r.error.issues[0]!.message}` }, values: formValues(formData) };
     rows.push({ ...r.data, className: className || null });
   }
-  const db = getDb();
+  const db = await getDb();
   const existing = new Set((await db.select({ email: schema.users.email }).from(schema.users)).map((u) => u.email));
   const fresh = rows.filter((r, i) => !existing.has(r.email) && rows.findIndex((x) => x.email === r.email) === i);
   const passwordHash = await hashPassword(pw.data);

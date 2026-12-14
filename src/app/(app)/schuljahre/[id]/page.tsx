@@ -21,7 +21,7 @@ export default async function YearPage({
 }) {
   await requireUser("ADMIN");
   const { id } = await params;
-  const year = await getDb().query.schoolYears.findFirst({ where: eq(schema.schoolYears.id, id) });
+  const year = await (await getDb()).query.schoolYears.findFirst({ where: eq(schema.schoolYears.id, id) });
   if (!year) notFound();
   const { gespeichert } = await searchParams;
   return (

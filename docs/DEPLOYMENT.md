@@ -39,6 +39,20 @@ Falls die Datenbank nicht automatisch angelegt werden kann, im Dashboard unter *
 
 Passwort vergessen: Mit eingerichtetem Mailversand (siehe unten) setzen Schüler und Lehrpersonen es unter `/passwort-vergessen` selbst per Code zurück. Sonst setzt ein Administrator unter *Benutzer → Person → Neues Passwort* ein neues Passwort.
 
+## Gastzugang für Präsentationen (QR-Code)
+
+Für Zuschauer gibt es eine eigene, zweite D1-Datenbank `choiceftm-demo` (Binding `DEMO_DB`). Sie wird beim nächsten
+Deployment automatisch angelegt, genau wie `choiceftm-v2`; im Dashboard ist nichts zu tun. Die echte Datenbank bleibt
+unverändert.
+
+- Tools rechts → **QR-Code zum Ausprobieren** zeigt den QR-Code im Vollbild und öffnet den Gastzugang für 4 Stunden.
+  Wer scannt, landet auf `/gast` und wählt „Als Schüler/in“ oder „Als Lehrperson“, ganz ohne Anmeldung.
+- Gäste lesen und schreiben nur in der Testdatenbank (Gast-Cookie `cftm_gast`, siehe `src/db/index.ts`). Mails werden
+  dort nie verschickt, Löschen und Passwortänderung sind gesperrt.
+- Die Testschule (Schuljahr, 5 Lehrpersonen, 30 Schüler, 10 Module) wird bei der ersten Präsentation eines Tages frisch
+  aufgesetzt; im Modul „Robotik & Programmieren“ läuft immer gerade ein Termin. „Testschule zurücksetzen“ setzt sie
+  jederzeit neu auf. Jeder Schüler-Gast bekommt ein eigenes Konto, alle Lehrer-Gäste teilen sich Anna Berger.
+
 ## E-Mail-Versand (optional, kostenlos)
 
 Mit Mailversand funktioniert „Passwort vergessen“ und angemeldete Schüler bekommen eine Mail, wenn ein kommender Termin oder ein Modul abgesagt wird. Ohne Mailversand läuft alles wie bisher. Eine E-Mail-Bestätigung bei der Registrierung gibt es bewusst nicht.

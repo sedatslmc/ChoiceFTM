@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureSchema } from "@/db/migrate";
 import type { Role, User } from "@/db/schema";
+import { GUEST_COOKIE, GUEST_MAX_AGE_S } from "@/lib/guest-cookie";
 import { signLogin, verifyLogin } from "./cookie";
 
 /**
@@ -31,8 +32,34 @@ export async function startLogin(user: Pick<User, "id" | "loginKey">): Promise<v
   });
 }
 
+/**
+ * Gastzugang: meldet ein Konto der Testumgebung an. Das echte Login-Cookie
+ * (falls vorhanden, z. B. beim Vortragenden) bleibt erhalten und gilt wieder,
+ * sobald der Gastzugang beendet wird.
+ */
+export async function startGuestLogin(user: Pick<User, "id" | "loginKey">): Promise<void> {
+  const expires = Date.now() + GUEST_MAX_AGE_S * 1000;
+  (await cookies()).set(GUEST_COOKIE, await signLogin(user.id, expires, user.loginKey), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires: new Date(expires),
+  });
+}
+
+/** Ist diese Anfrage im Gastzugang (Testumgebung)? */
+export async function isGuest(): Promise<boolean> {
+  return (await cookies()).has(GUEST_COOKIE);
+}
+
 export async function endLogin(): Promise<void> {
   const jar = await cookies();
+  if (jar.has(GUEST_COOKIE)) {
+    // Abmelden im Gastzugang beendet nur den Gastzugang.
+    jar.delete(GUEST_COOKIE);
+    return;
+  }
   jar.delete(LOGIN_COOKIE);
   jar.delete(VIEW_AS_COOKIE);
   jar.delete(CLOCK_COOKIE);
@@ -40,12 +67,14 @@ export async function endLogin(): Promise<void> {
 
 /** Angemeldeter Benutzer laut Login-Cookie (ohne Präsentationsmodus). */
 export const getRealUser = cache(async (): Promise<SessionUser | null> => {
-  const value = (await cookies()).get(LOGIN_COOKIE)?.value;
+  const jar = await cookies();
+  // Im Gastzugang zählt nur das Gast-Login (gegen die Testdatenbank geprüft).
+  const value = jar.has(GUEST_COOKIE) ? jar.get(GUEST_COOKIE)?.value : jar.get(LOGIN_COOKIE)?.value;
   if (!value) return null;
   const userId = value.split(".")[0];
   if (!userId) return null;
   await ensureSchema();
-  const user = await getDb().query.users.findFirst({ where: eq(schema.users.id, userId) });
+  const user = await (await getDb()).query.users.findFirst({ where: eq(schema.users.id, userId) });
   if (!user || !user.active || !(await verifyLogin(value, user.loginKey))) return null;
   return pick(user);
 });
@@ -87,7 +116,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (!real || real.role !== "ADMIN") return real;
   const presenter = await getPresenter();
   if (!presenter?.viewAsId) return real;
-  const target = await getDb().query.users.findFirst({ where: eq(schema.users.id, presenter.viewAsId) });
+  const target = await (await getDb()).query.users.findFirst({ where: eq(schema.users.id, presenter.viewAsId) });
   return target && target.active ? pick(target) : real;
 });
 

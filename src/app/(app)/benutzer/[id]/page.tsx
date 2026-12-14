@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Benutzer bearbeiten" };
 export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
   await requireUser("ADMIN");
   const { id } = await params;
-  const user = await getDb().query.users.findFirst({ where: eq(schema.users.id, id) });
+  const user = await (await getDb()).query.users.findFirst({ where: eq(schema.users.id, id) });
   if (!user) notFound();
   const year = await getActiveYear();
   const stats = user.role === "STUDENT" && year ? await enrollmentStats(year.id, { studentId: user.id }) : [];

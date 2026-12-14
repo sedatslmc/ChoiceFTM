@@ -12,6 +12,7 @@ import {
   Loader2,
   MonitorPlay,
   Presentation,
+  QrCode,
   Radio,
   RotateCcw,
   Search,
@@ -23,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { utcToZoned, zonedToUtc } from "@/lib/time";
 import { setClockAction, setPresenterAction, viewAsAction } from "@/server/presenter-actions";
 import { Avatar } from "@/components/ui/avatar";
+import { GuestQrOverlay } from "./guest-qr";
 
 type Person = { id: string; firstName: string; lastName: string; role: Role; className: string | null };
 
@@ -83,6 +85,7 @@ export function PresenterRail({ data }: { data: PresenterData }) {
   const [, startTransition] = useTransition();
   const [now, setNow] = useState<number | null>(null);
   const [custom, setCustom] = useState("");
+  const [qr, setQr] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -462,9 +465,30 @@ export function PresenterRail({ data }: { data: PresenterData }) {
             )}
           </Section>
 
+          {/* Zuschauer: QR-Code für den Gastzugang */}
+          <Section title="Zuschauer">
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                setQr(true);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-[12px] px-2 py-1.5 text-left transition-colors hover:bg-foreground/[0.06]"
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-primary/10 text-primary">
+                <QrCode className="size-3.5" strokeWidth={2.2} />
+              </span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block text-[0.8125rem] font-medium">QR-Code zum Ausprobieren</span>
+                <span className="block truncate text-[0.6875rem] text-muted-foreground">Handy scannen, live testen, ohne Anmeldung</span>
+              </span>
+            </button>
+          </Section>
+
           {error && <p className="mx-1 mt-2 rounded-[10px] bg-red-500/10 px-2.5 py-1.5 text-[0.75rem] text-red-700 dark:text-red-300">{error}</p>}
         </div>
       </div>
+      {qr && <GuestQrOverlay onClose={() => setQr(false)} />}
     </div>
   );
 }

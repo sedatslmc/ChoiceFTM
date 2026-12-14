@@ -95,7 +95,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
   const modules = await listModules(year.id, user.role === "TEACHER" ? { teacherId: user.id } : {});
   const mine = isStudent
     ? new Set(
-        (await getDb().select({ id: schema.enrollments.moduleId }).from(schema.enrollments).where(eq(schema.enrollments.studentId, user.id))).map(
+        (await (await getDb()).select({ id: schema.enrollments.moduleId }).from(schema.enrollments).where(eq(schema.enrollments.studentId, user.id))).map(
           (e) => e.id,
         ),
       )
