@@ -32,6 +32,8 @@ export function CreditsCard({ compact = false, className }: { compact?: boolean;
             {CREATORS.map((c, i) => (
               <span key={c.name} className="credits-avatar" style={{ "--h": c.hue, "--i": i } as React.CSSProperties}>
                 {c.initials}
+                {/* eslint-disable-next-line @next/next/no-img-element -- kleines statisches Foto, kein Optimierer nötig */}
+                <img src={c.photo} alt="" width={128} height={128} loading="lazy" decoding="async" className="credits-photo" />
               </span>
             ))}
           </div>
@@ -48,7 +50,8 @@ export function CreditsCard({ compact = false, className }: { compact?: boolean;
           <ul className="relative mt-5 grid gap-2 sm:grid-cols-3">
             {CREATORS.map((c, i) => (
               <li key={c.name} className="credits-person" style={{ "--h": c.hue, "--i": i } as React.CSSProperties}>
-                <span className="credits-dot" aria-hidden />
+                {/* eslint-disable-next-line @next/next/no-img-element -- kleines statisches Foto */}
+                <img src={c.photo} alt="" width={64} height={64} loading="lazy" decoding="async" className="credits-person-photo" />
                 <span className="truncate">{c.name}</span>
               </li>
             ))}

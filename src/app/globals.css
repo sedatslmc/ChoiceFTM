@@ -375,6 +375,26 @@
       transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.25);
     transition-delay: calc(var(--i) * 40ms);
   }
+  .credits-avatar {
+    position: relative;
+    overflow: hidden;
+  }
+  .credits-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+  }
+  .credits-person-photo {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: none;
+    border-radius: 999px;
+    object-fit: cover;
+    box-shadow: 0 0 0 2px hsl(var(--h) 90% 55%), 0 0 10px hsl(var(--h) 90% 55% / 0.6);
+  }
   .credits-compact .credits-avatar {
     width: 2rem;
     height: 2rem;
@@ -434,14 +454,6 @@
   .credits-card:hover .credits-person {
     transform: translateY(-2px);
     background: hsl(var(--h) 90% 60% / 0.12);
-  }
-  .credits-dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    flex: none;
-    border-radius: 999px;
-    background: hsl(var(--h) 90% 55%);
-    box-shadow: 0 0 10px hsl(var(--h) 90% 55% / 0.8);
   }
 }
 
