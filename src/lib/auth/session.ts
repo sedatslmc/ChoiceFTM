@@ -18,7 +18,7 @@ import { signLogin, verifyLogin } from "./cookie";
 export const LOGIN_COOKIE = "cftm_login";
 const LOGIN_DURATION_MS = 1000 * 60 * 60 * 24 * 14; // 14 Tage
 
-export type SessionUser = Pick<User, "id" | "email" | "firstName" | "lastName" | "role" | "className">;
+export type SessionUser = Pick<User, "id" | "email" | "firstName" | "lastName" | "role" | "className" | "tutorialDoneAt">;
 
 export async function startLogin(user: Pick<User, "id" | "loginKey">): Promise<void> {
   const expires = Date.now() + LOGIN_DURATION_MS;
@@ -51,8 +51,8 @@ export const getRealUser = cache(async (): Promise<SessionUser | null> => {
 });
 
 function pick(user: User): SessionUser {
-  const { id, email, firstName, lastName, role, className } = user;
-  return { id, email, firstName, lastName, role, className };
+  const { id, email, firstName, lastName, role, className, tutorialDoneAt } = user;
+  return { id, email, firstName, lastName, role, className, tutorialDoneAt };
 }
 
 /**

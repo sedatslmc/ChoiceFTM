@@ -353,11 +353,18 @@ test.describe("Tools am rechten Rand", () => {
 test.describe("Einführung beim ersten Login", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("Schüler klickt die Einführung durch, ohne dass etwas gespeichert wird; Fragezeichen startet sie erneut", async ({ page }) => {
+  test("Schüler muss die Einführung beim ersten Mal durchklicken; danach ist sie freiwillig", async ({ page }) => {
     await login(page, STUDENT);
     const bubble = page.getByTestId("tour-bubble");
     const tour = page.getByTestId("demo-tour");
     await expect(bubble).toContainText("Willkommen bei ChoiceFTM");
+    // Pflicht: kein Überspringen, kein Kreuz, Esc und Neuladen helfen nicht
+    await expect(page.getByRole("button", { name: /Überspringen|Schließen/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Einführung schließen" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(tour).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("tour-bubble")).toContainText("Willkommen bei ChoiceFTM");
     await bubble.getByRole("button", { name: "Los geht’s" }).click();
     await bubble.getByRole("button", { name: "Weiter" }).click();
     // Klick neben das markierte Feld bewirkt nichts
@@ -377,17 +384,28 @@ test.describe("Einführung beim ersten Login", () => {
     await expect(tour.locator('[data-tour="cert-preview"]')).toContainText("Zertifikat");
     await bubble.getByRole("button", { name: "Weiter" }).click();
     await expect(bubble).toContainText("Alles klar!");
-    await bubble.getByRole("button", { name: "Schließen" }).click();
+    await expect(bubble.getByRole("button", { name: "Schließen" })).toHaveCount(0);
+    await bubble.getByRole("button", { name: "Module wählen" }).click();
     await expect(tour).toHaveCount(0);
+    await expect(page).toHaveURL(/\/module/);
 
-    // Nichts gespeichert: echtes Modul "Klettern" gibt es nicht, und die Demo kommt nicht wieder von selbst
-    await page.reload();
+    // Nichts gespeichert: echtes Modul "Klettern" gibt es nicht, und die Einführung kommt nicht wieder von selbst,
+    // auch nicht in einem anderen Browser (am Konto gespeichert).
+    await page.goto("/dashboard");
     await expect(page.getByText(/^Hallo /)).toBeVisible();
     await expect(page.getByText("Klettern & Bouldern")).toHaveCount(0);
     await expect(page.getByTestId("demo-tour")).toHaveCount(0);
+    await page.evaluate(() => localStorage.clear());
+    await login(page, STUDENT);
+    await expect(page.getByText(/^Hallo /)).toBeVisible();
+    await expect(page.getByTestId("demo-tour")).toHaveCount(0);
 
+    // Über das Fragezeichen: freiwillig, mit Überspringen und Esc
     await page.getByRole("button", { name: "Kurze Einführung anzeigen" }).click();
     await expect(page.getByTestId("tour-bubble")).toContainText("Willkommen bei ChoiceFTM");
+    await expect(page.getByTestId("tour-bubble").getByRole("button", { name: "Überspringen" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("demo-tour")).toHaveCount(0);
   });
 
   test("Lehrpersonen tragen in der Einführung die Anwesenheit ein", async ({ page }) => {

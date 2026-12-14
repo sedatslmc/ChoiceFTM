@@ -6,6 +6,7 @@ import { CircleHelp, MousePointerClick, Sparkles } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { finishTutorialAction } from "@/server/auth-actions";
 import { AmbientBackground } from "./ambient-background";
 import {
   ALL_STUDENTS,
@@ -23,12 +24,13 @@ import {
  * genau das Feld hervorgehoben wird, das man anklicken soll. Der Rest der Seite wird abgedunkelt
  * und ist gesperrt. Nichts davon wird gespeichert.
  *
- * Öffnet sich beim ersten Login von selbst (gemerkt im Browser, je Benutzer) und jederzeit über
- * das Fragezeichen in der Kopfzeile.
+ * Beim ersten Login ist sie Pflicht: Sie öffnet sich von selbst und lässt sich erst schließen,
+ * wenn man sie bis zum letzten Schritt durchgeklickt hat (kein Überspringen, kein Kreuz, kein Esc).
+ * Das wird am Benutzerkonto gespeichert (users.tutorial_done_at), gilt also auf allen Geräten.
+ * Danach öffnet sie sich nur noch über das Fragezeichen in der Kopfzeile und ist frei schließbar.
  */
 
 const OPEN_EVENT = "cftm:tutorial";
-const storageKey = (email: string) => `cftm_tutorial_v1:${email.toLowerCase()}`;
 /** Schaltet das automatische Öffnen ganz ab (nur für automatische Tests, siehe playwright.config.ts). */
 const OFF_KEY = "cftm_tutorial_off";
 
@@ -145,33 +147,55 @@ export function HelpButton() {
   );
 }
 
-export function Tutorial({ role, email, firstName, lastName }: { role: Role; email: string; firstName: string; lastName: string }) {
+export function Tutorial({
+  role,
+  firstName,
+  lastName,
+  required,
+}: {
+  role: Role;
+  firstName: string;
+  lastName: string;
+  /** Noch nie abgeschlossen: Pflicht-Einführung */
+  required: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const [forced, setForced] = useState(false);
+  // Nach dem Abschluss nicht erneut erzwingen, auch wenn eine zwischengespeicherte Seite noch „required“ meldet.
+  const finished = useRef(false);
 
-  const close = useCallback(() => {
-    setOpen(false);
-    try {
-      localStorage.setItem(storageKey(email), String(Date.now()));
-    } catch {}
-  }, [email]);
-
-  // Erster Login: automatisch öffnen. Danach nur noch über das Fragezeichen.
   useEffect(() => {
-    let seen = true;
+    if (!required || finished.current) return;
+    let off = false;
     try {
-      seen = localStorage.getItem(storageKey(email)) !== null || localStorage.getItem(OFF_KEY) === "1";
+      off = localStorage.getItem(OFF_KEY) === "1";
     } catch {}
-    if (!seen) setOpen(true);
+    if (off) return;
+    setForced(true);
+    setOpen(true);
+  }, [required]);
+
+  useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
-  }, [email]);
+  }, []);
+
+  const close = useCallback(() => setOpen(false), []);
+  const finish = useCallback(() => {
+    if (forced) {
+      finished.current = true;
+      setForced(false);
+      void finishTutorialAction().catch(() => {});
+    }
+    setOpen(false);
+  }, [forced]);
 
   if (!open) return null;
-  return <DemoTour user={{ role, firstName, lastName }} onClose={close} />;
+  return <DemoTour user={{ role, firstName, lastName }} forced={forced} onClose={close} onFinish={finish} />;
 }
 
-function DemoTour({ user, onClose }: { user: DemoUser; onClose: () => void }) {
+function DemoTour({ user, forced, onClose, onFinish }: { user: DemoUser; forced: boolean; onClose: () => void; onFinish: () => void }) {
   const router = useRouter();
   const [steps] = useState(() => STEPS[user.role]());
   const [i, setI] = useState(0);
@@ -185,17 +209,17 @@ function DemoTour({ user, onClose }: { user: DemoUser; onClose: () => void }) {
     if (step.done?.(s)) setI((n) => Math.min(n + 1, steps.length - 1));
   }, [s, step, steps.length]);
 
-  // Seite dahinter nicht mitscrollen; Esc beendet.
+  // Seite dahinter nicht mitscrollen; Esc beendet (nicht bei der Pflicht-Einführung).
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !forced && onClose();
     document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
       document.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
+  }, [onClose, forced]);
 
   const next = () => {
     if (step.apply) set(step.apply);
@@ -205,7 +229,7 @@ function DemoTour({ user, onClose }: { user: DemoUser; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain" data-testid="demo-tour">
       <AmbientBackground />
-      <DemoShell user={user} s={s} set={set} onExit={onClose}>
+      <DemoShell user={user} s={s} set={set} onExit={forced ? undefined : onClose}>
         <DemoContent user={user} s={s} set={set} />
       </DemoShell>
       <Spotlight
@@ -219,13 +243,14 @@ function DemoTour({ user, onClose }: { user: DemoUser; onClose: () => void }) {
         first={i === 0}
         last={last}
         onNext={next}
-        onClose={onClose}
+        onClose={forced ? undefined : onClose}
+        onFinish={onFinish}
         finishAction={
           last && user.role === "STUDENT"
             ? {
                 label: "Module wählen",
                 run: () => {
-                  onClose();
+                  onFinish();
                   router.push("/module");
                 },
               }
@@ -289,6 +314,7 @@ function Spotlight({
   last,
   onNext,
   onClose,
+  onFinish,
   finishAction,
 }: {
   target?: string;
@@ -300,7 +326,9 @@ function Spotlight({
   first: boolean;
   last: boolean;
   onNext: () => void;
-  onClose: () => void;
+  /** Fehlt bei der Pflicht-Einführung: dann gibt es kein Überspringen/Schließen. */
+  onClose?: () => void;
+  onFinish: () => void;
   finishAction?: { label: string; run: () => void };
 }) {
   const rect = useTargetRect(target);
@@ -407,9 +435,11 @@ function Spotlight({
           </p>
         )}
         <div className="mt-4 flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            {first ? "Überspringen" : "Schließen"}
-          </Button>
+          {onClose && (
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              {first ? "Überspringen" : "Schließen"}
+            </Button>
+          )}
           <div className="ml-auto flex gap-2">
             {last && finishAction && (
               <Button size="sm" onClick={finishAction.run}>
@@ -417,7 +447,7 @@ function Spotlight({
               </Button>
             )}
             {last && !finishAction && (
-              <Button size="sm" onClick={onClose} data-autofocus>
+              <Button size="sm" onClick={onFinish} data-autofocus>
                 Fertig
               </Button>
             )}

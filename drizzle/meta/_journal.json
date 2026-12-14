@@ -50,6 +50,13 @@
       "when": 1797020123996,
       "tag": "0006_anmeldelimit",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797235718638,
+      "tag": "0007_tutorial",
+      "breakpoints": true
     }
   ]
 }

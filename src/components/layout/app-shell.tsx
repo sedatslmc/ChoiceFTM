@@ -140,10 +140,13 @@ function BottomBar({ role }: { role: Role }) {
 export function AppShell({
   user,
   live,
+  tutorialRequired = false,
   children,
 }: {
   user: ShellUser;
   live?: { title: string };
+  /** Einführung noch nie abgeschlossen: öffnet sich sofort und lässt sich erst am Ende schließen. */
+  tutorialRequired?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -177,7 +180,7 @@ export function AppShell({
         <SiteFooter className="mt-12 border-t border-foreground/[0.06] pt-5" />
       </main>
       <BottomBar role={user.role} />
-      <Tutorial role={user.role} email={user.email} firstName={user.firstName} lastName={user.lastName} />
+      <Tutorial role={user.role} firstName={user.firstName} lastName={user.lastName} required={tutorialRequired} />
     </div>
   );
 }
