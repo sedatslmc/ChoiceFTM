@@ -20,6 +20,15 @@
       // DSGVO: automatisch angelegte Datenbank bleibt in der EU.
       "jurisdiction": "eu",
       "migrations_dir": "drizzle"
+    },
+    {
+      // Testschule für den Gastzugang (QR-Code in der Präsentation). Eigene Datenbank, damit
+      // Zuschauer die echten Daten nicht einmal lesen können. Wird wie "DB" automatisch angelegt;
+      // Schema und Inhalt richtet die App selbst ein (src/server/guest/world.ts).
+      "binding": "DEMO_DB",
+      "database_name": "choiceftm-demo",
+      "jurisdiction": "eu",
+      "migrations_dir": "drizzle"
     }
   ]
 }

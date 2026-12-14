@@ -22,7 +22,7 @@ export async function viewAsAction(userId: string | null): Promise<{ ok: boolean
   if (!userId || userId === admin.id) {
     jar.delete(VIEW_AS_COOKIE);
   } else {
-    const target = await getDb().query.users.findFirst({ where: eq(schema.users.id, userId) });
+    const target = await (await getDb()).query.users.findFirst({ where: eq(schema.users.id, userId) });
     if (!target || !target.active) return { ok: false, message: "Diese Person ist nicht (mehr) aktiv." };
     jar.set(VIEW_AS_COOKIE, target.id, COOKIE);
   }

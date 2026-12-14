@@ -1,6 +1,6 @@
 import { asc, inArray, and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { getPresenter, getRealUser, requireUser, type SessionUser } from "@/lib/auth/session";
+import { getPresenter, getRealUser, isGuest, requireUser, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, liveSessions, upcomingSessions } from "@/lib/data";
 import { semester2Start } from "@/lib/rules";
 import { addDays, zonedToUtc } from "@/lib/time";
@@ -12,15 +12,17 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   // Lehrpersonen sehen auf jeder Seite einen Hinweis, wenn gerade ein eigener Termin läuft.
-  const [[live], presenter, real] = await Promise.all([
+  const [[live], presenter, real, guest] = await Promise.all([
     user.role === "TEACHER" ? liveSessions(user.id) : Promise.resolve([]),
     presenterData(user),
     getRealUser(),
+    isGuest(),
   ]);
-  // Pflicht-Einführung beim ersten Login, aber nicht, während ein Administrator als jemand anderes schaut.
-  const tutorialRequired = real?.id === user.id && !user.tutorialDoneAt;
+  // Pflicht-Einführung beim ersten Login, aber nicht, während ein Administrator als jemand anderes schaut,
+  // und nicht im Gastzugang (Zuschauer einer Präsentation sollen gleich loslegen; „?“ startet sie trotzdem).
+  const tutorialRequired = !guest && real?.id === user.id && !user.tutorialDoneAt;
   return (
-    <AppShell user={user} live={live ? { title: live.title } : undefined} tutorialRequired={tutorialRequired}>
+    <AppShell user={user} live={live ? { title: live.title } : undefined} tutorialRequired={tutorialRequired} guest={guest}>
       {children}
       {presenter && <PresenterRail data={presenter} />}
     </AppShell>
@@ -32,7 +34,7 @@ async function presenterData(viewing: SessionUser): Promise<PresenterData | null
   const presenter = await getPresenter();
   if (!presenter) return null;
   const [people, year] = await Promise.all([
-    getDb()
+    (await getDb())
       .select({
         id: schema.users.id,
         firstName: schema.users.firstName,

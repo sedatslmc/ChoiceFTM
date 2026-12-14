@@ -18,7 +18,7 @@ import { getNow } from "@/lib/clock";
 export async function LivePanel({ session, yearId }: { session: LiveSession; yearId: string }) {
   const [participants, records, stats] = await Promise.all([
     moduleParticipants(session.moduleId),
-    getDb().select().from(schema.attendances).where(eq(schema.attendances.sessionId, session.id)),
+    (await getDb()).select().from(schema.attendances).where(eq(schema.attendances.sessionId, session.id)),
     enrollmentStats(yearId, { moduleId: session.moduleId }),
   ]);
   const byStudent = new Map(records.map((r) => [r.studentId, r.present]));

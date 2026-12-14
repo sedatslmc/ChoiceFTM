@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getRealUser, presenterHidden, requireUser } from "@/lib/auth/session";
+import { getRealUser, isGuest, presenterHidden, requireUser } from "@/lib/auth/session";
 import { setPresenterAction } from "@/server/presenter-actions";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
@@ -17,6 +17,7 @@ export default async function ProfilePage() {
   const real = await getRealUser();
   const showPresenter = real?.role === "ADMIN" && real.id === user.id;
   const hidden = showPresenter && (await presenterHidden());
+  const guest = await isGuest();
   return (
     <>
       <PageHeader title="Mein Profil" description="Deine Kontodaten. Änderungen an Name oder E-Mail nimmt die Administration vor." />
@@ -44,22 +45,34 @@ export default async function ProfilePage() {
             </dl>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Passwort ändern</CardTitle>
-            <CardDescription>Danach wirst du auf allen anderen Geräten abgemeldet.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <PasswordForm />
-          </CardContent>
-        </Card>
+        {guest && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Gastzugang</CardTitle>
+              <CardDescription>
+                Du testest ChoiceFTM in einer Testumgebung. Alles, was du hier machst, landet nur dort und ändert keine echten Daten.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        )}
+        {!guest && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Passwort ändern</CardTitle>
+              <CardDescription>Danach wirst du auf allen anderen Geräten abgemeldet.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PasswordForm />
+            </CardContent>
+          </Card>
+        )}
         {showPresenter && (
           <Card>
             <CardHeader>
               <CardTitle>Tools</CardTitle>
               <CardDescription>
-                Schmaler Strich am rechten Bildschirmrand: Maus an den Rand oder Alt + P öffnet ein Menü, mit dem du zwischen Admin-,
-                Lehrer- und Schüleransicht wechselst und Datum und Uhrzeit vorstellst. Nur für Administratoren, nur in diesem Browser.
+                Schmaler Strich am rechten Bildschirmrand: Maus an den Rand oder Alt + P öffnet ein Menü, mit dem du zwischen Admin-, Lehrer- und
+                Schüleransicht wechselst und Datum und Uhrzeit vorstellst. Nur für Administratoren, nur in diesem Browser.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -71,19 +84,23 @@ export default async function ProfilePage() {
             </CardContent>
           </Card>
         )}
-        <Card>
-          <CardHeader>
-            <CardTitle>Auf allen Geräten abmelden</CardTitle>
-            <CardDescription>Zum Beispiel, wenn du dich an einem fremden Computer nicht abgemeldet hast. Danach meldest du dich neu an.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form action={logoutEverywhereAction}>
-              <SubmitButton variant="secondary" pendingText="Abmelden …">
-                <LogOut /> Überall abmelden
-              </SubmitButton>
-            </form>
-          </CardContent>
-        </Card>
+        {!guest && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Auf allen Geräten abmelden</CardTitle>
+              <CardDescription>
+                Zum Beispiel, wenn du dich an einem fremden Computer nicht abgemeldet hast. Danach meldest du dich neu an.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form action={logoutEverywhereAction}>
+                <SubmitButton variant="secondary" pendingText="Abmelden …">
+                  <LogOut /> Überall abmelden
+                </SubmitButton>
+              </form>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </>
   );

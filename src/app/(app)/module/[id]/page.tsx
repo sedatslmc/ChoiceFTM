@@ -52,7 +52,7 @@ export default async function ModulePage({
   // Schüler: eigene Anwesenheit je Termin und mögliche Zeitüberschneidung
   const [myAttendance, clash, limited] = isStudent
     ? await Promise.all([
-        getDb()
+        (await getDb())
           .select({ sessionId: schema.attendances.sessionId, present: schema.attendances.present })
           .from(schema.attendances)
           .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
@@ -68,7 +68,7 @@ export default async function ModulePage({
   const { angelegt, gespeichert } = await searchParams;
 
   const otherStudents = manage
-    ? await getDb()
+    ? await (await getDb())
         .select({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName, className: schema.users.className })
         .from(schema.users)
         .where(
@@ -78,7 +78,7 @@ export default async function ModulePage({
             // Unterabfrage statt ID-Liste: D1 erlaubt höchstens 100 Parameter pro Abfrage
             notInArray(
               schema.users.id,
-              getDb().select({ id: schema.enrollments.studentId }).from(schema.enrollments).where(eq(schema.enrollments.moduleId, mod.id)),
+              (await getDb()).select({ id: schema.enrollments.studentId }).from(schema.enrollments).where(eq(schema.enrollments.moduleId, mod.id)),
             ),
           ),
         )

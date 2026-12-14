@@ -350,6 +350,49 @@ test.describe("Tools am rechten Rand", () => {
   });
 });
 
+test.describe("Gastzugang per QR-Code", () => {
+  test("Zuschauer testen live in der Testschule, echte Daten bleiben getrennt", async ({ page, browser }) => {
+    await login(page, ADMIN);
+    await page.getByRole("button", { name: "Tools öffnen" }).click();
+    await page.getByRole("dialog", { name: "Tools" }).getByRole("button", { name: /QR-Code zum Ausprobieren/ }).click();
+    const qr = page.getByRole("dialog", { name: "QR-Code zum Ausprobieren" });
+    await expect(qr.getByText(/Offen bis/)).toBeVisible({ timeout: 30_000 });
+    await expect(qr.getByRole("img", { name: /QR-Code für .*\/gast/ })).toBeVisible();
+
+    // Schüler am Handy: ohne Anmeldung, meldet sich zum laufenden Modul an
+    const phone = await browser.newContext();
+    const s = await phone.newPage();
+    await s.goto("/gast");
+    await s.getByRole("button", { name: /Als Schüler\/in/ }).click();
+    await expect(s).toHaveURL(/\/dashboard/);
+    await expect(s.getByText("Gastzugang", { exact: true })).toBeVisible();
+    await s.goto("/module");
+    await s.getByRole("link", { name: "Robotik & Programmieren" }).first().click();
+    await s.getByRole("button", { name: "Anmelden" }).first().click();
+    await expect(s.getByText(/angemeldet/).first()).toBeVisible();
+    // Löschen und Passwort sind im Gastzugang gesperrt, Verwaltung sowieso
+    await s.goto("/benutzer");
+    await expect(s).toHaveURL(/\/dashboard/);
+
+    // Lehrperson sieht den Gast im laufenden Termin
+    const t = await (await browser.newContext()).newPage();
+    await t.goto("/gast");
+    await t.getByRole("button", { name: /Als Lehrperson/ }).click();
+    await expect(t.getByText("Robotik & Programmieren").first()).toBeVisible();
+    await expect(t.getByText(/Gast \d+, /).first()).toBeVisible();
+
+    // Die echte Datenbank kennt die Testschule nicht
+    await page.keyboard.press("Escape");
+    await page.goto("/module");
+    await expect(page.getByText("Robotik & Programmieren")).toHaveCount(0);
+
+    // Gastzugang beenden
+    await s.getByRole("button", { name: "Beenden" }).click();
+    await expect(s).toHaveURL(/\/gast\?beendet=1/);
+    await phone.close();
+  });
+});
+
 test.describe("Einführung beim ersten Login", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 

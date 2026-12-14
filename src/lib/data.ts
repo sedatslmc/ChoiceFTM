@@ -18,8 +18,8 @@ import { getNow } from "./clock";
  * Abfragen aus; die Bewertung (Ampel, Erfolg) übernimmt src/lib/rules.ts.
  */
 
-export const getYears = cache(() =>
-  getDb().select().from(schema.schoolYears).orderBy(desc(schema.schoolYears.startDate)),
+export const getYears = cache(async () =>
+  (await getDb()).select().from(schema.schoolYears).orderBy(desc(schema.schoolYears.startDate)),
 );
 
 export const getActiveYear = cache(async (): Promise<SchoolYear | null> => {
@@ -70,7 +70,7 @@ export type ModuleRow = {
 
 export async function listModules(yearId: string, opts: { teacherId?: string } = {}): Promise<ModuleRow[]> {
   const teacherFilter = opts.teacherId ? sql`AND (m.teacher_id = ${opts.teacherId} OR m.co_teacher_id = ${opts.teacherId})` : sql``;
-  return getDb().all<ModuleRow>(sql`
+  return (await getDb()).all<ModuleRow>(sql`
     SELECT m.id, m.number, m.title, m.category, m.description, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
            m.schedule, m.min_participants AS minParticipants, m.max_participants AS maxParticipants,
            m.cost_cents AS costCents, m.registration_start AS registrationStart, m.registration_end AS registrationEnd,
@@ -89,7 +89,7 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
 
 /** Kalendertage (Schulzeit) aller Termine je Modul eines Schuljahres, für den Datumsfilter. */
 export async function moduleSessionDays(yearId: string): Promise<Map<string, Set<string>>> {
-  const rows = await getDb().all<{ moduleId: string; startsAt: number }>(sql`
+  const rows = await (await getDb()).all<{ moduleId: string; startsAt: number }>(sql`
     SELECT s.module_id AS moduleId, s.starts_at AS startsAt
     FROM sessions s JOIN modules m ON m.id = s.module_id
     WHERE m.school_year_id = ${yearId}`);
@@ -103,7 +103,7 @@ export async function moduleSessionDays(yearId: string): Promise<Map<string, Set
 }
 
 export async function getModule(id: string) {
-  return getDb().query.modules.findFirst({
+  return (await getDb()).query.modules.findFirst({
     where: eq(schema.modules.id, id),
     with: { teacher: true, coTeacher: true, schoolYear: true },
   });
@@ -113,7 +113,7 @@ export type SessionRow = { id: string; startsAt: number; durationMinutes: number
 
 /** Termine eines Moduls mit Anzahl erfasster und anwesender Teilnehmer. */
 export async function moduleSessions(moduleId: string): Promise<SessionRow[]> {
-  return getDb().all<SessionRow>(sql`
+  return (await getDb()).all<SessionRow>(sql`
     SELECT s.id, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes,
            count(a.student_id) AS recorded, coalesce(sum(a.present), 0) AS present
     FROM sessions s LEFT JOIN attendances a ON a.session_id = s.id
@@ -152,7 +152,7 @@ export async function enrollmentStats(
     filter.studentId ? sql`e.student_id = ${filter.studentId}` : undefined,
     filter.moduleId ? sql`e.module_id = ${filter.moduleId}` : undefined,
   ].filter(Boolean);
-  const rows = await getDb().all<RawEnrollmentStats>(sql`
+  const rows = await (await getDb()).all<RawEnrollmentStats>(sql`
     SELECT e.student_id AS studentId, e.module_id AS moduleId, m.number, m.title,
            u.first_name || ' ' || u.last_name AS teacherName, m.start_date AS startDate, m.end_date AS endDate,
            coalesce(sum(s.duration_minutes), 0) AS plannedMinutes,
@@ -192,7 +192,7 @@ export type StudentTotals = {
 
 /** Stundenübersicht aller aktiven Schüler eines Schuljahres (eine Abfrage). */
 export async function studentTotals(year: SchoolYear): Promise<StudentTotals[]> {
-  const rows = await getDb().all<Omit<StudentTotals, "openMinutes" | "quota" | "light" | "insufficient">>(sql`
+  const rows = await (await getDb()).all<Omit<StudentTotals, "openMinutes" | "quota" | "light" | "insufficient">>(sql`
     SELECT u.id, u.first_name AS firstName, u.last_name AS lastName, u.email, u.class_name AS className,
            count(DISTINCT e.module_id) AS modules,
            coalesce(sum(s.duration_minutes), 0) AS plannedMinutes,
@@ -227,7 +227,7 @@ export type Participant = {
 };
 
 export async function moduleParticipants(moduleId: string): Promise<Participant[]> {
-  return getDb()
+  return (await getDb())
     .select({
       id: schema.users.id,
       firstName: schema.users.firstName,
@@ -249,7 +249,7 @@ export async function upcomingSessions(yearId: string, opts: { teacherId?: strin
     : opts.studentId
       ? sql`AND m.id IN (SELECT module_id FROM enrollments WHERE student_id = ${opts.studentId})`
       : sql``;
-  return getDb().all<{ id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number }>(sql`
+  return (await getDb()).all<{ id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number }>(sql`
     SELECT s.id, m.id AS moduleId, m.title, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes
     FROM sessions s JOIN modules m ON m.id = s.module_id
     WHERE m.school_year_id = ${yearId} AND s.starts_at >= ${await getNow()} ${extra}
@@ -259,7 +259,7 @@ export async function upcomingSessions(yearId: string, opts: { teacherId?: strin
 /** Vergangene Termine eigener Module, bei denen noch nicht für alle Teilnehmer Anwesenheit erfasst ist. */
 export async function openAttendanceChecks(yearId: string, teacherId?: string) {
   const extra = teacherId ? sql`AND (m.teacher_id = ${teacherId} OR m.co_teacher_id = ${teacherId})` : sql``;
-  return getDb().all<{ id: string; moduleId: string; title: string; startsAt: number; enrolled: number; recorded: number }>(sql`
+  return (await getDb()).all<{ id: string; moduleId: string; title: string; startsAt: number; enrolled: number; recorded: number }>(sql`
     SELECT s.id, m.id AS moduleId, m.title, s.starts_at AS startsAt,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM attendances a WHERE a.session_id = s.id) AS recorded
@@ -270,11 +270,11 @@ export async function openAttendanceChecks(yearId: string, teacherId?: string) {
 }
 
 export async function countUsers() {
-  return getDb().all<{ role: string; n: number }>(sql`SELECT role, count(*) AS n FROM users WHERE active = 1 GROUP BY role`);
+  return (await getDb()).all<{ role: string; n: number }>(sql`SELECT role, count(*) AS n FROM users WHERE active = 1 GROUP BY role`);
 }
 
 export async function isEnrolled(studentId: string, moduleId: string): Promise<boolean> {
-  const row = await getDb()
+  const row = await (await getDb())
     .select({ id: schema.enrollments.id })
     .from(schema.enrollments)
     .where(and(eq(schema.enrollments.studentId, studentId), eq(schema.enrollments.moduleId, moduleId)))
@@ -291,7 +291,7 @@ export type Clash = { moduleId: string; otherTitle: string; startsAt: number };
  */
 export async function studentClashes(studentId: string, yearId: string, at?: number): Promise<Map<string, Clash>> {
   const now = at ?? (await getNow());
-  const rows = await getDb().all<Clash>(sql`
+  const rows = await (await getDb()).all<Clash>(sql`
     SELECT s1.module_id AS moduleId, m2.title AS otherTitle, min(s1.starts_at) AS startsAt
     FROM enrollments e
     JOIN modules m2 ON m2.id = e.module_id
@@ -310,7 +310,7 @@ export type LiveSession = { id: string; moduleId: string; title: string; locatio
 /** Termine eigener Module, die gerade laufen (ab 15 Minuten vor Beginn bis zum Ende). */
 export async function liveSessions(teacherId: string, at?: number): Promise<LiveSession[]> {
   const now = at ?? (await getNow());
-  return getDb().all<LiveSession>(sql`
+  return (await getDb()).all<LiveSession>(sql`
     SELECT s.id, m.id AS moduleId, m.title, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes
     FROM sessions s JOIN modules m ON m.id = s.module_id
     WHERE (m.teacher_id = ${teacherId} OR m.co_teacher_id = ${teacherId})
@@ -323,7 +323,7 @@ export async function liveSessions(teacherId: string, at?: number): Promise<Live
 
 /** Zeitraum (erster bis letzter Termintag) jedes Moduls des Schuljahres mit Terminen. */
 export async function moduleSpans(yearId: string): Promise<Map<string, ModuleSpan>> {
-  const rows = await getDb().all<{ moduleId: string; first: number; last: number }>(sql`
+  const rows = await (await getDb()).all<{ moduleId: string; first: number; last: number }>(sql`
     SELECT s.module_id AS moduleId, min(s.starts_at) AS first, max(s.starts_at) AS last
     FROM sessions s JOIN modules m ON m.id = s.module_id
     WHERE m.school_year_id = ${yearId}
@@ -340,7 +340,7 @@ export async function moduleSpans(yearId: string): Promise<Map<string, ModuleSpa
 export async function studentLimitBlocks(studentId: string, year: Pick<SchoolYear, "id" | "maxParallelModules">): Promise<Set<string>> {
   const [spans, mine] = await Promise.all([
     moduleSpans(year.id),
-    getDb()
+    (await getDb())
       .select({ id: schema.enrollments.moduleId })
       .from(schema.enrollments)
       .where(eq(schema.enrollments.studentId, studentId)),
@@ -355,7 +355,7 @@ export async function studentLimitBlocks(studentId: string, year: Pick<SchoolYea
 
 /** Gibt es für einen Termin des Moduls schon erfasste Anwesenheit? */
 export async function moduleHasAttendance(moduleId: string): Promise<boolean> {
-  const rows = await getDb()
+  const rows = await (await getDb())
     .select({ id: schema.attendances.sessionId })
     .from(schema.attendances)
     .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))

@@ -24,7 +24,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ modu
   if (!mod) return new Response("Modul nicht gefunden", { status: 404 });
   const [stats] = await enrollmentStats(mod.schoolYearId, { moduleId, studentId });
   if (!stats?.successful) return new Response("Für dieses Modul gibt es (noch) kein Zertifikat.", { status: 404 });
-  const student = await getDb().query.users.findFirst({ where: eq(schema.users.id, studentId) });
+  const student = await (await getDb()).query.users.findFirst({ where: eq(schema.users.id, studentId) });
   if (!student) return new Response("Schüler nicht gefunden", { status: 404 });
 
   const pdf = await renderCertificatePdf({

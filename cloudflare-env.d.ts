@@ -3,6 +3,7 @@
 // Runtime types generated with workerd@1.20261123.1 2025-09-01 global_fetch_strictly_public,nodejs_compat
 interface __BaseEnv_CloudflareEnv {
 	DB: D1Database;
+	DEMO_DB?: D1Database;
 	ASSETS: Fetcher;
 	APP_URL: string;
 }

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { getD1 } from "./index";
 import { MIGRATIONS } from "./migrations.generated";
 
 /**
@@ -11,27 +11,37 @@ import { MIGRATIONS } from "./migrations.generated";
  * `d1_migrations` wie `wrangler d1 migrations apply`, beide Wege sind also
  * miteinander verträglich.
  *
- * Pro Worker-Instanz wird höchstens einmal geprüft (eine Abfrage).
+ * Pro Worker-Instanz und Datenbank (echte Daten bzw. Testumgebung des
+ * Gastzugangs) wird höchstens einmal geprüft (eine Abfrage).
  */
-let pending: Promise<void> | null = null;
+const pending = new Map<string, Promise<void>>();
 
-export function ensureSchema(): Promise<void> {
-  pending ??= run().catch((error) => {
-    pending = null; // beim nächsten Request erneut versuchen
-    throw error;
-  });
-  return pending;
+export async function ensureSchema(): Promise<void> {
+  let target: Awaited<ReturnType<typeof getD1>>;
+  try {
+    target = await getD1();
+  } catch {
+    return; // außerhalb eines Requests (z. B. Build)
+  }
+  return migrateDatabase(target.db, target.key);
+}
+
+/** Migrationen auf eine bestimmte D1-Datenbank anwenden (einmal pro Instanz). */
+export function migrateDatabase(db: D1Database, key: string): Promise<void> {
+  let p = pending.get(key);
+  if (!p) {
+    p = run(db).catch((error) => {
+      pending.delete(key); // beim nächsten Request erneut versuchen
+      throw error;
+    });
+    pending.set(key, p);
+  }
+  return p;
 }
 
 const BREAKPOINT = "--> statement-breakpoint";
 
-async function run() {
-  let db: D1Database;
-  try {
-    db = getCloudflareContext().env.DB;
-  } catch {
-    return; // außerhalb eines Requests (z. B. Build)
-  }
+async function run(db: D1Database) {
   await db
     .prepare(
       "CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)",

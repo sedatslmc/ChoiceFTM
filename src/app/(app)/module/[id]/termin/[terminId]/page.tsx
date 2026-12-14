@@ -21,7 +21,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
   const user = await requireUser("ADMIN", "TEACHER");
   const { id, terminId } = await params;
   const mod = await getModule(id);
-  const db = getDb();
+  const db = await getDb();
   const session = await db.query.sessions.findFirst({ where: eq(schema.sessions.id, terminId) });
   if (!mod || !session || session.moduleId !== mod.id || !canManageModule(user, mod)) notFound();
 

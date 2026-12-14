@@ -86,7 +86,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
       case "anwesenheit": {
         headers = ["Modul-Nr.", "Modul", "Datum", "Von", "Bis", "Dauer (min)", "Nachname", "Vorname", "Klasse", "Status"];
         const filter = mod ? sql`m.id = ${mod.id}` : sql`m.school_year_id = ${year.id}`;
-        const data = await getDb().all<{
+        const data = await (await getDb()).all<{
           number: number; title: string; startsAt: number; duration: number; lastName: string; firstName: string; className: string | null; present: number | null;
         }>(sql`
           SELECT m.number, m.title, s.starts_at AS startsAt, s.duration_minutes AS duration,
@@ -115,7 +115,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
 }
 
 async function studentMap() {
-  const rows = await getDb().all<{ id: string; firstName: string; lastName: string; className: string | null; email: string }>(
+  const rows = await (await getDb()).all<{ id: string; firstName: string; lastName: string; className: string | null; email: string }>(
     sql`SELECT id, first_name AS firstName, last_name AS lastName, class_name AS className, email FROM users WHERE role = 'STUDENT'`,
   );
   return new Map(rows.map((r) => [r.id, r]));

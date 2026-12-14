@@ -30,7 +30,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     const term = `%${q.trim()}%`;
     conditions.push(or(like(schema.users.firstName, term), like(schema.users.lastName, term), like(schema.users.email, term), like(schema.users.className, term))!);
   }
-  const users = await getDb()
+  const users = await (await getDb())
     .select()
     .from(schema.users)
     .where(conditions.length ? and(...conditions) : undefined)

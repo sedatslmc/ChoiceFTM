@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const requested = url.searchParams.get("schueler");
   const studentId = user.role === "ADMIN" && requested ? requested : user.id;
-  const student = await getDb().query.users.findFirst({ where: eq(schema.users.id, studentId) });
+  const student = await (await getDb()).query.users.findFirst({ where: eq(schema.users.id, studentId) });
   if (!student) return new Response("Schüler nicht gefunden", { status: 404 });
 
   const moduleId = url.searchParams.get("modul");

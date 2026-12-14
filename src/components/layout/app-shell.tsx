@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, ChevronDown, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
+import { Award, ChevronDown, FlaskConical, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { activeHref, NAVIGATION } from "@/lib/navigation";
@@ -18,7 +18,7 @@ import { HelpButton, Tutorial } from "./tutorial";
 type ShellUser = { firstName: string; lastName: string; email: string; role: Role };
 
 /** Konto-Menü oben rechts: Profil und Abmelden. */
-function AccountMenu({ user }: { user: ShellUser }) {
+function AccountMenu({ user, guest }: { user: ShellUser; guest: boolean }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
   useEffect(() => {
@@ -53,7 +53,7 @@ function AccountMenu({ user }: { user: ShellUser }) {
         </Link>
         <form action={logoutAction}>
           <button type="submit" className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm hover:bg-foreground/[0.06]">
-            <LogOut className="size-4" /> Abmelden
+            <LogOut className="size-4" /> {guest ? "Gastzugang beenden" : "Abmelden"}
           </button>
         </form>
       </div>
@@ -140,11 +140,14 @@ function BottomBar({ role }: { role: Role }) {
 export function AppShell({
   user,
   live,
+  guest = false,
   tutorialRequired = false,
   children,
 }: {
   user: ShellUser;
   live?: { title: string };
+  /** Gastzugang (QR-Code der Präsentation): Hinweis auf die Testschule */
+  guest?: boolean;
   /** Einführung noch nie abgeschlossen: öffnet sich sofort und lässt sich erst am Ende schließen. */
   tutorialRequired?: boolean;
   children: React.ReactNode;
@@ -163,9 +166,24 @@ export function AppShell({
             <div className="ml-auto flex items-center gap-1">
               <HelpButton />
               <ThemeToggle />
-              <AccountMenu user={user} />
+              <AccountMenu user={user} guest={guest} />
             </div>
           </div>
+          {guest && (
+            <div className="mt-2 flex items-center gap-2 rounded-full bg-amber-500/15 py-1 pl-3.5 pr-1 text-[0.8125rem] text-amber-900 dark:text-amber-200">
+              <FlaskConical className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-semibold">Gastzugang</span>
+                <span className="hidden sm:inline"> · Testschule zum Ausprobieren, echte Daten bleiben unberührt</span>
+                <span className="sm:hidden"> · Testschule</span>
+              </span>
+              <form action={logoutAction}>
+                <button type="submit" className="rounded-full px-3 py-1 font-medium hover:bg-amber-500/20">
+                  Beenden
+                </button>
+              </form>
+            </div>
+          )}
           {live && pathname !== "/dashboard" && (
             <Link
               href="/dashboard"
