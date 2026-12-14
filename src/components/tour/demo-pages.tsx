@@ -126,7 +126,7 @@ function PageTitle({ title, description, actions }: { title: string; description
 }
 
 /** Kopfzeile und Handy-Leiste wie in der echten App, mit Hinweis „Einführung“. */
-export function DemoShell({ user, s, set, onExit, children }: PageProps & { onExit: () => void; children: React.ReactNode }) {
+export function DemoShell({ user, s, set, onExit, children }: PageProps & { onExit?: () => void; children: React.ReactNode }) {
   const items = NAVIGATION[user.role];
   const active = s.page === "detail" ? "modules" : s.page;
   const tabs = items.length > 1;
@@ -171,14 +171,17 @@ export function DemoShell({ user, s, set, onExit, children }: PageProps & { onEx
               <span className="hidden size-10 items-center justify-center text-muted-foreground sm:flex">
                 <Moon className="size-4" />
               </span>
-              <button
-                type="button"
-                onClick={onExit}
-                aria-label="Einführung schließen"
-                className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/[0.06]"
-              >
-                <X className="size-4" />
-              </button>
+              {/* Ohne onExit (Pflicht-Einführung beim ersten Login) gibt es kein Schließen-Kreuz. */}
+              {onExit && (
+                <button
+                  type="button"
+                  onClick={onExit}
+                  aria-label="Einführung schließen"
+                  className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/[0.06]"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
               <span className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">{initials}</span>
             </div>
           </div>

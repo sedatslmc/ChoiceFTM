@@ -27,5 +27,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0006_anmeldelimit.sql",
     "sql": "ALTER TABLE `school_years` ADD `max_parallel_modules` integer DEFAULT 4 NOT NULL;"
+  },
+  {
+    "name": "0007_tutorial.sql",
+    "sql": "ALTER TABLE `users` ADD `tutorial_done_at` integer;"
   }
 ];
