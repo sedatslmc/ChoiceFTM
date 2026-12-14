@@ -260,3 +260,14 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
   await startLogin(user);
   redirect("/dashboard");
 }
+
+/**
+ * Einführung fertig durchgeklickt: ab jetzt öffnet sie sich nicht mehr von selbst und lässt sich
+ * jederzeit schließen. Gilt immer für die tatsächlich angemeldete Person (nicht für die Ansicht im
+ * Präsentationsmodus) und nur beim ersten Mal.
+ */
+export async function finishTutorialAction(): Promise<void> {
+  const user = await getRealUser();
+  if (!user || user.tutorialDoneAt) return;
+  await (await getDb()).update(schema.users).set({ tutorialDoneAt: Date.now() }).where(eq(schema.users.id, user.id));
+}

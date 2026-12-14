@@ -69,6 +69,8 @@ export const users = sqliteTable(
     codeExpires: integer("code_expires"),
     codeAttempts: integer("code_attempts").notNull().default(0),
     codeSentAt: integer("code_sent_at"),
+    /** Einführung beim ersten Login vollständig durchgeklickt (ms). Solange leer, ist sie Pflicht. */
+    tutorialDoneAt: integer("tutorial_done_at"),
     createdAt: createdAt(),
   },
   (t) => [index("users_role_idx").on(t.role, t.lastName)],

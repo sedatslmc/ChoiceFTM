@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { renderSVG } from "uqr";
-import { Loader2, Lock, RotateCcw, Smartphone, Users, X } from "lucide-react";
+import { Laptop, Loader2, Lock, RotateCcw, Smartphone, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   closeGuestAccessAction,
@@ -77,21 +77,35 @@ export function GuestQrOverlay({ onClose }: { onClose: () => void }) {
       </button>
 
       <div className="flex w-full max-w-5xl flex-col items-center gap-8 md:flex-row md:gap-14">
-        <div className="relative shrink-0">
-          <div
-            role="img"
-            aria-label={url ? `QR-Code für ${url}` : "QR-Code"}
-            className={cn(
-              "size-[min(72vw,26rem)] overflow-hidden rounded-[32px] bg-white p-3 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.5)] transition-opacity md:size-[min(42vw,30rem)]",
-              !open && "opacity-30",
+        <div className="flex shrink-0 flex-col items-center">
+          <div className="relative">
+            <div
+              role="img"
+              aria-label={url ? `QR-Code für ${url}` : "QR-Code"}
+              className={cn(
+                "size-[min(72vw,26rem)] overflow-hidden rounded-[32px] bg-white p-3 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.5)] transition-opacity md:size-[min(42vw,30rem)]",
+                !open && "opacity-30",
+              )}
+              // renderSVG erzeugt reines SVG aus der eigenen URL
+              dangerouslySetInnerHTML={{ __html: svg }}
+            />
+            {(!state || busy === "open") && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className="size-10 animate-spin text-primary" />
+              </div>
             )}
-            // renderSVG erzeugt reines SVG aus der eigenen URL
-            dangerouslySetInnerHTML={{ __html: svg }}
-          />
-          {(!state || busy === "open") && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Loader2 className="size-10 animate-spin text-primary" />
-            </div>
+          </div>
+          {/* Für alle, die lieber am Laptop testen: Link zum Abtippen oder Anklicken */}
+          {url && (
+            <a
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-foreground/[0.06] px-4 py-2 text-[clamp(1rem,1.6vw,1.375rem)] font-semibold tracking-[-0.01em] text-primary transition-colors hover:bg-foreground/[0.1]"
+            >
+              <Laptop className="size-5 shrink-0" />
+              <span className="break-all">{url.replace(/^https?:\/\//, "")}</span>
+            </a>
           )}
         </div>
 
@@ -100,7 +114,7 @@ export function GuestQrOverlay({ onClose }: { onClose: () => void }) {
           <h2 className="mt-1 text-[clamp(2rem,4.5vw,3.25rem)] font-semibold leading-[1.05] tracking-[-0.03em]">Probier ChoiceFTM selbst aus</h2>
           <ol className="mt-5 space-y-2 text-[1.0625rem] text-muted-foreground">
             <li>
-              <span className="font-semibold text-foreground">1.</span> QR-Code mit dem Handy scannen
+              <span className="font-semibold text-foreground">1.</span> QR-Code mit dem Handy scannen oder den Link darunter am Laptop öffnen
             </li>
             <li>
               <span className="font-semibold text-foreground">2.</span> Schüler/in oder Lehrperson wählen
@@ -109,7 +123,6 @@ export function GuestQrOverlay({ onClose }: { onClose: () => void }) {
               <span className="font-semibold text-foreground">3.</span> Loslegen, ganz ohne Anmeldung
             </li>
           </ol>
-          <p className="mt-4 break-all font-mono text-sm text-muted-foreground">{url.replace(/^https?:\/\//, "")}</p>
 
           {ok && (
             <div className="mt-6 grid grid-cols-3 gap-2">
