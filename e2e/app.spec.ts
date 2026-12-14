@@ -282,7 +282,7 @@ test.describe("Verbesserungen Dezember", () => {
       await expect(page).toHaveURL(new RegExp(path));
       await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     }
-    await expect(page.getByText("Sedat Sallamaci").first()).toBeVisible();
+    await expect(page.getByText("Sedat Sallamacı").first()).toBeVisible();
     await page.goto("/login");
     await expect(page.getByText("Robin Altersberger · Joshua Matt", { exact: false })).toBeVisible();
     await expect(page.getByRole("link", { name: "Passwort vergessen?" })).toBeVisible();
