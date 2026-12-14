@@ -22,6 +22,8 @@ const UNUSABLE_HASH = "gast-kein-passwort";
 const MAX_GUEST_STUDENTS = 300;
 /** So lange bleibt der Gastzugang nach dem Einblenden des QR-Codes offen. */
 export const OPEN_HOURS = 4;
+/** Bei Änderungen an der Testschule erhöhen: Sie wird dann beim nächsten Öffnen neu aufgesetzt. */
+const WORLD_VERSION = "2";
 
 type Value = string | number | null;
 type Row = Record<string, Value>;
@@ -129,24 +131,22 @@ export async function isOpen(d1: D1Database, now = Date.now()): Promise<boolean>
 /** Testschule aufsetzen, wenn sie fehlt oder von einem früheren Tag stammt (jede Präsentation startet frisch). */
 export async function seedIfStale(d1: D1Database, now = Date.now()) {
   await prepareDemo(d1);
-  const seededAt = Number((await getMeta(d1)).seeded_at);
+  const meta = await getMeta(d1);
+  const seededAt = Number(meta.seeded_at);
   const today = utcToZoned(new Date(now)).day;
-  if (!seededAt || utcToZoned(new Date(seededAt)).day !== today) await seedWorld(d1, now);
+  if (!seededAt || utcToZoned(new Date(seededAt)).day !== today || meta.world_version !== WORLD_VERSION) await seedWorld(d1, now);
   else await ensureLiveSession(d1, now);
 }
 
 // Testschule ─────────────────────────────────────────────────────────────────
 
 const TEACHERS = [
-  { id: GUEST_TEACHER_ID, first: "Anna", last: "Berger" },
+  { id: GUEST_TEACHER_ID, first: "Test", last: "Lehrer" },
   { id: "gast-l-huber", first: "Markus", last: "Huber" },
   { id: "gast-l-fink", first: "Julia", last: "Fink" },
   { id: "gast-l-moser", first: "Thomas", last: "Moser" },
   { id: "gast-l-winkler", first: "Sabine", last: "Winkler" },
 ];
-
-/** Vornamen für Zuschauer-Konten („Kim“, Nachname „Gast 7“). */
-const GUEST_NAMES = ["Alex", "Kim", "Robin", "Sam", "Chris", "Luca", "Noa", "Mika", "Jona", "Toni", "Sascha", "Andi", "Kai", "Fabi", "Vali", "Nico"];
 
 const FIRST = [
   "Lena",
@@ -496,6 +496,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
     ...inserts(d1, "enrollments", enrollments),
     ...inserts(d1, "attendances", attendances),
     setMeta(d1, "seeded_at", String(now)),
+    setMeta(d1, "world_version", WORLD_VERSION),
   ]);
   await ensureLiveSession(d1, now);
 }
@@ -519,13 +520,13 @@ export async function ensureLiveSession(d1: D1Database, now = Date.now()) {
 
 // Gäste ──────────────────────────────────────────────────────────────────────
 
-/** Gemeinsames Lehrerkonto der Zuschauer (Anna Berger, Live-Modul „Robotik & Programmieren“). */
+/** Gemeinsames Testkonto der Zuschauer als Lehrperson („Test Lehrer“, Live-Modul „Robotik & Programmieren“). */
 export async function guestTeacher(d1: D1Database) {
   return d1.prepare("SELECT id, login_key AS loginKey FROM users WHERE id = ?").bind(GUEST_TEACHER_ID).first<{ id: string; loginKey: string }>();
 }
 
 /**
- * Neues Schülerkonto für einen Zuschauer („Kim Gast 7“, Klasse 3aWF) mit etwas
+ * Neues Schülerkonto für einen Zuschauer (Testkonto „Test Schüler 7“, Klasse 3aWF) mit etwas
  * Vorgeschichte: Erste-Hilfe-Kurs besucht (Zertifikat) und English Conversation.
  * Zum Live-Modul meldet sich der Gast selbst an.
  */
@@ -550,9 +551,9 @@ export async function createGuestStudent(d1: D1Database, now = Date.now()): Prom
     ...inserts(d1, "users", [
       {
         id,
-        email: `gast${n}.${id.slice(7, 11)}@student.schule.example`,
-        first_name: GUEST_NAMES[(n - 1) % GUEST_NAMES.length]!,
-        last_name: `Gast ${n}`,
+        email: `test.schueler${n}@student.schule.example`,
+        first_name: "Test",
+        last_name: `Schüler ${n}`,
         role: "STUDENT",
         class_name: "3aWF",
         password_hash: UNUSABLE_HASH,

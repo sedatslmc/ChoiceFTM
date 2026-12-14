@@ -51,7 +51,7 @@ unverändert.
   dort nie verschickt, Löschen und Passwortänderung sind gesperrt.
 - Die Testschule (Schuljahr, 5 Lehrpersonen, 30 Schüler, 10 Module) wird bei der ersten Präsentation eines Tages frisch
   aufgesetzt; im Modul „Robotik & Programmieren“ läuft immer gerade ein Termin. „Testschule zurücksetzen“ setzt sie
-  jederzeit neu auf. Jeder Schüler-Gast bekommt ein eigenes Konto, alle Lehrer-Gäste teilen sich Anna Berger.
+  jederzeit neu auf. Jeder Schüler-Gast bekommt ein eigenes Testkonto („Test Schüler 1“, „Test Schüler 2“ …), alle Lehrer-Gäste teilen sich das Testkonto „Test Lehrer“.
 
 ## E-Mail-Versand (optional, kostenlos)
 

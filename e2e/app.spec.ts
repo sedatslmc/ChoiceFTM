@@ -379,7 +379,7 @@ test.describe("Gastzugang per QR-Code", () => {
     await t.goto("/gast");
     await t.getByRole("button", { name: /Als Lehrperson/ }).click();
     await expect(t.getByText("Robotik & Programmieren").first()).toBeVisible();
-    await expect(t.getByText(/Gast \d+, /).first()).toBeVisible();
+    await expect(t.getByText(/Schüler \d+, Test/).first()).toBeVisible();
 
     // Die echte Datenbank kennt die Testschule nicht
     await page.keyboard.press("Escape");
