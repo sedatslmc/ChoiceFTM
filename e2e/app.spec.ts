@@ -643,3 +643,23 @@ test.describe("Klassen einteilen", () => {
     await expect(page.getByRole("link", { name: "Bauer, Emma" })).toBeVisible();
   });
 });
+
+test.describe("Stundenplan", () => {
+  test("Schüler sieht seine Termine als Wochenplan, Administration filtert nach Klasse", async ({ page }) => {
+    await login(page, STUDENT);
+    await page.getByRole("link", { name: "Stundenplan" }).first().click();
+    await expect(page.getByRole("heading", { name: "Stundenplan" })).toBeVisible();
+    if (await page.getByText("In dieser Woche keine Termine").isVisible()) await page.getByRole("link", { name: "Zum nächsten Termin" }).click();
+    await expect(page.getByRole("link", { name: /Fußball-AG/ }).filter({ visible: true }).first()).toBeVisible();
+    // Woche vor und zurück
+    await page.getByRole("link", { name: "Nächste Woche" }).click();
+    await expect(page).toHaveURL(/woche=/);
+    await page.getByRole("link", { name: "Diese Woche" }).click();
+
+    await login(page, ADMIN);
+    await page.goto("/stundenplan");
+    await expect(page.getByText(/Alle Module · KW/)).toBeVisible();
+    await page.getByLabel("Stundenplan anzeigen für").selectOption({ label: "Klasse 3a" });
+    await expect(page.getByText(/Klasse 3a · KW/)).toBeVisible();
+  });
+});
