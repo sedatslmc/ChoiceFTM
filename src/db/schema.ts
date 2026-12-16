@@ -13,6 +13,7 @@
  * - attendances    Anwesenheit: war ein Schüler bei einem Termin da (ja/nein)
  * - class_heads    Klassenvorstand: welche Lehrperson führt welche Klasse
  * - categories     Modulkategorien (pflegt die Administration)
+ * - class_lessons  normaler Unterricht je Klasse (für den Stundenplan)
  *
  * Zeitpunkte werden als Millisekunden (UTC) gespeichert, Kalendertage als
  * Text "JJJJ-MM-TT", Dauern als ganze Minuten.
@@ -258,6 +259,31 @@ export const categories = sqliteTable("categories", {
   icon: text("icon").notNull().default("sparkles"),
   color: text("color").notNull().default("slate"),
 });
+
+// 9. Unterricht ─────────────────────────────────────────────────────────────
+
+/**
+ * Normaler Unterricht einer Klasse (Stammstundenplan) pro Schuljahr, von der Administration
+ * eingetragen: Fach und Lehrperson je Block. Der Stundenplan zeigt ihn grau hinter den Wahlmodulen. Wochentag 0 = Montag,
+ * Uhrzeiten als "HH:MM" in Ortszeit der Schule.
+ */
+export const classLessons = sqliteTable(
+  "class_lessons",
+  {
+    id: id(),
+    schoolYearId: text("school_year_id")
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: "cascade" }),
+    className: text("class_name").notNull(),
+    weekday: integer("weekday").notNull(),
+    startsAt: text("starts_at").notNull(),
+    endsAt: text("ends_at").notNull(),
+    subject: text("subject").notNull().default("Unterricht"),
+    /** Lehrperson des Fachs (optional); sie sieht die Stunde in ihrem eigenen Stundenplan */
+    teacherId: text("teacher_id").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [index("class_lessons_class_idx").on(t.schoolYearId, t.className), index("class_lessons_teacher_idx").on(t.teacherId)],
+);
 
 // Beziehungen (für bequeme Abfragen mit `with`) ──────────────────────────────
 

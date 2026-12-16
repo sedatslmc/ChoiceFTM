@@ -51,3 +51,12 @@ describe("Stundenplan", () => {
     expect(visibleDays([{ dayIndex: 6 }])).toBe(7);
   });
 });
+
+describe("Wahlmodul-Tag", () => {
+  it("schlägt den nächsten Freitag vor", async () => {
+    const { nextFriday } = await import("@/lib/timetable");
+    expect(nextFriday("2026-12-16")).toBe("2026-12-18");
+    expect(nextFriday("2026-12-18")).toBe("2026-12-18");
+    expect(nextFriday("2026-12-19")).toBe("2026-12-25");
+  });
+});

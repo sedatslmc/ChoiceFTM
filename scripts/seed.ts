@@ -11,6 +11,7 @@ import { hashPassword } from "../src/lib/auth/password";
 import { planSessions } from "../src/lib/rules";
 import { cohortOf } from "../src/lib/classes";
 import { addDays, utcToZoned } from "../src/lib/time";
+import { DEMO_TEACHER_NAMES, generateTimetables, teachersNeeded } from "../src/lib/demo-timetable";
 
 export const DEMO_PASSWORD = "ChoiceFTM-Demo1";
 const OUT = ".wrangler/seed.sql";
@@ -121,14 +122,17 @@ async function main() {
     });
     const members = m.memberIdx ? m.memberIdx.map((i) => students[i]!) : students.slice(index, index + m.members);
     for (const s of members) out.push(insert("enrollments", { id: `${id}-${s}`, student_id: s, module_id: id, created_at: now }));
+    // Der eigene Live-Termin der Fußball-AG (unten) ersetzt einen regulären, der gerade ebenfalls liefe;
+    // sonst zeigt die Live-Ansicht mittwochs am Nachmittag zwei Termine gleichzeitig.
+    const replaced = (start: Date) => m.key === "fussball" && Math.abs(start.getTime() - now) < 3 * 3600000;
+    // Fällt dadurch der heutige Termin weg, bleibt der davor ohne Anwesenheit (offene Kontrolle für die Lehrperson).
+    const keepOpen = starts.some(replaced) ? starts.filter((st) => st.getTime() < now && !replaced(st)).at(-1) : undefined;
     starts.forEach((start, i) => {
-      // Der eigene Live-Termin der Fußball-AG (unten) ersetzt einen regulären, der gerade ebenfalls liefe;
-      // sonst zeigt die Live-Ansicht mittwochs am Nachmittag zwei Termine gleichzeitig.
-      if (m.key === "fussball" && Math.abs(start.getTime() - now) < 3 * 3600000) return;
+      if (replaced(start)) return;
       const sessionId = `${id}-s${i}`;
       out.push(insert("sessions", { id: sessionId, module_id: id, starts_at: start.getTime(), duration_minutes: m.dur }));
       // Vergangene Termine erfassen, außer dem letzten (offene Kontrolle für das Dashboard)
-      if (start.getTime() < now - 7 * 86400000)
+      if (start.getTime() < now - 7 * 86400000 && start !== keepOpen)
         members.forEach((s, j) => {
           // Sam Schüler (Index 0) fehlt in Nachhilfe und Erste Hilfe nur selten → Zertifikate im Vorjahr
           const present = m.memberIdx && s === students[0] ? i % 9 !== 4 : (i + j) % (j % 4 === 3 ? 2 : 7) !== 0; // einige fehlen öfter → gelbe/rote Ampel
@@ -136,6 +140,24 @@ async function main() {
         });
     });
   });
+
+  // Normaler Unterricht: jede Klasse ihr eigener Stundenplan mit Fach und Lehrperson, Freitagnachmittag frei.
+  // Dafür braucht es mehr Lehrpersonen als die drei oben (Kolleginnen und Kollegen ohne Wahlmodul).
+  const ALL_CLASSES = ["3a", "3b", "3c", "3d", "3e", "4a", "4b", "4c", "4d", "4e", "5a", "5b", "5c", "5d", "5e"];
+  const staff = [sid("teacher"), sid("teacher2"), sid("teacher3")];
+  DEMO_TEACHER_NAMES.slice(0, teachersNeeded(ALL_CLASSES.length) - staff.length).forEach(([first, last], i) => {
+    const key = `kollegium-${i}`;
+    user(key, `${first.toLowerCase()}.${last.toLowerCase()}@choiceftm.local`.replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue"), first, last, "TEACHER");
+    staff.push(sid(key));
+  });
+  generateTimetables(ALL_CLASSES, staff).forEach((l, i) =>
+    out.push(
+      insert("class_lessons", {
+        id: `${sid("lesson")}-${i}`, school_year_id: sid("year"), class_name: l.className, weekday: l.weekday,
+        starts_at: l.startsAt, ends_at: l.endsAt, subject: l.subject, teacher_id: l.teacherId,
+      }),
+    ),
+  );
 
   // Ein gerade laufender Termin der Fußball-AG, damit die Live-Ansicht der Lehrperson zu sehen ist
   out.push(insert("sessions", { id: sid("module-fussball-live"), module_id: sid("module-fussball"), starts_at: now - 10 * 60000, duration_minutes: 90 }));

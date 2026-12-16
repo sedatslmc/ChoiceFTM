@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, MapPin, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, MapPin, School, X } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { canManageModule } from "@/lib/auth/permissions";
 import { categoryLabel } from "@/lib/categories";
@@ -8,11 +8,11 @@ import { categoryColor } from "@/lib/category-colors";
 import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
 import { getNow } from "@/lib/clock";
 import {
-  classesWithStudents, getCategories, headedClasses, nextTimetableSession, timetableSessions,
+  classesWithStudents, getActiveYear, lessonsOf, getCategories, headedClasses, nextTimetableSession, timetableSessions,
   type TimetableScope, type TimetableSession,
 } from "@/lib/data";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
-import { hourRange, isoWeek, mondayOf, placeSessions, visibleDays, weekFromParam, type Placed } from "@/lib/timetable";
+import { hourRange, isoWeek, mondayOf, placeSessions, visibleDays, weekFromParam, weekLessons, type LessonBlock, type Placed } from "@/lib/timetable";
 import { cn, formatHours, formatTimeRange, LOCALE } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -60,14 +60,24 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
 
   const from = zonedToUtc(monday, "00:00").getTime();
   const to = zonedToUtc(weekEnd, "00:00").getTime();
-  const [sessions, categories, next] = await Promise.all([
+  // Normaler Unterricht: Klasse (Schüler, Klassenansicht) bzw. eigene Stunden einer Lehrperson
+  const lessonClass = klasse ?? (user.role === "STUDENT" ? user.className : null);
+  const lessonOwner = lessonClass ? { className: lessonClass } : user.role === "TEACHER" ? { teacherId: user.id } : null;
+  const [sessions, categories, next, year] = await Promise.all([
     timetableSessions(scope, from, to),
     getCategories(),
     nextTimetableSession(scope, to),
+    getActiveYear(),
   ]);
+  const lessonRows = year && lessonOwner ? await lessonsOf(year.id, lessonOwner) : [];
+  const lessons = weekLessons(
+    monday,
+    lessonRows.map((l) => ({ ...l, detail: lessonClass ? (l.teacher?.lastName ?? null) : `Klasse ${l.className}` })),
+    year,
+  );
   const placed = placeSessions(monday, sessions);
-  const range = hourRange(placed);
-  const dayCount = visibleDays(placed);
+  const range = hourRange([...placed, ...lessons]);
+  const dayCount = visibleDays([...placed, ...lessons]);
   const days = Array.from({ length: dayCount }, (_, i) => addDays(monday, i));
   const totalMinutes = sessions.reduce((s, x) => s + x.durationMinutes, 0);
   // Kategorien der Woche für die Legende (mit Farbe und Icon der Kategorie)
@@ -117,12 +127,12 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         {viewOptions.length > 0 ? <ViewSelect options={viewOptions} value={klasse ? `klasse:${klasse}` : ""} week={monday} /> : <span />}
         {sessions.length > 0 && (
           <p className="text-sm text-muted-foreground">
-            {sessions.length === 1 ? "1 Termin" : `${sessions.length} Termine`} · {formatHours(totalMinutes)} in dieser Woche
+            {sessions.length === 1 ? "1 Wahlmodul-Termin" : `${sessions.length} Wahlmodul-Termine`} · {formatHours(totalMinutes)} in dieser Woche
           </p>
         )}
       </div>
 
-      {sessions.length === 0 ? (
+      {sessions.length === 0 && lessons.length === 0 ? (
         <Card>
           <EmptyState
             icon={CalendarDays}
@@ -163,6 +173,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                 >
                   <p className={cn("text-xs font-medium text-muted-foreground", day === today && "text-primary")}>{WEEKDAYS[i]}</p>
                   <p className={cn("tabular text-lg font-semibold leading-tight", day === today && "text-primary")}>{fmtDay(day, { day: "numeric", month: "numeric" })}</p>
+                  {i === 4 && <p className="text-[0.6875rem] font-medium text-muted-foreground">Wahlmodul-Tag</p>}
                 </div>
               ))}
 
@@ -187,6 +198,11 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                     backgroundImage: `repeating-linear-gradient(to bottom, hsl(var(--foreground) / 0.06) 0 1px, transparent 1px ${HOUR_PX}px)`,
                   }}
                 >
+                  {lessons
+                    .filter((l) => l.dayIndex === i)
+                    .map((l) => (
+                      <LessonBox key={l.key} l={l} range={range} />
+                    ))}
                   {placed
                     .filter((p) => p.dayIndex === i)
                     .map((p) => (
@@ -207,7 +223,8 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
           <div className="space-y-4 sm:hidden">
             {days.map((day, i) => {
               const items = placed.filter((p) => p.dayIndex === i);
-              if (items.length === 0) return null;
+              const dayLessons = lessons.filter((l) => l.dayIndex === i);
+              if (items.length === 0 && dayLessons.length === 0) return null;
               return (
                 <section key={day}>
                   <h2 className={cn("mb-2 text-sm font-semibold", day === today && "text-primary")}>
@@ -215,6 +232,16 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                     {day === today && " · Heute"}
                   </h2>
                   <ul className="space-y-2">
+                    {dayLessons.map((l) => (
+                      <li key={l.key} className="flex gap-3 rounded-2xl border border-dashed border-foreground/15 px-3 py-2 text-sm text-muted-foreground">
+                        <School className="mt-0.5 size-4 shrink-0" aria-hidden />
+                        <span className="tabular shrink-0">{l.time}</span>
+                        <span className="truncate">
+                          {l.subject}
+                          {l.detail && ` · ${l.detail}`}
+                        </span>
+                      </li>
+                    ))}
                     {items.map((p) => (
                       <li key={p.id}>
                         <AgendaItem s={p} href={canOpen(p) ? `/module/${p.moduleId}` : null} label={categoryLabel(categories, p.category)} />
@@ -228,6 +255,12 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
 
           {/* Legende */}
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Kategorien">
+            {lessons.length > 0 && (
+              <li className="flex items-center gap-1.5">
+                <span className="size-3.5 rounded border border-dashed border-foreground/25 bg-foreground/[0.06]" />{" "}
+                {lessonClass ? "Normaler Unterricht" : "Dein Unterricht"}
+              </li>
+            )}
             {usedCategories.map((s) => (
               <li key={s.category} className="flex items-center gap-1.5">
                 <IconTile icon={s.categoryIcon} color={s.color} size="xs" />
@@ -257,6 +290,21 @@ function Attendance({ present }: { present: number | null }) {
     <Check className="size-3.5 shrink-0 text-success" aria-label="anwesend" />
   ) : (
     <X className="size-3.5 shrink-0 text-danger" aria-label="abwesend" />
+  );
+}
+
+/** Normaler Unterricht im Wochenraster: grau und gestrichelt, hinter den Wahlmodulen. */
+function LessonBox({ l, range }: { l: LessonBlock; range: { from: number; to: number } }) {
+  const span = range.to - range.from;
+  return (
+    <div
+      className="absolute inset-x-0.5 overflow-hidden rounded-lg border border-dashed border-foreground/15 bg-foreground/[0.045] px-1.5 py-1 text-[0.75rem] text-muted-foreground"
+      style={{ top: `calc(${((l.startMin - range.from) / span) * 100}% + 1px)`, height: `calc(${((l.endMin - l.startMin) / span) * 100}% - 2px)` }}
+      title={[l.subject, l.detail, l.time].filter(Boolean).join(" · ")}
+    >
+      <span className="block truncate font-medium">{l.subject}</span>
+      <span className="tabular block truncate">{l.detail ? `${l.detail} · ${l.time}` : l.time}</span>
+    </div>
   );
 }
 

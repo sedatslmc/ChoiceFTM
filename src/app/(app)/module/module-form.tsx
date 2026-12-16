@@ -38,8 +38,11 @@ export function ModuleForm({
   categories,
   canChooseTeacher,
   selfId,
+  defaultStart,
 }: {
   module?: Module;
+  /** Vorschlag für den Beginn eines neuen Moduls (nächster Freitag, der übliche Wahlmodul-Tag) */
+  defaultStart?: string;
   teachers: Teacher[];
   categories: CategoryOption[];
   canChooseTeacher: boolean;
@@ -135,8 +138,8 @@ export function ModuleForm({
       <section className="space-y-4">
         <h2 className="text-sm font-semibold">Zeitraum</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Beginn" htmlFor="startDate" error={e.startDate} hint="Datum des ersten Termins">
-            <Input id="startDate" name="startDate" type="date" defaultValue={val("startDate", module?.startDate)} required />
+          <Field label="Beginn" htmlFor="startDate" error={e.startDate} hint="Datum des ersten Termins, meist ein Freitag">
+            <Input id="startDate" name="startDate" type="date" defaultValue={val("startDate", module?.startDate ?? defaultStart)} required />
           </Field>
           <Field label="Ende" htmlFor="endDate" error={e.endDate} hint="Spätestens an diesem Tag ist der letzte Termin">
             <Input id="endDate" name="endDate" type="date" defaultValue={val("endDate", module?.endDate)} required />
