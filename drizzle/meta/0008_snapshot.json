@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "23ce052d-0e99-43ca-889b-31ec6abb0b99",
+  "id": "0dcc7305-e1a6-4598-b382-6dd098b4f1e2",
   "prevId": "9fb86f43-ffc4-4d88-9a5e-c0d11971188c",
   "tables": {
     "attendances": {
@@ -35,14 +35,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": "(unixepoch() * 1000)"
-        },
-        "simulated": {
-          "name": "simulated",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         }
       },
       "indexes": {
@@ -91,6 +83,52 @@
           "name": "attendances_session_id_student_id_pk"
         }
       },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "class_heads": {
+      "name": "class_heads",
+      "columns": {
+        "class_name": {
+          "name": "class_name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "teacher_id": {
+          "name": "teacher_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "class_heads_teacher_idx": {
+          "name": "class_heads_teacher_idx",
+          "columns": [
+            "teacher_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "class_heads_teacher_id_users_id_fk": {
+          "name": "class_heads_teacher_id_users_id_fk",
+          "tableFrom": "class_heads",
+          "tableTo": "users",
+          "columnsFrom": [
+            "teacher_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

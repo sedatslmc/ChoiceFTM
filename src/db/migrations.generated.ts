@@ -33,7 +33,11 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
     "sql": "ALTER TABLE `users` ADD `tutorial_done_at` integer;"
   },
   {
-    "name": "0008_demo_anwesenheit.sql",
+    "name": "0008_klassenvorstand.sql",
+    "sql": "CREATE TABLE `class_heads` (\n\t`class_name` text PRIMARY KEY NOT NULL,\n\t`teacher_id` text NOT NULL,\n\tFOREIGN KEY (`teacher_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nCREATE INDEX `class_heads_teacher_idx` ON `class_heads` (`teacher_id`);"
+  },
+  {
+    "name": "0009_demo_anwesenheit.sql",
     "sql": "ALTER TABLE `attendances` ADD `simulated` integer DEFAULT false NOT NULL;"
   }
 ];

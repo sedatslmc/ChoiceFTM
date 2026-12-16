@@ -5,6 +5,8 @@ import type { Role } from "@/db/schema";
  *
  *   ADMIN    alles: Schuljahre, Benutzer, alle Module, Anmeldungen jederzeit, Exporte
  *   TEACHER  eigene Module (auch als 2. Lehrperson): Termine, Anmeldezeitraum, Teilnehmer eintragen, Anwesenheit
+ *            als Klassenvorstand zusätzlich für die eigene Klasse: Stunden und Module aller Schüler sehen,
+ *            sie jederzeit in Module ein- und austragen, Passwort zurücksetzen, Klassen-Export
  *   STUDENT  Modulkatalog, eigene An-/Abmeldung im Anmeldezeitraum, eigene Stunden und Zertifikate
  *
  * Jede Seite, Server Action und API-Route prüft die Rolle serverseitig
@@ -21,4 +23,18 @@ type Actor = { id: string; role: Role };
 /** Darf `actor` das Modul (Termine, Teilnehmer, Anwesenheit) verwalten? */
 export function canManageModule(actor: Actor, module: { teacherId: string; coTeacherId?: string | null }): boolean {
   return actor.role === "ADMIN" || (actor.role === "TEACHER" && (module.teacherId === actor.id || module.coTeacherId === actor.id));
+}
+
+/**
+ * Darf `actor` die Daten dieses Schülers sehen und ihn verwalten (Klassenvorstand)?
+ * `headed` = Klassen, die `actor` als Klassenvorstand führt.
+ */
+export function canManageStudent(
+  actor: Actor,
+  student: { role: Role; className: string | null },
+  headed: readonly string[],
+): boolean {
+  if (student.role !== "STUDENT") return false;
+  if (actor.role === "ADMIN") return true;
+  return actor.role === "TEACHER" && student.className !== null && headed.includes(student.className);
 }

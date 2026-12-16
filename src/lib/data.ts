@@ -364,3 +364,23 @@ export async function moduleHasAttendance(moduleId: string): Promise<boolean> {
     .limit(1);
   return rows.length > 0;
 }
+
+// Klassenvorstände ─────────────────────────────────────────────────────────────
+
+/** Klassen, deren Klassenvorstand diese Lehrperson ist (natürlich sortiert). */
+export const headedClasses = cache(async (teacherId: string): Promise<string[]> => {
+  const rows = await (await getDb())
+    .select({ className: schema.classHeads.className })
+    .from(schema.classHeads)
+    .where(eq(schema.classHeads.teacherId, teacherId));
+  return rows.map((r) => r.className).sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+});
+
+/** Alle Klassenvorstände: Klasse → Lehrperson. */
+export async function classHeadList(): Promise<Map<string, { teacherId: string; teacherName: string }>> {
+  const rows = await (await getDb())
+    .select({ className: schema.classHeads.className, teacherId: schema.users.id, first: schema.users.firstName, last: schema.users.lastName })
+    .from(schema.classHeads)
+    .innerJoin(schema.users, eq(schema.users.id, schema.classHeads.teacherId));
+  return new Map(rows.map((r) => [r.className, { teacherId: r.teacherId, teacherName: `${r.first} ${r.last}` }]));
+}
