@@ -276,12 +276,12 @@ test.describe("Klassen", () => {
 
 
 test.describe("Verbesserungen Dezember", () => {
-  test("Datenschutz, Impressum und Credits sind ohne Anmeldung erreichbar", async ({ page }) => {
-    for (const [path, heading] of [["/datenschutz", "Datenschutzerklärung"], ["/impressum", "Impressum"], ["/ueber", "ChoiceFTM"]] as const) {
-      await page.goto(path);
-      await expect(page).toHaveURL(new RegExp(path));
-      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-    }
+  test("Credits sind ohne Anmeldung erreichbar, Datenschutz und Impressum gibt es nicht mehr", async ({ page }) => {
+    await page.goto("/ueber");
+    await expect(page).toHaveURL(/\/ueber/);
+    await expect(page.getByRole("heading", { name: "ChoiceFTM", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Datenschutz" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Impressum" })).toHaveCount(0);
     await expect(page.getByText("Sedat Sallamacı").first()).toBeVisible();
     await page.goto("/login");
     await expect(page.getByText("Robin Altersberger · Joshua Matt", { exact: false })).toBeVisible();

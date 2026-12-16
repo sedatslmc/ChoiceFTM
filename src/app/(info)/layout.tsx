@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { SiteFooter } from "@/components/layout/site-footer";
 
-/** Öffentliche Infoseiten (Über, Datenschutz, Impressum): auch ohne Anmeldung erreichbar. */
+/** Öffentliche Infoseite (Über): auch ohne Anmeldung erreichbar. */
 export default function InfoLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4 py-6 sm:px-6">
