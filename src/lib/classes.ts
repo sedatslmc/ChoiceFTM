@@ -16,3 +16,44 @@ export function serializeClasses(input: string | null | undefined): string | nul
   const list = parseClasses(input);
   return list.length ? list.join("\n") : null;
 }
+
+// Jahrgänge ───────────────────────────────────────────────────────────────────
+//
+// An der Schule gibt es nur den 3., 4. und 5. Jahrgang mit je höchstens fünf
+// Klassen (zusammen 15). Der Jahrgang ist die Zahl am Anfang des Klassennamens
+// („3aWF“ → 3). Beim Schuljahreswechsel rückt jede Klasse um einen Jahrgang auf,
+// nach der 5. Klasse ist die Schulzeit zu Ende.
+
+export const GRADES = [3, 4, 5] as const;
+export const LAST_GRADE = 5;
+export const CLASSES_PER_GRADE = 5;
+
+/** Jahrgang einer Klasse („4bWF“ → 4), null ohne Zahl am Anfang. */
+export function gradeOf(className: string | null | undefined): number | null {
+  const m = /^\s*(\d+)/.exec(className ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+/** Klasse im nächsten Schuljahr („3aWF“ → „4aWF“); null nach der 5. Klasse oder ohne Jahrgang. */
+export function nextClass(className: string): string | null {
+  const grade = gradeOf(className);
+  if (grade === null || grade >= LAST_GRADE) return null;
+  return className.trim().replace(/^\d+/, String(grade + 1));
+}
+
+/** Prüft die Klassenliste eines Schuljahres: nur 3. bis 5. Jahrgang, je höchstens fünf Klassen. */
+export function classListError(list: string[]): string | null {
+  const wrong = list.filter((c) => !GRADES.includes(gradeOf(c) as (typeof GRADES)[number]));
+  if (wrong.length)
+    return `Nur Klassen des 3. bis 5. Jahrgangs (Name beginnt mit 3, 4 oder 5). Nicht erlaubt: ${wrong.join(", ")}.`;
+  for (const g of GRADES) {
+    const n = list.filter((c) => gradeOf(c) === g).length;
+    if (n > CLASSES_PER_GRADE) return `Im ${g}. Jahrgang gibt es höchstens ${CLASSES_PER_GRADE} Klassen (eingetragen: ${n}).`;
+  }
+  return null;
+}
+
+/** Vorschlag für ein neues Schuljahr: 3a–3e, 4a–4e, 5a–5e (optional mit Zusatz wie „WF“). */
+export function standardClasses(suffix = ""): string[] {
+  return GRADES.flatMap((g) => ["a", "b", "c", "d", "e"].map((l) => `${g}${l}${suffix}`));
+}

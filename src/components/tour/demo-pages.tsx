@@ -716,10 +716,10 @@ function TeacherDashboard({ s, set, user }: PageProps) {
 
 function AdminDashboard({ user }: PageProps) {
   const classes = [
-    ["1aWF", 24, 31, 3],
-    ["2aWF", 22, 44, 1],
-    ["3aWF", 20, 52, 0],
-    ["4aWF", 18, 39, 4],
+    ["3aWF", 24, 31, 3],
+    ["3bWF", 22, 44, 1],
+    ["4aWF", 20, 52, 0],
+    ["4bWF", 18, 39, 4],
     ["5aWF", 16, 61, 0],
   ] as const;
   return (

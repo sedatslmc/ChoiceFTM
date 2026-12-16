@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { serializeClasses } from "@/lib/classes";
+import { classListError, nextClass, parseClasses, serializeClasses } from "@/lib/classes";
 import { getDb, schema } from "@/db";
+import { getYears, recordClasses } from "@/lib/data";
 import { ROLES } from "@/db/schema";
 import { hashPassword } from "@/lib/auth/password";
 import { assertUser } from "@/lib/auth/session";
@@ -29,6 +30,10 @@ const yearSchema = z
       .transform((v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)),
     classes: z.string().max(4000).optional().transform(serializeClasses),
     active: checkboxSchema,
+  })
+  .superRefine((d, ctx) => {
+    const error = classListError(parseClasses(d.classes));
+    if (error) ctx.addIssue({ code: "custom", path: ["classes"], message: error });
   })
   .refine((d) => d.endDate > d.startDate, { path: ["endDate"], message: "Das Ende muss nach dem Beginn liegen." })
   .refine((d) => d.semester2Start === null || (d.semester2Start > d.startDate && d.semester2Start < d.endDate), {
@@ -60,6 +65,56 @@ export async function saveSchoolYearAction(_: ActionState, formData: FormData): 
   revalidatePath("/", "layout");
   if (!id) redirect(`/schuljahre/${yearId}?gespeichert=1`);
   return { ok: true, message: "Gespeichert." };
+}
+
+/**
+ * Schuljahreswechsel: alle aktiven Schüler ohne Klasse im (aktiven) Schuljahr rücken auf
+ * (3. → 4., 4. → 5. Klasse, Buchstabe und Zusatz bleiben). Nach der 5. Klasse ist die
+ * Schulzeit vorbei: das Konto wird deaktiviert, alle Stunden, Module und Zertifikate bleiben.
+ * Die bisherige Klasse wird vorher im Vorjahr festgehalten. Mehrfach ausführbar: wer schon
+ * eine Klasse in diesem Jahr hat (neu registriert, von Hand geändert), bleibt unverändert.
+ */
+export async function promoteClassesAction(yearId: string): Promise<{ ok: boolean; message: string }> {
+  await assertUser("ADMIN");
+  const years = await getYears();
+  const year = years.find((y) => y.id === yearId);
+  if (!year?.active) return { ok: false, message: "Nur im aktiven Schuljahr möglich." };
+  const previous = years.find((y) => y.startDate < year.startDate);
+  const db = await getDb();
+  const students = await db
+    .select({ id: schema.users.id, className: schema.users.className })
+    .from(schema.users)
+    .where(and(eq(schema.users.role, "STUDENT"), eq(schema.users.active, true)));
+  const history = await db.select().from(schema.classHistory);
+  const placed = new Set(history.filter((h) => h.schoolYearId === year.id).map((h) => h.studentId));
+  const hadPrevious = new Set(previous ? history.filter((h) => h.schoolYearId === previous.id).map((h) => h.studentId) : []);
+
+  const statements = [];
+  let moved = 0;
+  let graduated = 0;
+  for (const s of students) {
+    if (placed.has(s.id) || !s.className) continue;
+    const next = nextClass(s.className);
+    const isGraduate = next === null && /^\s*\d/.test(s.className);
+    if (!next && !isGraduate) continue; // Klasse ohne Jahrgang: von Hand zuordnen
+    if (previous && !hadPrevious.has(s.id))
+      statements.push(db.insert(schema.classHistory).values({ studentId: s.id, schoolYearId: previous.id, className: s.className }).onConflictDoNothing());
+    if (next) {
+      statements.push(db.update(schema.users).set({ className: next }).where(eq(schema.users.id, s.id)));
+      statements.push(db.insert(schema.classHistory).values({ studentId: s.id, schoolYearId: year.id, className: next }));
+      moved++;
+    } else {
+      statements.push(db.update(schema.users).set({ active: false, loginKey: crypto.randomUUID() }).where(eq(schema.users.id, s.id)));
+      graduated++;
+    }
+  }
+  for (let i = 0; i < statements.length; i += 50) await db.batch(statements.slice(i, i + 50) as [never, ...never[]]);
+  revalidatePath("/", "layout");
+  if (!moved && !graduated) return { ok: true, message: "Alle Schüler haben schon eine Klasse in diesem Schuljahr." };
+  return {
+    ok: true,
+    message: `${moved} Schüler eine Klasse aufgestiegen${graduated ? `, ${graduated} nach der 5. Klasse verabschiedet (Konto deaktiviert, Daten bleiben)` : ""}.`,
+  };
 }
 
 // Benutzer ────────────────────────────────────────────────────────────────────
@@ -107,10 +162,12 @@ export async function saveUserAction(_: ActionState, formData: FormData): Promis
         ...(logout ? { loginKey: crypto.randomUUID() } : {}),
       })
       .where(eq(schema.users.id, id));
+    if (data.role === "STUDENT" && data.className !== existing.className) await recordClasses([{ studentId: id, className: data.className }]);
     revalidatePath("/benutzer");
     return { ok: true, message: newPassword ? "Gespeichert. Das neue Passwort gilt ab sofort." : "Gespeichert." };
   }
-  await db.insert(schema.users).values({ ...data, passwordHash: await hashPassword(password!) });
+  const [created] = await db.insert(schema.users).values({ ...data, passwordHash: await hashPassword(password!) }).returning({ id: schema.users.id });
+  if (data.role === "STUDENT") await recordClasses([{ studentId: created!.id, className: data.className }]);
   revalidatePath("/benutzer");
   redirect("/benutzer?angelegt=1");
 }
@@ -143,9 +200,11 @@ export async function importStudentsAction(_: ActionState, formData: FormData): 
   const passwordHash = await hashPassword(pw.data);
   // D1 erlaubt höchstens 100 Parameter pro Anweisung → in Paketen zu 5 Zeilen einfügen.
   for (let i = 0; i < fresh.length; i += 5) {
-    await db.insert(schema.users).values(
-      fresh.slice(i, i + 5).map((r) => ({ ...r, role: "STUDENT" as const, passwordHash, loginKey: crypto.randomUUID() })),
-    );
+    const created = await db
+      .insert(schema.users)
+      .values(fresh.slice(i, i + 5).map((r) => ({ ...r, role: "STUDENT" as const, passwordHash, loginKey: crypto.randomUUID() })))
+      .returning({ id: schema.users.id, className: schema.users.className });
+    await recordClasses(created.map((u) => ({ studentId: u.id, className: u.className })));
   }
   revalidatePath("/benutzer");
   const skipped = rows.length - fresh.length;

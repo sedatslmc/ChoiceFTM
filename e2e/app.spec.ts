@@ -275,10 +275,10 @@ test.describe("Klassen", () => {
     await login(page, TEACHER);
     await page.goto("/module/seed-module-nh-mathe");
     await openEnrollForm(page);
-    await page.getByLabel("Klasse", { exact: true }).selectOption({ value: "4a" });
+    await page.getByLabel("Klasse", { exact: true }).selectOption({ value: "3a" });
     await page.getByRole("button", { name: "Klasse eintragen" }).click();
-    await expect(page.getByText(/Klasse 4a eingetragen/)).toBeVisible();
-    await expect(page.getByRole("cell", { name: /^Klasse 4a · \d+/ })).toBeVisible();
+    await expect(page.getByText(/Klasse 3a eingetragen/)).toBeVisible();
+    await expect(page.getByRole("cell", { name: /^Klasse 3a · \d+/ })).toBeVisible();
   });
 });
 
@@ -288,10 +288,10 @@ test.describe("Klassenvorstand", () => {
     await login(page, TEACHER);
     await page.getByRole("link", { name: /Meine Klasse|Klasse/ }).first().click();
     await expect(page).toHaveURL(/\/klasse/);
-    await expect(page.getByRole("heading", { name: "Klasse 3a" })).toBeVisible();
-    // Nur Schüler der 3a
+    await expect(page.getByRole("heading", { name: "Klasse 4a" })).toBeVisible();
+    // Nur Schüler der 4a
     await expect(page.getByRole("link", { name: "Schüler, Sam" })).toBeVisible();
-    const csv = await page.request.get("/api/export/stunden?klasse=3a");
+    const csv = await page.request.get("/api/export/stunden?klasse=4a");
     expect(csv.status()).toBe(200);
     expect(await csv.text()).not.toMatch(/;3b;/);
     expect((await page.request.get("/api/export/stunden?klasse=3b")).status()).toBe(403);
@@ -325,7 +325,7 @@ test.describe("Klassenvorstand", () => {
     await login(page, ADMIN);
     await page.goto("/schuljahre/seed-year");
     await expect(page.getByRole("heading", { name: "Klassenvorstände" })).toBeVisible();
-    await expect(page.getByLabel("Klassenvorstand 3a")).toHaveValue("seed-teacher");
+    await expect(page.getByLabel("Klassenvorstand 4a")).toHaveValue("seed-teacher");
   });
 });
 
@@ -545,5 +545,26 @@ test.describe("Einführung beim ersten Login", () => {
     await tour.locator('[data-tour="save-attendance"]').click();
     await expect(tour.getByText(/Gespeichert: 6 anwesend/)).toBeVisible();
     await expect(bubble).toContainText("Überblick");
+  });
+});
+
+test.describe("Klassen 3. bis 5. mit Historie", () => {
+  test("Schüler sieht alle Schuljahre mit Klasse, Administration den Schuljahreswechsel", async ({ page }) => {
+    await login(page, STUDENT);
+    await page.goto("/dashboard");
+    await expect(page.getByText("Meine Schuljahre")).toBeVisible();
+    await expect(page.getByText("3. Klasse · 3a")).toBeVisible();
+    await expect(page.getByText("4. Klasse · 4a")).toBeVisible();
+
+    await login(page, ADMIN);
+    await page.goto("/benutzer/seed-student-0");
+    await expect(page.getByText("3. Klasse · 3a")).toBeVisible();
+    await page.goto("/schuljahre/seed-year");
+    await expect(page.getByRole("heading", { name: "Schuljahreswechsel" })).toBeVisible();
+    await expect(page.getByText(/Alle Schüler sind für Demo-Schuljahr eingeteilt/)).toBeVisible();
+    // Nur 3. bis 5. Jahrgang erlaubt
+    await page.getByLabel("Klassen", { exact: true }).fill("1aWF\n3aWF");
+    await page.getByRole("button", { name: "Speichern" }).first().click();
+    await expect(page.getByText(/Nicht erlaubt: 1aWF/)).toBeVisible();
   });
 });

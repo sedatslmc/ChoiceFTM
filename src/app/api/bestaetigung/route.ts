@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { renderConfirmationPdf } from "@/lib/certificate-pdf";
-import { enrollmentStats, getModule, getYears } from "@/lib/data";
+import { enrollmentStats, getModule, getYears, classInYear } from "@/lib/data";
 import { pdfResponse } from "@/lib/pdf-response";
 import { formatDate, formatHours, fullName } from "@/lib/utils";
 import { getNow } from "@/lib/clock";
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
       serial: `KB-${mod.schoolYear.name.replace(/\W/g, "")}-${mod.number}-${student.id.slice(0, 6).toUpperCase()}`,
       kind: "Teilnahmebestätigung",
       studentName: fullName(student),
-      className: student.className,
+      className: await classInYear(student, mod.schoolYearId),
       schoolYearName: mod.schoolYear.name,
       intro: `${fullName(student)} ${s.finished ? "hat" : "nimmt"} am Wahlmodul „${mod.title}“ bei ${fullName(mod.teacher)}${
         mod.partner ? ` (${mod.partner})` : ""
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
       serial: `SB-${year.name.replace(/\W/g, "")}-${student.id.slice(0, 6).toUpperCase()}`,
       kind: "Stundenbestätigung",
       studentName: fullName(student),
-      className: student.className,
+      className: await classInYear(student, year.id),
       schoolYearName: year.name,
       intro: `${fullName(student)} hat im Schuljahr ${year.name} bis zum ${today} folgende Wahlmodule besucht:`,
       rows: stats.map(row),

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Award } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
-import { enrollmentStats, upcomingSessions } from "@/lib/data";
+import { enrollmentStats, studentCareer, upcomingSessions } from "@/lib/data";
+import { SchoolCareer } from "@/components/app/school-career";
 import { openMinutes, quota, semesterOf, trafficLight } from "@/lib/rules";
 import { formatHours, progressPercent } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
@@ -17,9 +18,10 @@ import { utcToZoned } from "@/lib/time";
 
 /** Schüler: Fortschritt, eigene Module mit Quote und Zertifikat, nächste Termine. */
 export async function StudentDashboard({ user, year }: { user: SessionUser; year: SchoolYear }) {
-  const [stats, upcoming] = await Promise.all([
+  const [stats, upcoming, career] = await Promise.all([
     enrollmentStats(year.id, { studentId: user.id }),
     upcomingSessions(year.id, { studentId: user.id }, 4),
+    studentCareer(user),
   ]);
   const completed = stats.reduce((s, r) => s + r.presentMinutes, 0);
   const held = stats.reduce((s, r) => s + r.heldMinutes, 0);
@@ -114,7 +116,12 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
           </Card>
         </div>
       </div>
+      {/* Ab der 4. Klasse: alle bisherigen Schuljahre auf einen Blick */}
+      {career.length > 1 && (
+        <div className="mt-6">
+          <SchoolCareer career={career} title="Meine Schuljahre" you openActive={false} />
+        </div>
+      )}
     </>
   );
 }
-

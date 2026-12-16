@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { registrationClasses } from "@/lib/data";
+import { recordClasses, registrationClasses } from "@/lib/data";
 import { getDb, schema } from "@/db";
 import { ensureSchema } from "@/db/migrate";
 import { CODE_MESSAGES, CODE_RESEND_MS, CODE_TTL_MS, checkCode, generateCode, hashCode } from "@/lib/auth/codes";
@@ -256,6 +256,7 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
     .onConflictDoNothing()
     .returning();
   if (!user) return { errors: { email: "Für diese Adresse gibt es schon ein Konto. Bitte melde dich an." }, values: formValues(formData) };
+  await recordClasses([{ studentId: user.id, className: user.className }]);
 
   await startLogin(user);
   redirect("/dashboard");
