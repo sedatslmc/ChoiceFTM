@@ -8,12 +8,9 @@ import {
   insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight,
   withinParallelLimit, type Light, type ModuleSpan,
 } from "./rules";
-import { gradeOf, LAST_GRADE, parseClasses } from "./classes";
+import { cohortOf, gradeOf, LAST_GRADE, parseClasses } from "./classes";
 import type { Category, CategoryOption } from "./categories";
 import { addDays, utcToZoned, zonedToUtc } from "./time";
-import { cohortOf, gradeOf, LAST_GRADE, parseClasses } from "./classes";
-import type { Category } from "./categories";
-import { utcToZoned } from "./time";
 import { attendanceVisible, getNow } from "./clock";
 
 /**

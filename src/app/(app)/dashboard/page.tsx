@@ -39,14 +39,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         />
       </Card>
     );
-  if (user.role === "ADMIN") return <AdminDashboard year={year} lightFilter={params.ampel} classFilter={params.klasse} />;
-  if (user.role === "TEACHER") return <TeacherDashboard user={user} year={year} />;
-  return <StudentDashboard user={user} year={year} />;
   return (
     <>
       <FlashToast param="passwort" message="Neues Passwort gespeichert. Du bist angemeldet." />
       {user.role === "ADMIN" ? (
-        <AdminDashboard user={user} year={year} lightFilter={params.ampel} classFilter={params.klasse} />
+        <AdminDashboard year={year} lightFilter={params.ampel} classFilter={params.klasse} />
       ) : user.role === "TEACHER" ? (
         <TeacherDashboard user={user} year={year} />
       ) : (
