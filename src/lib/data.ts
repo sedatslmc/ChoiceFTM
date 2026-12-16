@@ -567,3 +567,60 @@ export async function sessionsOnDay(yearId: string, day: string): Promise<TodayS
     WHERE m.school_year_id = ${yearId} AND s.starts_at >= ${from} AND s.starts_at < ${to}
     ORDER BY s.starts_at, m.title`);
 }
+
+// Stundenplan ─────────────────────────────────────────────────────────────────
+
+export type TimetableScope = { studentId: string } | { teacherId: string } | { className: string } | { all: true };
+
+export type TimetableSession = {
+  id: string;
+  moduleId: string;
+  title: string;
+  category: string;
+  location: string;
+  teacherName: string;
+  teacherId: string;
+  coTeacherId: string | null;
+  startsAt: number;
+  durationMinutes: number;
+  /** Nur im Stundenplan eines Schülers: 1 = anwesend, 0 = abwesend, null = (noch) nicht erfasst */
+  present: number | null;
+};
+
+function timetableFilter(scope: TimetableScope) {
+  if ("studentId" in scope) return sql`AND m.id IN (SELECT module_id FROM enrollments WHERE student_id = ${scope.studentId})`;
+  if ("teacherId" in scope) return sql`AND (m.teacher_id = ${scope.teacherId} OR m.co_teacher_id = ${scope.teacherId})`;
+  if ("className" in scope)
+    return sql`AND m.id IN (SELECT e.module_id FROM enrollments e JOIN users st ON st.id = e.student_id WHERE st.class_name = ${scope.className})`;
+  return sql``;
+}
+
+/** Alle Termine im Zeitraum [from, to) für den Stundenplan (eigene, einer Klasse oder alle). */
+export async function timetableSessions(scope: TimetableScope, from: number, to: number): Promise<TimetableSession[]> {
+  const present =
+    "studentId" in scope
+      ? sql`(SELECT a.present FROM attendances a WHERE a.session_id = s.id AND a.student_id = ${scope.studentId} AND ${await attendanceVisible()})`
+      : sql`NULL`;
+  return (await getDb()).all<TimetableSession>(sql`
+    SELECT s.id, m.id AS moduleId, m.title, m.category, m.location, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
+           u.first_name || ' ' || u.last_name || coalesce(' & ' || c.first_name || ' ' || c.last_name, '') AS teacherName,
+           s.starts_at AS startsAt, s.duration_minutes AS durationMinutes, ${present} AS present
+    FROM sessions s JOIN modules m ON m.id = s.module_id JOIN users u ON u.id = m.teacher_id LEFT JOIN users c ON c.id = m.co_teacher_id
+    WHERE s.starts_at >= ${from} AND s.starts_at < ${to} ${timetableFilter(scope)}
+    ORDER BY s.starts_at, m.title`);
+}
+
+/** Erster Termin ab `after` (für „Nächster Termin am …“, wenn eine Woche leer ist). */
+export async function nextTimetableSession(scope: TimetableScope, after: number): Promise<number | null> {
+  const [row] = await (await getDb()).all<{ startsAt: number }>(sql`
+    SELECT s.starts_at AS startsAt FROM sessions s JOIN modules m ON m.id = s.module_id
+    WHERE s.starts_at >= ${after} ${timetableFilter(scope)} ORDER BY s.starts_at LIMIT 1`);
+  return row?.startsAt ?? null;
+}
+
+/** Klassen, für die es im Stundenplan eine Auswahl gibt (Administration: alle mit Schülern). */
+export async function classesWithStudents(): Promise<string[]> {
+  const rows = await (await getDb()).all<{ className: string }>(sql`
+    SELECT DISTINCT class_name AS className FROM users WHERE role = 'STUDENT' AND active = 1 AND class_name IS NOT NULL ORDER BY class_name`);
+  return rows.map((r) => r.className);
+}

@@ -127,7 +127,8 @@ function PageTitle({ title, description, actions }: { title: string; description
 
 /** Kopfzeile und Handy-Leiste wie in der echten App, mit Hinweis „Einführung“. */
 export function DemoShell({ user, s, set, onExit, children }: PageProps & { onExit?: () => void; children: React.ReactNode }) {
-  const items = NAVIGATION[user.role];
+  // Nur Reiter, die die Einführung nachbildet (z. B. ohne Stundenplan).
+  const items = NAVIGATION[user.role].filter((i) => PAGE_OF[i.href]);
   const active = s.page === "detail" ? "modules" : s.page;
   const tabs = items.length > 1;
   const initials = `${user.firstName[0] ?? ""}${user.lastName[0] ?? ""}`;
