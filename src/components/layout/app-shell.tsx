@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, Award, ChevronDown, FlaskConical, GraduationCap, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
+import { Award, ChevronDown, FlaskConical, GraduationCap, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
-import { activeHref, backLinkFor, navigationFor } from "@/lib/navigation";
+import { activeHref, navigationFor } from "@/lib/navigation";
+import { NavContext } from "./back-link";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
@@ -159,7 +160,6 @@ export function AppShell({
   const pathname = usePathname();
   const classHead = headOf.length > 0;
   const hasTabs = navigationFor(user.role, classHead).length > 1;
-  const back = backLinkFor(user.role, pathname, classHead);
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 pt-3">
@@ -201,15 +201,7 @@ export function AppShell({
         </div>
       </header>
       <main className={cn("mx-auto w-full max-w-[90rem] px-3 py-6 sm:px-6 sm:py-8 lg:px-8", hasTabs && "pb-28 sm:pb-8")}>
-        {back && (
-          <Link
-            href={back.href}
-            className="-ml-2 mb-3 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden /> {back.label}
-          </Link>
-        )}
-        {children}
+        <NavContext.Provider value={{ role: user.role, classHead }}>{children}</NavContext.Provider>
         <SiteFooter className="mt-12 border-t border-foreground/[0.06] pt-5" />
       </main>
       <BottomBar role={user.role} classHead={classHead} />
