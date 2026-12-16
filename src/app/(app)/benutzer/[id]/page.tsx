@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
-import { enrollmentStats, getActiveYear, headedClasses } from "@/lib/data";
+import { enrollmentStats, getActiveYear, headedClasses, studentCareer } from "@/lib/data";
+import { SchoolCareer } from "@/components/app/school-career";
 import { parseClasses } from "@/lib/classes";
 import { formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
@@ -23,6 +24,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const year = await getActiveYear();
   const stats = user.role === "STUDENT" && year ? await enrollmentStats(year.id, { studentId: user.id }) : [];
   const headOf = user.role === "TEACHER" ? await headedClasses(user.id) : [];
+  const career = user.role === "STUDENT" ? await studentCareer(user) : [];
   const editable = { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, className: user.className, active: user.active };
   return (
     <>
@@ -74,6 +76,11 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
           </Card>
         )}
       </div>
+      {career.length > 0 && (
+        <div className="mt-6">
+          <SchoolCareer career={career} />
+        </div>
+      )}
     </>
   );
 }

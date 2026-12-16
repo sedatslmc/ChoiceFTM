@@ -212,6 +212,25 @@ export const classHeads = sqliteTable(
   (t) => [index("class_heads_teacher_idx").on(t.teacherId)],
 );
 
+/**
+ * Klassenhistorie: in welcher Klasse war ein Schüler in welchem Schuljahr.
+ * `users.class_name` ist immer die aktuelle Klasse; hier bleibt jede frühere
+ * erhalten, damit man in der 5. Klasse die letzten drei Jahre nachverfolgen kann.
+ */
+export const classHistory = sqliteTable(
+  "class_history",
+  {
+    studentId: text("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    schoolYearId: text("school_year_id")
+      .notNull()
+      .references(() => schoolYears.id, { onDelete: "cascade" }),
+    className: text("class_name").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.studentId, t.schoolYearId] }), index("class_history_year_idx").on(t.schoolYearId, t.className)],
+);
+
 // Beziehungen (für bequeme Abfragen mit `with`) ──────────────────────────────
 
 export const usersRelations = relations(users, ({ many }) => ({

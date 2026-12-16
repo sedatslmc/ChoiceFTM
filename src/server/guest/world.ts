@@ -1,5 +1,6 @@
 import "server-only";
 
+import { standardClasses } from "@/lib/classes";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
 import { migrateDatabase } from "@/db/migrate";
 
@@ -23,7 +24,7 @@ const MAX_GUEST_STUDENTS = 300;
 /** So lange bleibt der Gastzugang nach dem Einblenden des QR-Codes offen. */
 export const OPEN_HOURS = 4;
 /** Bei Änderungen an der Testschule erhöhen: Sie wird dann beim nächsten Öffnen neu aufgesetzt. */
-const WORLD_VERSION = "2";
+const WORLD_VERSION = "3";
 
 type Value = string | number | null;
 type Row = Record<string, Value>;
@@ -197,7 +198,8 @@ const LAST = [
   "Wolf",
   "Aigner",
 ];
-const CLASSES = ["1aWF", "2aWF", "3aWF", "4aWF", "5aWF"];
+/** 3. bis 5. Jahrgang mit je 5 Klassen (3aWF … 5eWF) */
+const CLASSES = standardClasses("WF");
 
 type ModuleDef = {
   key: string;

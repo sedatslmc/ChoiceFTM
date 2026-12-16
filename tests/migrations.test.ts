@@ -26,7 +26,12 @@ describe("Migrationen erhalten bestehende Daten", async () => {
       INSERT INTO enrollments (id, student_id, module_id) VALUES ('e', 's', 'm');
       INSERT INTO attendances (session_id, student_id, present) VALUES ('x', 's', 1);
     `);
+    db.exec("UPDATE users SET class_name = '3aWF' WHERE id = 's'");
     for (const m of rest) run(m.sql);
+    // Klassenhistorie: aktuelle Klasse wird für das aktive Schuljahr übernommen
+    expect(db.prepare("SELECT student_id, school_year_id, class_name FROM class_history").all()).toEqual([
+      { student_id: "s", school_year_id: "y", class_name: "3aWF" },
+    ]);
     expect(db.prepare("SELECT name, semester2_start FROM school_years").get()).toEqual({ name: "2026/27", semester2_start: null });
     expect(db.prepare("SELECT title, co_teacher_id, registration_start FROM modules").get()).toEqual({ title: "Fußball", co_teacher_id: null, registration_start: null });
     expect(db.prepare("SELECT category FROM modules").get()).toEqual({ category: "SPORT" });
