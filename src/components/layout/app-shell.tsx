@@ -7,6 +7,7 @@ import { Award, ChevronDown, FlaskConical, GraduationCap, House, LayoutGrid, Log
 import type { Role } from "@/db/schema";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { activeHref, navigationFor } from "@/lib/navigation";
+import { NavContext } from "./back-link";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
@@ -199,7 +200,8 @@ export function AppShell({
           )}
         </div>
       </header>
-      <main className={cn("mx-auto w-full max-w-[90rem] px-3 py-6 sm:px-6 sm:py-8 lg:px-8", hasTabs && "pb-28 sm:pb-8")}>{children}
+      <main className={cn("mx-auto w-full max-w-[90rem] px-3 py-6 sm:px-6 sm:py-8 lg:px-8", hasTabs && "pb-28 sm:pb-8")}>
+        <NavContext.Provider value={{ role: user.role, classHead }}>{children}</NavContext.Provider>
         <SiteFooter className="mt-12 border-t border-foreground/[0.06] pt-5" />
       </main>
       <BottomBar role={user.role} classHead={classHead} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canManageStudent } from "@/lib/auth/permissions";
-import { navigationFor } from "@/lib/navigation";
+import { backLinkFor, navigationFor } from "@/lib/navigation";
 
 const student = (className: string | null) => ({ role: "STUDENT" as const, className });
 
@@ -19,8 +19,23 @@ describe("Klassenvorstand", () => {
     expect(canManageStudent({ id: "s", role: "STUDENT" }, student("3a"), ["3a"])).toBe(false);
   });
   it("bekommt den Reiter „Meine Klasse“", () => {
-    expect(navigationFor("TEACHER").map((i) => i.href)).toEqual(["/dashboard"]);
-    expect(navigationFor("TEACHER", true).map((i) => i.href)).toEqual(["/dashboard", "/klasse"]);
+    expect(navigationFor("TEACHER").map((i) => i.href)).toEqual(["/dashboard", "/module"]);
+    expect(navigationFor("TEACHER", true).map((i) => i.href)).toEqual(["/dashboard", "/module", "/klasse"]);
     expect(navigationFor("STUDENT", true).map((i) => i.href)).not.toContain("/klasse");
+  });
+});
+
+describe("Zurück-Link", () => {
+  it("fehlt auf Reitern und führt sonst eine Ebene nach oben", () => {
+    expect(backLinkFor("TEACHER", "/dashboard")).toBeNull();
+    expect(backLinkFor("TEACHER", "/module")).toBeNull();
+    expect(backLinkFor("TEACHER", "/module/abc")).toEqual({ href: "/module", label: "Meine Module" });
+    expect(backLinkFor("STUDENT", "/module/abc")).toEqual({ href: "/module", label: "Module wählen" });
+    expect(backLinkFor("TEACHER", "/module/abc/termin/t1")).toEqual({ href: "/module/abc", label: "Zum Modul" });
+    expect(backLinkFor("TEACHER", "/module/abc/bearbeiten")).toEqual({ href: "/module/abc", label: "Zum Modul" });
+    expect(backLinkFor("TEACHER", "/module/neu")).toEqual({ href: "/module", label: "Meine Module" });
+    expect(backLinkFor("STUDENT", "/profil")).toEqual({ href: "/dashboard", label: "Übersicht" });
+    expect(backLinkFor("ADMIN", "/benutzer/x")).toEqual({ href: "/benutzer", label: "Personen" });
+    expect(backLinkFor("ADMIN", "/schuljahre/y")).toEqual({ href: "/schuljahre", label: "Schuljahre" });
   });
 });

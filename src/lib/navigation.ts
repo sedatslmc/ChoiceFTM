@@ -13,7 +13,11 @@ export const NAVIGATION: Record<Role, NavItem[]> = {
     { label: "Module", href: "/module" },
     { label: "Personen", href: "/benutzer" },
   ],
-  TEACHER: [{ label: "Meine Module", href: "/dashboard" }],
+  // Auch Lehrpersonen haben immer sichtbare Reiter, damit der Weg zurück zur Startseite klar ist.
+  TEACHER: [
+    { label: "Übersicht", href: "/dashboard" },
+    { label: "Meine Module", href: "/module", short: "Module" },
+  ],
   STUDENT: [
     { label: "Übersicht", href: "/dashboard" },
     { label: "Module wählen", href: "/module" },
@@ -36,4 +40,34 @@ export function activeHref(items: NavItem[], pathname: string): string | undefin
   if (pathname.startsWith("/module") || pathname.startsWith("/kategorien")) return items.find((i) => i.href === "/module")?.href ?? items[0]?.href;
   if (pathname.startsWith("/schuljahre")) return "/dashboard";
   return undefined;
+}
+
+export type BackLink = { href: string; label: string };
+
+/**
+ * Zurück-Link oberhalb jeder Unterseite (alles, was kein Reiter ist), z. B. von einem Modul
+ * zurück zu „Meine Module“ oder von einem Termin zurück zum Modul. So muss niemand wissen,
+ * dass das Logo zur Startseite führt.
+ */
+export function backLinkFor(role: Role, pathname: string, classHead = false): BackLink | null {
+  const items = navigationFor(role, classHead);
+  if (items.some((i) => i.href === pathname)) return null; // Reiter selbst: kein Zurück nötig
+  const tab = (href: string, fallback: string): BackLink => ({ href, label: items.find((i) => i.href === href)?.label ?? fallback });
+  const parts = pathname.split("/").filter(Boolean);
+  const [first, second, third] = parts;
+  switch (first) {
+    case "module":
+      if (second && second !== "neu" && third) return { href: `/module/${second}`, label: "Zum Modul" };
+      return tab("/module", "Module");
+    case "benutzer":
+      return tab("/benutzer", "Personen");
+    case "schuljahre":
+      return second ? { href: "/schuljahre", label: "Schuljahre" } : tab("/dashboard", "Übersicht");
+    case "kategorien":
+      return tab("/module", "Module");
+    case "klasse":
+      return null; // eigene Zurück-Links mit der gewählten Klasse
+    default:
+      return tab("/dashboard", "Übersicht");
+  }
 }

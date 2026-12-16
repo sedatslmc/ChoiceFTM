@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { ArrowLeft } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
@@ -37,12 +35,9 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <Link href={`/module/${mod.id}`} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> {mod.title}
-      </Link>
       <PageHeader
         title="Anwesenheit erfassen"
-        description={`${formatDayShort(session.startsAt)}, ${formatTimeRange(session.startsAt, session.durationMinutes)} Uhr`}
+        description={`${mod.title} · ${formatDayShort(session.startsAt)}, ${formatTimeRange(session.startsAt, session.durationMinutes)} Uhr`}
       />
       <Card className="max-w-3xl">
         <CardContent className="pt-6 sm:pt-6">
