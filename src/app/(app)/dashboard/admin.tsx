@@ -3,7 +3,7 @@ import { Download, Settings } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
 import { classHeadList, countUsers, getYears, listModules, studentTotals } from "@/lib/data";
-import { LIGHT_LABELS, semester2Start, semesterOf, type Light } from "@/lib/rules";
+import { LIGHT_LABELS, LIGHT_RANGES, semester2Start, semesterOf, type Light } from "@/lib/rules";
 import { formatDate, formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { YearSelect } from "@/components/app/year-select";
@@ -165,7 +165,7 @@ export async function AdminDashboard({
                 scroll={false}
                 className={buttonVariants({ size: "sm", variant: filter === l ? "secondary" : "ghost" })}
               >
-                {LIGHT_LABELS[l]} ({n})
+                {LIGHT_LABELS[l]} · {LIGHT_RANGES[l]} ({n})
               </Link>
             ))}
           </div>
@@ -199,7 +199,7 @@ export async function AdminDashboard({
                 <TH>Schüler</TH>
                 <TH>Ø absolviert</TH>
                 <TH className="hidden md:table-cell">Zu wenig gebucht</TH>
-                <TH className="hidden sm:table-cell">Ampel</TH>
+                <TH className="hidden sm:table-cell" title="Schüler je Ampelfarbe der Anwesenheitsquote">Anwesenheit (Ampel)</TH>
               </TR>
             </THead>
             <TBody>
@@ -238,7 +238,7 @@ export async function AdminDashboard({
                 <TH className="hidden sm:table-cell">Klasse</TH>
                 <TH>Absolviert</TH>
                 <TH className="hidden md:table-cell">Offen</TH>
-                <TH>Quote</TH>
+                <TH>Anwesenheit</TH>
               </TR>
             </THead>
             <TBody>

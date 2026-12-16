@@ -60,7 +60,7 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
                   <TH>Modul</TH>
                   <TH className="hidden sm:table-cell">Lehrperson</TH>
                   <TH>Besucht</TH>
-                  <TH>Quote</TH>
+                  <TH>Anwesenheit</TH>
                   <TH className="text-right">
                     <span className="sr-only">Aktion</span>
                   </TH>

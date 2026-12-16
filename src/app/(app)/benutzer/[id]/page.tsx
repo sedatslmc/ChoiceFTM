@@ -49,7 +49,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                   <TR>
                     <TH>Modul</TH>
                     <TH>Besucht</TH>
-                    <TH>Quote</TH>
+                    <TH>Anwesenheit</TH>
                   </TR>
                 </THead>
                 <TBody>

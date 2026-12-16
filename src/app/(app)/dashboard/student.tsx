@@ -62,7 +62,7 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
               Noch zu besuchen: <strong className="text-foreground">{formatHours(openMinutes(year.targetHours, completed))}</strong>
             </span>
             <span className="flex items-center gap-2">
-              Anwesenheit: <LightBadge light={trafficLight(q)} quota={q} />
+              Anwesenheitsquote: <LightBadge light={trafficLight(q)} quota={q} short />
             </span>
           </div>
         </CardContent>

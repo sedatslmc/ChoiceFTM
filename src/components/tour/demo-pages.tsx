@@ -257,7 +257,7 @@ function StudentDashboard({ s, user }: PageProps) {
               Gebucht: <strong className="text-foreground">{booked} h</strong>
             </span>
             <span className="flex items-center gap-2">
-              Anwesenheit:{" "}
+              Anwesenheitsquote:{" "}
               <Badge tone="success" dot>
                 86 %
               </Badge>
@@ -283,7 +283,7 @@ function StudentDashboard({ s, user }: PageProps) {
                 </div>
                 {m.id !== DEMO_MODULE_ID && (
                   <Badge tone="success" dot>
-                    86 %
+                    86 % anwesend
                   </Badge>
                 )}
               </li>
@@ -679,13 +679,13 @@ function TeacherDashboard({ s, set, user }: PageProps) {
           </div>
           <div className="border-t border-foreground/[0.06] p-5 sm:p-6 lg:border-l lg:border-t-0" data-tour="overview">
             <p className="font-semibold">2. Überblick</p>
-            <p className="mt-2 text-xs text-muted-foreground">Bisherige Quote je Teilnehmer</p>
+            <p className="mt-2 text-xs text-muted-foreground">Bisherige Anwesenheitsquote je Teilnehmer</p>
             <ul className="mt-2 space-y-1.5 text-sm">
               {STUDENTS.map((st) => (
                 <li key={st.id} className="flex items-center justify-between">
                   {st.name}
                   <Badge tone={quotaTone(st.quota)} dot>
-                    {st.quota} %
+                    {st.quota} % anwesend
                   </Badge>
                 </li>
               ))}

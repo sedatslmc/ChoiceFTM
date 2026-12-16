@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { enrollAction, withdrawAction } from "@/server/module-actions";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/app/toast";
 
 /** An- bzw. Abmelden eines Schülers mit Rückmeldung. */
 export function EnrollButton({ moduleId, enrolled, disabled }: { moduleId: string; enrolled: boolean; disabled?: boolean }) {
@@ -19,7 +20,13 @@ export function EnrollButton({ moduleId, enrolled, disabled }: { moduleId: strin
         disabled={pending || disabled}
         onClick={() =>
           start(async () => {
-            setMsg(await (enrolled ? withdrawAction(moduleId) : enrollAction(moduleId)));
+            const r = await (enrolled ? withdrawAction(moduleId) : enrollAction(moduleId));
+            // Erfolg als Toast: der Knopf verschwindet nach dem Neuladen oft (z. B. in der Liste),
+            // die Bestätigung soll trotzdem sichtbar bleiben. Fehler bleiben direkt am Knopf.
+            if (r.ok) {
+              toast(r.message);
+              setMsg(null);
+            } else setMsg(r);
             router.refresh();
           })
         }

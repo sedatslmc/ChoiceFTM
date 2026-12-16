@@ -1,17 +1,29 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { saveAttendanceAction } from "@/server/module-actions";
 import { FormMessage } from "@/components/app/form-message";
+import { toast } from "@/components/app/toast";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/utils";
 
 type Row = { id: string; name: string; className: string | null; present: boolean | null };
 
-/** Anwesenheit eines Termins: pro Teilnehmer nur "Anwesend" oder "Abwesend". */
-export function AttendanceForm({ sessionId, rows }: { sessionId: string; rows: Row[] }) {
+/**
+ * Anwesenheit eines Termins: pro Teilnehmer nur "Anwesend" oder "Abwesend".
+ * Nach dem Speichern erscheint eine kurze Bestätigung; mit `returnTo` geht es
+ * gleich dorthin zurück (z. B. zur Übersicht), ohne weiteren Klick.
+ */
+export function AttendanceForm({ sessionId, rows, returnTo }: { sessionId: string; rows: Row[]; returnTo?: string }) {
   const [state, action] = useActionState(saveAttendanceAction, {});
+  const router = useRouter();
+  useEffect(() => {
+    if (!state.ok || !state.message) return;
+    toast(state.message);
+    if (returnTo) router.push(returnTo);
+  }, [state, returnTo, router]);
   const [values, setValues] = useState<Record<string, "1" | "0" | undefined>>(() =>
     Object.fromEntries(rows.map((r) => [r.id, r.present === null ? undefined : r.present ? "1" : "0"])),
   );
@@ -20,7 +32,7 @@ export function AttendanceForm({ sessionId, rows }: { sessionId: string; rows: R
 
   return (
     <form action={action} className="space-y-4">
-      <FormMessage state={state} />
+      {!state.ok && <FormMessage state={state} />}
       <input type="hidden" name="sessionId" value={sessionId} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{open ? `${open} noch nicht erfasst` : "Alle erfasst"}</p>
