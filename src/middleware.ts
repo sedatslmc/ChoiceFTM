@@ -10,8 +10,6 @@ const PUBLIC_PATHS = [
   "/einrichtung",
   "/passwort-vergessen",
   "/ueber",
-  "/datenschutz",
-  "/impressum",
   "/api/health",
   "/gast",
 ];
