@@ -64,6 +64,13 @@
       "when": 1797405440260,
       "tag": "0008_klassenvorstand",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797406307427,
+      "tag": "0009_klassenhistorie",
+      "breakpoints": true
     }
   ]
 }

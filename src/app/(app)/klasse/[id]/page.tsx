@@ -6,7 +6,8 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { canManageStudent } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { enrollmentStats, getActiveYear, headedClasses, listModules } from "@/lib/data";
+import { enrollmentStats, getActiveYear, headedClasses, listModules, studentCareer } from "@/lib/data";
+import { SchoolCareer } from "@/components/app/school-career";
 import { formatDate, formatHours } from "@/lib/utils";
 import { schoolToday } from "@/lib/clock";
 import { classUnenrollAction } from "@/server/class-actions";
@@ -29,6 +30,7 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
   if (!student || !canManageStudent(user, student, headed)) notFound();
   const year = await getActiveYear();
   const [stats, modules] = year ? await Promise.all([enrollmentStats(year.id, { studentId: student.id }), listModules(year.id)]) : [[], []];
+  const career = await studentCareer(student);
   const booked = new Set(stats.map((s) => s.moduleId));
   const present = stats.reduce((s, x) => s + x.presentMinutes, 0);
   const planned = stats.reduce((s, x) => s + x.plannedMinutes, 0);
@@ -117,6 +119,11 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
           </Card>
         </div>
       </div>
+      {career.length > 1 && (
+        <div className="mt-6">
+          <SchoolCareer career={career} openActive={false} />
+        </div>
+      )}
     </>
   );
 }

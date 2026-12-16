@@ -35,5 +35,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0008_klassenvorstand.sql",
     "sql": "CREATE TABLE `class_heads` (\n\t`class_name` text PRIMARY KEY NOT NULL,\n\t`teacher_id` text NOT NULL,\n\tFOREIGN KEY (`teacher_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nCREATE INDEX `class_heads_teacher_idx` ON `class_heads` (`teacher_id`);"
+  },
+  {
+    "name": "0009_klassenhistorie.sql",
+    "sql": "CREATE TABLE `class_history` (\n\t`student_id` text NOT NULL,\n\t`school_year_id` text NOT NULL,\n\t`class_name` text NOT NULL,\n\tPRIMARY KEY(`student_id`, `school_year_id`),\n\tFOREIGN KEY (`student_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`school_year_id`) REFERENCES `school_years`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nCREATE INDEX `class_history_year_idx` ON `class_history` (`school_year_id`,`class_name`);--> statement-breakpoint\nINSERT INTO `class_history` (`student_id`, `school_year_id`, `class_name`)\n  SELECT u.`id`, y.`id`, u.`class_name` FROM `users` u, `school_years` y\n  WHERE y.`active` = 1 AND u.`role` = 'STUDENT' AND u.`class_name` IS NOT NULL;\n"
   }
 ];

@@ -8,7 +8,7 @@ import { Checkbox, Field, Input, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 
-export function YearForm({ year }: { year?: SchoolYear }) {
+export function YearForm({ year, defaultClasses }: { year?: SchoolYear; defaultClasses?: string }) {
   const [state, action] = useActionState(saveSchoolYearAction, {});
   const e = state.errors ?? {};
   const v = state.values ?? {};
@@ -60,9 +60,9 @@ export function YearForm({ year }: { year?: SchoolYear }) {
         label="Klassen"
         htmlFor="classes"
         error={e.classes}
-        hint="Eine Klasse pro Zeile oder mit Komma getrennt, z. B. 1AHIT, 2AHIT. Schüler wählen ihre Klasse bei der Registrierung aus dieser Liste."
+        hint="Nur 3. bis 5. Jahrgang mit je höchstens 5 Klassen, eine pro Zeile, z. B. 3aWF … 3eWF, 4aWF … 5eWF. Die Zahl am Anfang ist der Jahrgang. Schüler wählen ihre Klasse bei der Registrierung aus dieser Liste."
       >
-        <Textarea id="classes" name="classes" rows={4} defaultValue={val("classes", year?.classes ?? undefined)} className="font-mono text-xs" />
+        <Textarea id="classes" name="classes" rows={8} defaultValue={val("classes", year ? (year.classes ?? undefined) : defaultClasses)} className="font-mono text-xs" />
       </Field>
       <Checkbox
         name="active"

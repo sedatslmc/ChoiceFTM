@@ -8,7 +8,7 @@ import {
   insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight,
   withinParallelLimit, type Light, type ModuleSpan,
 } from "./rules";
-import { parseClasses } from "./classes";
+import { gradeOf, LAST_GRADE, parseClasses } from "./classes";
 import type { Category } from "./categories";
 import { utcToZoned } from "./time";
 import { getNow } from "./clock";
@@ -126,6 +126,7 @@ export async function moduleSessions(moduleId: string): Promise<SessionRow[]> {
 type RawEnrollmentStats = {
   studentId: string;
   moduleId: string;
+  schoolYearId: string;
   number: number;
   title: string;
   teacherName: string;
@@ -144,16 +145,17 @@ export type EnrollmentStats = RawEnrollmentStats & { quota: number | null; light
  * Gefiltert nach Schuljahr und optional Schüler bzw. Modul.
  */
 export async function enrollmentStats(
-  yearId: string,
+  /** null = alle Schuljahre (Schullaufbahn) */
+  yearId: string | null,
   filter: { studentId?: string; moduleId?: string } = {},
 ): Promise<EnrollmentStats[]> {
   const where = [
-    sql`m.school_year_id = ${yearId}`,
+    yearId ? sql`m.school_year_id = ${yearId}` : sql`1 = 1`,
     filter.studentId ? sql`e.student_id = ${filter.studentId}` : undefined,
     filter.moduleId ? sql`e.module_id = ${filter.moduleId}` : undefined,
   ].filter(Boolean);
   const rows = await (await getDb()).all<RawEnrollmentStats>(sql`
-    SELECT e.student_id AS studentId, e.module_id AS moduleId, m.number, m.title,
+    SELECT e.student_id AS studentId, e.module_id AS moduleId, m.school_year_id AS schoolYearId, m.number, m.title,
            u.first_name || ' ' || u.last_name AS teacherName, m.start_date AS startDate, m.end_date AS endDate,
            coalesce(sum(s.duration_minutes), 0) AS plannedMinutes,
            coalesce(sum(CASE WHEN a.student_id IS NOT NULL THEN s.duration_minutes END), 0) AS heldMinutes,
@@ -190,21 +192,23 @@ export type StudentTotals = {
   insufficient: boolean;
 };
 
-/** Stundenübersicht aller aktiven Schüler eines Schuljahres (eine Abfrage). */
+/** Stundenübersicht aller Schüler eines Schuljahres mit ihrer damaligen Klasse (eine Abfrage). Abgänger zählen in ihren Jahren mit. */
 export async function studentTotals(year: SchoolYear): Promise<StudentTotals[]> {
   const rows = await (await getDb()).all<Omit<StudentTotals, "openMinutes" | "quota" | "light" | "insufficient">>(sql`
-    SELECT u.id, u.first_name AS firstName, u.last_name AS lastName, u.email, u.class_name AS className,
+    SELECT u.id, u.first_name AS firstName, u.last_name AS lastName, u.email,
+           coalesce(ch.class_name, u.class_name) AS className,
            count(DISTINCT e.module_id) AS modules,
            coalesce(sum(s.duration_minutes), 0) AS plannedMinutes,
            coalesce(sum(CASE WHEN a.student_id IS NOT NULL THEN s.duration_minutes END), 0) AS heldMinutes,
            coalesce(sum(CASE WHEN a.present = 1 THEN s.duration_minutes END), 0) AS completedMinutes
     FROM users u
+    LEFT JOIN class_history ch ON ch.student_id = u.id AND ch.school_year_id = ${year.id}
     LEFT JOIN enrollments e ON e.student_id = u.id
       AND e.module_id IN (SELECT id FROM modules WHERE school_year_id = ${year.id})
     LEFT JOIN sessions s ON s.module_id = e.module_id
     LEFT JOIN attendances a ON a.session_id = s.id AND a.student_id = u.id
-    WHERE u.role = 'STUDENT' AND u.active = 1
-    GROUP BY u.id ORDER BY u.class_name, u.last_name, u.first_name`);
+    WHERE u.role = 'STUDENT' AND (u.active = 1 OR ch.student_id IS NOT NULL)
+    GROUP BY u.id ORDER BY className, u.last_name, u.first_name`);
   return rows.map((r) => {
     const q = quota(r.completedMinutes, r.heldMinutes);
     return {
@@ -382,4 +386,105 @@ export async function classHeadList(): Promise<Map<string, { teacherId: string; 
     .from(schema.classHeads)
     .innerJoin(schema.users, eq(schema.users.id, schema.classHeads.teacherId));
   return new Map(rows.map((r) => [r.className, { teacherId: r.teacherId, teacherName: `${r.first} ${r.last}` }]));
+}
+
+// Klassenhistorie und Schullaufbahn ────────────────────────────────────────────
+
+/**
+ * Aktuelle Klasse eines Schülers für das aktive Schuljahr in der Historie festhalten
+ * (bei Registrierung, Import und wenn die Administration die Klasse ändert).
+ */
+export async function recordClasses(entries: { studentId: string; className: string | null }[]): Promise<void> {
+  const year = await getActiveYear();
+  const rows = entries.filter((e): e is { studentId: string; className: string } => Boolean(e.className));
+  if (!year || !rows.length) return;
+  const db = await getDb();
+  // D1: höchstens 100 Parameter pro Anweisung → Pakete zu 30 Zeilen
+  for (let i = 0; i < rows.length; i += 30)
+    await db
+      .insert(schema.classHistory)
+      .values(rows.slice(i, i + 30).map((r) => ({ studentId: r.studentId, schoolYearId: year.id, className: r.className })))
+      .onConflictDoUpdate({
+        target: [schema.classHistory.studentId, schema.classHistory.schoolYearId],
+        set: { className: sql`excluded.class_name` },
+      });
+}
+
+export type CareerYear = {
+  year: SchoolYear;
+  className: string | null;
+  modules: EnrollmentStats[];
+  plannedMinutes: number;
+  presentMinutes: number;
+};
+
+/**
+ * Schullaufbahn eines Schülers: jedes Schuljahr mit Klasse, Modulen und besuchten
+ * Stunden, ältestes zuerst. So sieht man in der 5. Klasse alle drei Jahre.
+ */
+export async function studentCareer(student: { id: string; className: string | null }): Promise<CareerYear[]> {
+  const [years, classRows, stats] = await Promise.all([
+    getYears(),
+    (await getDb()).select().from(schema.classHistory).where(eq(schema.classHistory.studentId, student.id)),
+    enrollmentStats(null, { studentId: student.id }),
+  ]);
+  const classByYear = new Map(classRows.map((r) => [r.schoolYearId, r.className]));
+  return [...years]
+    .reverse()
+    .map((year) => {
+      const modules = stats.filter((s) => s.schoolYearId === year.id);
+      return {
+        year,
+        className: classByYear.get(year.id) ?? (year.active ? student.className : null),
+        modules,
+        plannedMinutes: modules.reduce((n, s) => n + s.plannedMinutes, 0),
+        presentMinutes: modules.reduce((n, s) => n + s.presentMinutes, 0),
+      };
+    })
+    .filter((c) => c.year.active || c.modules.length > 0 || classByYear.has(c.year.id));
+}
+
+export type PromotionPlan = {
+  previousYear: SchoolYear | null;
+  /** Schüler, die in diesem Schuljahr schon eine Klasse haben (neu registriert oder schon übernommen) */
+  done: number;
+  /** aufsteigen: Jahrgang → Anzahl, z. B. 3 → 20 (aus der 3. in die 4. Klasse) */
+  moving: Map<number, number>;
+  /** nach der 5. Klasse fertig */
+  graduating: number;
+  /** ohne Klasse oder ohne Jahrgang im Namen: bleiben unverändert */
+  unknown: number;
+};
+
+/** Vorschau für den Schuljahreswechsel in `year` (siehe promoteClassesAction). */
+export async function promotionPlan(year: SchoolYear): Promise<PromotionPlan> {
+    const years = await getYears();
+  const previousYear = years.find((y) => y.startDate < year.startDate) ?? null;
+  const db = await getDb();
+  const students = await db
+    .select({ id: schema.users.id, className: schema.users.className })
+    .from(schema.users)
+    .where(and(eq(schema.users.role, "STUDENT"), eq(schema.users.active, true)));
+  const placed = new Set(
+    (await db.select({ id: schema.classHistory.studentId }).from(schema.classHistory).where(eq(schema.classHistory.schoolYearId, year.id))).map((r) => r.id),
+  );
+  const plan: PromotionPlan = { previousYear, done: 0, moving: new Map(), graduating: 0, unknown: 0 };
+  for (const s of students) {
+    if (placed.has(s.id)) plan.done++;
+    else {
+      const g = gradeOf(s.className);
+      if (g === null) plan.unknown++;
+      else if (g >= LAST_GRADE) plan.graduating++;
+      else plan.moving.set(g, (plan.moving.get(g) ?? 0) + 1);
+    }
+  }
+  return plan;
+}
+
+/** Klasse eines Schülers in einem bestimmten Schuljahr (für Bestätigungen früherer Jahre). */
+export async function classInYear(student: { id: string; className: string | null }, yearId: string): Promise<string | null> {
+  const row = await (await getDb()).query.classHistory.findFirst({
+    where: and(eq(schema.classHistory.studentId, student.id), eq(schema.classHistory.schoolYearId, yearId)),
+  });
+  return row?.className ?? student.className;
 }
