@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth/session";
 import { canManageModule } from "@/lib/auth/permissions";
 import { categoryLabel } from "@/lib/categories";
 import { categoryColor } from "@/lib/category-colors";
+import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
 import { getNow } from "@/lib/clock";
 import {
   classesWithStudents, getCategories, headedClasses, nextTimetableSession, timetableSessions,
@@ -69,7 +70,8 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   const dayCount = visibleDays(placed);
   const days = Array.from({ length: dayCount }, (_, i) => addDays(monday, i));
   const totalMinutes = sessions.reduce((s, x) => s + x.durationMinutes, 0);
-  const usedCategories = [...new Set(sessions.map((s) => s.category))];
+  // Kategorien der Woche für die Legende (mit Farbe und Icon der Kategorie)
+  const usedCategories = [...new Map(sessions.map((s) => [s.category, s])).values()];
 
   const canOpen = (s: TimetableSession) =>
     user.role === "ADMIN" || (user.role === "STUDENT" && "studentId" in scope) || canManageModule(user, s);
@@ -226,10 +228,10 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
 
           {/* Legende */}
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Kategorien">
-            {usedCategories.map((c) => (
-              <li key={c} className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full" style={{ background: `hsl(${categoryColor(c)})` }} />
-                {categoryLabel(categories, c)}
+            {usedCategories.map((s) => (
+              <li key={s.category} className="flex items-center gap-1.5">
+                <IconTile icon={s.categoryIcon} color={s.color} size="xs" />
+                {categoryLabel(categories, s.category)}
               </li>
             ))}
             {sessions.some((s) => s.present !== null) && (
@@ -280,11 +282,12 @@ function Block({
     height: `calc(${((s.endMin - s.startMin) / span) * 100}% - 2px)`,
     left: `calc(${(s.col / s.cols) * 100}% + 2px)`,
     width: `calc(${100 / s.cols}% - 4px)`,
-    "--cat": categoryColor(s.category),
+    "--cat": categoryColor(s.category, s.color),
   } as React.CSSProperties;
   const content = (
     <>
       <span className="flex items-start gap-1">
+        {!short && <ModuleIconTile m={s} size="xs" className="mt-px" />}
         <span className={cn("min-w-0 flex-1 font-semibold leading-tight", short ? "truncate" : "line-clamp-2")}>{s.title}</span>
         <Attendance present={s.present} />
       </span>
@@ -313,8 +316,9 @@ function Block({
 function AgendaItem({ s, href, label }: { s: Placed<TimetableSession>; href: string | null; label: string }) {
   const content = (
     <>
-      <span className="tabular w-[5.5rem] shrink-0 text-sm font-medium">{formatTimeRange(s.startsAt, s.durationMinutes)}</span>
+      <ModuleIconTile m={s} size="md" />
       <span className="min-w-0 flex-1">
+        <span className="tabular block text-sm font-medium text-muted-foreground">{formatTimeRange(s.startsAt, s.durationMinutes)}</span>
         <span className="flex items-center gap-1.5 font-semibold">
           <span className="truncate">{s.title}</span>
           <Attendance present={s.present} />
@@ -331,7 +335,7 @@ function AgendaItem({ s, href, label }: { s: Placed<TimetableSession>; href: str
     </>
   );
   const className = "glass flex gap-3 rounded-2xl border-l-4 border-[hsl(var(--cat))] p-3";
-  const style = { "--cat": categoryColor(s.category) } as React.CSSProperties;
+  const style = { "--cat": categoryColor(s.category, s.color) } as React.CSSProperties;
   return href ? (
     <Link href={href} className={className} style={style}>
       {content}
