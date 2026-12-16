@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
 import { cohortOf, gradeOf, parseClasses } from "@/lib/classes";
@@ -31,15 +32,21 @@ export default async function YearPage({
   const { gespeichert } = await searchParams;
   const classes = parseClasses(year.classes);
   const perGrade = [3, 4, 5].map((g) => ({ grade: g, list: classes.filter((c) => gradeOf(c) === g) }));
-  const [heads, plan, teachers] = await Promise.all([
+  const [heads, plan, countRows, teachers] = await Promise.all([
     classHeadList(),
     promotionPlan(year),
+    (await getDb())
+      .select({ className: schema.classHistory.className, n: count() })
+      .from(schema.classHistory)
+      .where(eq(schema.classHistory.schoolYearId, year.id))
+      .groupBy(schema.classHistory.className),
     (await getDb())
       .select({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName })
       .from(schema.users)
       .where(and(eq(schema.users.role, "TEACHER"), eq(schema.users.active, true)))
       .orderBy(asc(schema.users.lastName), asc(schema.users.firstName)),
   ]);
+  const counts = new Map(countRows.map((r) => [r.className, r.n]));
   return (
     <>
       <PageHeader title={`Schuljahr ${year.name}`} description={`2. Semester ab ${formatDate(semester2Start(year))}`} />
@@ -57,7 +64,7 @@ export default async function YearPage({
         <CardHeader>
           <CardTitle>Klassen</CardTitle>
           <CardDescription>
-            3. bis 5. Klasse mit je bis zu 5 Klassen. Jede Klasse wird mit ihrem Jahrgang gespeichert: Die 3aWF Jahrgang {cohortOf("3a", year.endDate)} ist im nächsten Schuljahr die 4aWF Jahrgang {cohortOf("3a", year.endDate)}, mit denselben Schülern und demselben Klassenvorstand.
+            3. bis 5. Klasse mit je bis zu 5 Klassen. Jede Klasse wird mit ihrem Jahrgang gespeichert: Die 3aWF Jahrgang {cohortOf("3a", year.endDate)} ist im nächsten Schuljahr die 4aWF Jahrgang {cohortOf("3a", year.endDate)}, mit denselben Schülern und demselben Klassenvorstand. Klick auf eine Klasse, um Schüler einzuteilen (Zahl = Schüler in der Klasse).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-1 text-sm">
@@ -66,8 +73,20 @@ export default async function YearPage({
               <span className="inline-block w-40 whitespace-nowrap text-muted-foreground">
                 {grade}. Klassen{list.length > 0 && ` · Jg. ${cohortOf(list[0], year.endDate)}`}
               </span>
-              {list.length ? list.join(", ") : <span className="text-muted-foreground">keine Klassen</span>}
-              <span className="ml-2 text-xs text-muted-foreground">({list.length} von 5)</span>
+              {list.length ? (
+                list.map((c, i) => (
+                  <span key={c}>
+                    {i > 0 && ", "}
+                    <Link href={`/schuljahre/${year.id}/klasse/${encodeURIComponent(c)}`} className="font-medium text-primary hover:underline">
+                      {c}
+                    </Link>
+                    <span className="text-xs text-muted-foreground"> ({counts.get(c) ?? 0})</span>
+                  </span>
+                ))
+              ) : (
+                <span className="text-muted-foreground">keine Klassen</span>
+              )}
+              <span className="ml-2 text-xs text-muted-foreground">· {list.length} von 5 Klassen</span>
             </p>
           ))}
         </CardContent>
@@ -78,8 +97,8 @@ export default async function YearPage({
             <CardTitle>Schuljahreswechsel</CardTitle>
             <CardDescription>
               Übernimmt die Schüler aus {plan.previousYear.name}: Die 3. Klassen werden zu 4. Klassen, die 4. zu 5. Klassen (z. B. 3aWF → 4aWF, Jahrgang bleibt gleich). Klassenvorstände wandern mit ihrer Klasse mit; die neuen 3. Klassen bekommen unten einen neuen.
-              Nach der 5. Klasse wird das Konto deaktiviert; Stunden, Module und Zertifikate aller Jahre bleiben gespeichert. Wiederholer danach unter
-              Personen von Hand umstellen. Neue 3. Klassen registrieren sich selbst.
+              Nach der 5. Klasse wird das Konto deaktiviert; Stunden, Module und Zertifikate aller Jahre bleiben gespeichert. Wiederholer stellst du danach
+              über die Klasse um. Die neuen 3. Klassen teilst du oben unter „Klassen“ ein.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
