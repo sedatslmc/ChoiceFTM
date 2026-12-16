@@ -226,6 +226,11 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                               <Badge tone={categories.find((c) => c.key === m.category)?.highlight ? "primary" : "neutral"} className="ml-2 align-middle">
                                 {categoryLabel(categories, m.category)}
                               </Badge>
+                              {gradesLabel(m.grades) && (
+                                <Badge tone="outline" className="ml-2 align-middle">
+                                  nur {gradesLabel(m.grades)}
+                                </Badge>
+                              )}
                               <p className="text-xs text-muted-foreground">
                                 {m.partner ? `${m.partner} · ` : ""}
                                 {m.teacherName}
@@ -237,31 +242,6 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                                   <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} />
                                 </div>
                               )}
-                          <Link href={`/module/${m.id}`} className="font-medium hover:text-primary">
-                            {m.title}
-                          </Link>
-                          {enrolled && (
-                            <Badge tone="success" className="ml-2">
-                              angemeldet
-                            </Badge>
-                          )}
-                          <Badge tone={categories.find((c) => c.key === m.category)?.highlight ? "primary" : "neutral"} className="ml-2 align-middle">
-                            {categoryLabel(categories, m.category)}
-                          </Badge>
-                          {gradesLabel(m.grades) && (
-                            <Badge tone="outline" className="ml-2 align-middle">
-                              nur {gradesLabel(m.grades)}
-                            </Badge>
-                          )}
-                          <p className="text-xs text-muted-foreground">
-                            {m.partner ? `${m.partner} · ` : ""}
-                            {m.teacherName}
-                            {m.location ? ` · ${m.location}` : ""}
-                            {m.costCents ? ` · ${formatCurrency(m.costCents)}` : ""}
-                          </p>
-                          {isStudent && (
-                            <div className="mt-2 sm:hidden">
-                              <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} />
                             </div>
                           </div>
                         </TD>
