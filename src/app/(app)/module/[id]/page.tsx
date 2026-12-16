@@ -11,6 +11,7 @@ import { categoryLabel } from "@/lib/categories";
 import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, canWithdraw, LIGHT_LEGEND, registrationStatus, semesterOf } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
+import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
 import { deleteSessionAction, staffUnenrollAction } from "@/server/module-actions";
 import { ActionButton } from "@/components/app/action-button";
@@ -51,6 +52,8 @@ export default async function ModulePage({
   const statsByStudent = new Map(stats.map((s) => [s.studentId, s]));
   const myStats = user.role === "STUDENT" ? statsByStudent.get(user.id) : undefined;
   const isStudent = user.role === "STUDENT";
+  // Modul nur für bestimmte Klassenstufen: andere Schüler können sich nicht selbst anmelden
+  const wrongGrade = isStudent && !gradeAllowed(mod.grades, user.className);
   // Schüler: eigene Anwesenheit je Termin und mögliche Zeitüberschneidung
   const [myAttendance, clash, limited] = isStudent
     ? await Promise.all([
@@ -98,6 +101,7 @@ export default async function ModulePage({
     ...(mod.partner ? ([["Externer Partner", mod.partner]] as [string, string][]) : []),
     ["Zeitraum", `${formatDate(mod.startDate)} – ${formatDate(mod.endDate)}`],
     ["Rhythmus", `${SCHEDULE[mod.schedule]} · ${sessions.length} Termine · ${formatHours(plannedMinutes)}`],
+    ["Für", gradesLabel(mod.grades) ? `nur ${gradesLabel(mod.grades)}` : "alle Klassen"],
     ["Ort", mod.location || "–"],
     ["Teilnehmer", `${participants.length} angemeldet · mindestens ${mod.minParticipants}, höchstens ${mod.maxParticipants}`],
     ["Kontakt", mod.contact || "–"],
@@ -117,6 +121,7 @@ export default async function ModulePage({
             <Badge tone="outline">Modul {mod.number}</Badge>
             <Badge tone="outline">{semesterOf(mod.startDate, mod.schoolYear)}. Semester</Badge>
             <RegistrationBadge status={registrationStatus(mod, today, now)} />
+            {gradesLabel(mod.grades) && <Badge tone="primary">nur {gradesLabel(mod.grades)}</Badge>}
           </span>
         }
         actions={
@@ -131,7 +136,7 @@ export default async function ModulePage({
                 <Pencil /> Bearbeiten
               </Link>
             )}
-            {isStudent && !clash && !limited && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0, now) : canEnroll(mod, today, now)) && (
+            {isStudent && !clash && !limited && (myStats || !wrongGrade) && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0, now) : canEnroll(mod, today, now)) && (
               <EnrollButton
                 moduleId={mod.id}
                 enrolled={Boolean(myStats)}
@@ -143,13 +148,18 @@ export default async function ModulePage({
       />
       <FlashToast param="angelegt" message={`Modul angelegt mit ${sessions.length} Terminen.`} />
       <FlashToast param="gespeichert" message="Änderungen gespeichert." />
-      {clash && canEnroll(mod, today, now) && (
+      {isStudent && !myStats && wrongGrade && (
+        <Alert tone="info" className="mb-6">
+          Dieses Modul gibt es nur für die {gradesLabel(mod.grades)}. Deshalb kannst du dich nicht anmelden.
+        </Alert>
+      )}
+      {clash && !wrongGrade && canEnroll(mod, today, now) && (
         <Alert tone="warning" className="mb-6">
           Die Termine überschneiden sich mit deinem Modul „{clash.otherTitle}“ (z. B. {formatDayShort(new Date(clash.startsAt))}). Deshalb
           kannst du dich nicht selbst anmelden. Bei Fragen hilft dir die Lehrperson.
         </Alert>
       )}
-      {limited && !clash && canEnroll(mod, today, now) && (
+      {limited && !clash && !wrongGrade && canEnroll(mod, today, now) && (
         <Alert tone="warning" className="mb-6">
           Du besuchst in diesem Zeitraum schon {mod.schoolYear.maxParallelModules} Module gleichzeitig. Mehr kannst du dir nicht selbst
           buchen, damit du dich nicht übernimmst. Eintägige Kurse gehen immer. Bei Fragen hilft dir die Lehrperson.

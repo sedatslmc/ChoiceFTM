@@ -7,6 +7,7 @@ import { categoryLabel, type CategoryOption } from "@/lib/categories";
 import { createModuleAction, updateModuleAction } from "@/server/module-actions";
 import { FormMessage } from "@/components/app/form-message";
 import { utcToZoned } from "@/lib/time";
+import { GRADES, parseGrades } from "@/lib/classes";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
@@ -51,6 +52,12 @@ export function ModuleForm({
   const v = state.values ?? {};
   const val = (k: string, fallback?: string | number | null) => v[k] ?? (fallback == null ? "" : String(fallback));
   const [schedule, setSchedule] = useState<Schedule>((v.schedule as Schedule) ?? module?.schedule ?? "WEEKLY");
+  // Klassenstufen: leer gespeichert = alle angehakt
+  const [grades, setGrades] = useState<number[]>(() => {
+    const saved = v.grades !== undefined ? v.grades.split(",").map(Number) : parseGrades(module?.grades);
+    return v.grades !== undefined ? saved : saved.length ? saved : [...GRADES];
+  });
+  const toggleGrade = (g: number, on: boolean) => setGrades((list) => (on ? [...list, g].sort() : list.filter((x) => x !== g)));
 
   return (
     <form action={action} className="space-y-6" noValidate>
@@ -130,6 +137,39 @@ export function ModuleForm({
             </Select>
           </Field>
         </div>
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold">Für welche Klassen?</h2>
+          <p className="text-xs text-muted-foreground">
+            Nur Schüler der angehakten Klassenstufen sehen das Modul und können sich anmelden, z. B. Maturavorbereitung nur für die 5. Klasse.
+          </p>
+        </div>
+        <input type="hidden" name="grades" value={grades.join(",")} />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Klassenstufen">
+          {GRADES.map((g) => (
+            <label
+              key={g}
+              className="flex cursor-pointer items-center gap-2 rounded-full bg-foreground/[0.05] px-4 py-2 text-sm has-[:checked]:bg-primary/10 has-[:checked]:text-primary"
+            >
+              <input
+                type="checkbox"
+                className="size-4 accent-[hsl(var(--primary))]"
+                checked={grades.includes(g)}
+                onChange={(ev) => toggleGrade(g, ev.target.checked)}
+              />
+              {g}. Klasse
+            </label>
+          ))}
+        </div>
+        {e.grades ? (
+          <p className="text-xs text-danger">{e.grades}</p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {grades.length === GRADES.length ? "Für alle Klassen." : grades.length ? `Nur für die ${grades.map((g) => `${g}.`).join(" und ")} Klasse.` : ""}
+          </p>
+        )}
       </section>
 
       <section className="space-y-4">

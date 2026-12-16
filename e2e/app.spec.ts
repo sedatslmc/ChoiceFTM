@@ -194,7 +194,10 @@ test.describe("Lehrperson", () => {
     await page.getByLabel("Von", { exact: true }).fill("12:00");
     await page.getByLabel("Bis", { exact: true }).fill("14:15");
     await page.getByRole("button", { name: "Modul anlegen" }).click();
-    await expect(page.getByText(/Modul angelegt/)).toBeVisible();
+    // Lehrpersonen landen danach direkt in „Meine Module“
+    await expect(page).toHaveURL(/\/module(\?|$)/);
+    await expect(page.getByText("Modul angelegt mit 4 Terminen.")).toBeVisible();
+    await page.getByRole("link", { name: "E2E Schach", exact: true }).click();
     await expect(page.getByText("12:00–14:15").first()).toBeVisible();
     await expect(page.getByText("Thomas Lehrer & Katharina Berger")).toBeVisible();
     await expect(page.getByText("Anmeldung beginnt bald")).toBeVisible();
@@ -206,6 +209,33 @@ test.describe("Lehrperson", () => {
 });
 
 test.describe("Schüler", () => {
+  test("sieht nur Module für die eigene Klassenstufe", async ({ browser, page }) => {
+    // Admin legt ein Modul nur für die 5. Klasse an (Sam Schüler ist in der 4a)
+    const admin = await browser.newPage();
+    await login(admin, ADMIN);
+    await admin.goto("/module/neu");
+    await admin.getByLabel("Titel").fill("E2E Maturavorbereitung");
+    await admin.getByLabel("Verantwortliche Lehrperson").selectOption({ label: "Lehrer, Thomas" });
+    await admin.getByLabel("Beginn").fill("2027-02-01");
+    await admin.getByLabel("Ende").fill("2027-02-01");
+    await admin.getByLabel("Rhythmus").selectOption("ONCE");
+    await admin.getByLabel("3. Klasse", { exact: true }).uncheck();
+    await admin.getByLabel("4. Klasse", { exact: true }).uncheck();
+    await expect(admin.getByText("Nur für die 5. Klasse.", { exact: true })).toBeVisible();
+    await admin.getByRole("button", { name: "Modul anlegen" }).click();
+    await expect(admin.getByText("nur 5. Klasse").first()).toBeVisible();
+    const url = admin.url().replace(/\?.*$/, "");
+    await admin.close();
+
+    await login(page, STUDENT);
+    await page.goto("/module");
+    await expect(page.getByRole("link", { name: "Robotik" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "E2E Maturavorbereitung" })).toHaveCount(0);
+    await page.goto(url);
+    await expect(page.getByText("Dieses Modul gibt es nur für die 5. Klasse.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Anmelden" })).toHaveCount(0);
+  });
+
   test("meldet sich an und wieder ab; volle Module sind gesperrt @mobile", async ({ page }) => {
     await login(page, STUDENT);
     await expect(page.getByText(/Besuchte Stunden im Schuljahr/)).toBeVisible();

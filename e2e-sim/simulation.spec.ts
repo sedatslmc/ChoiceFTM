@@ -327,7 +327,12 @@ test.describe.serial("Simulation Schuljahr", () => {
         await page.getByLabel("Bis", { exact: true }).fill(m.to);
         if (m.dates) await page.getByLabel("Daten").fill(m.dates.map((d) => day(d).split("-").reverse().join(".")).join("\n"));
         await page.getByRole("button", { name: "Modul anlegen" }).click();
-        if (!(await page.waitForURL(/\/module\/[0-9a-f-]{36}(\?angelegt=1)?$/, { timeout: 20_000 }).then(() => true, () => false))) {
+        // Lehrpersonen landen nach dem Anlegen in „Meine Module“; danach geht es auf die Modulseite.
+        if (await page.waitForURL(/\/module(\?angelegt=\d+)?$/, { timeout: 20_000 }).then(() => true, () => false)) {
+          await expect(page.getByText(/Modul angelegt mit \d+ Terminen/)).toBeVisible();
+          const row = db().prepare("SELECT id FROM modules WHERE title = ?").get(m.title) as { id: string };
+          await visit(page, `/module/${row.id}?angelegt=1`, t.email);
+        } else {
           // Unter Last übernimmt der lokale Server/Next die Weiterleitung gelegentlich nicht (auch auf main):
           // Modul ist gespeichert, nur die Seite wechselt nicht. Dann direkt öffnen.
           const row = db().prepare("SELECT id FROM modules WHERE title = ?").get(m.title) as { id: string } | undefined;
