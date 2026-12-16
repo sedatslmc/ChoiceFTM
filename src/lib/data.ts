@@ -11,7 +11,7 @@ import {
 import { parseClasses } from "./classes";
 import type { Category } from "./categories";
 import { utcToZoned } from "./time";
-import { getNow } from "./clock";
+import { attendanceVisible, getNow } from "./clock";
 
 /**
  * Lesende Abfragen. Summen (Stunden, Quoten) rechnet die Datenbank in wenigen
@@ -116,7 +116,7 @@ export async function moduleSessions(moduleId: string): Promise<SessionRow[]> {
   return (await getDb()).all<SessionRow>(sql`
     SELECT s.id, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes,
            count(a.student_id) AS recorded, coalesce(sum(a.present), 0) AS present
-    FROM sessions s LEFT JOIN attendances a ON a.session_id = s.id
+    FROM sessions s LEFT JOIN attendances a ON a.session_id = s.id AND ${await attendanceVisible()}
     WHERE s.module_id = ${moduleId}
     GROUP BY s.id ORDER BY s.starts_at`);
 }
@@ -163,7 +163,7 @@ export async function enrollmentStats(
     JOIN modules m ON m.id = e.module_id
     JOIN users u ON u.id = m.teacher_id
     LEFT JOIN sessions s ON s.module_id = e.module_id
-    LEFT JOIN attendances a ON a.session_id = s.id AND a.student_id = e.student_id
+    LEFT JOIN attendances a ON a.session_id = s.id AND a.student_id = e.student_id AND ${await attendanceVisible()}
     WHERE ${sql.join(where, sql` AND `)}
     GROUP BY e.id ORDER BY m.number`);
   const now = await getNow();
@@ -202,7 +202,7 @@ export async function studentTotals(year: SchoolYear): Promise<StudentTotals[]> 
     LEFT JOIN enrollments e ON e.student_id = u.id
       AND e.module_id IN (SELECT id FROM modules WHERE school_year_id = ${year.id})
     LEFT JOIN sessions s ON s.module_id = e.module_id
-    LEFT JOIN attendances a ON a.session_id = s.id AND a.student_id = u.id
+    LEFT JOIN attendances a ON a.session_id = s.id AND a.student_id = u.id AND ${await attendanceVisible()}
     WHERE u.role = 'STUDENT' AND u.active = 1
     GROUP BY u.id ORDER BY u.class_name, u.last_name, u.first_name`);
   return rows.map((r) => {
@@ -259,13 +259,14 @@ export async function upcomingSessions(yearId: string, opts: { teacherId?: strin
 /** Vergangene Termine eigener Module, bei denen noch nicht für alle Teilnehmer Anwesenheit erfasst ist. */
 export async function openAttendanceChecks(yearId: string, teacherId?: string) {
   const extra = teacherId ? sql`AND (m.teacher_id = ${teacherId} OR m.co_teacher_id = ${teacherId})` : sql``;
+  const visible = await attendanceVisible();
   return (await getDb()).all<{ id: string; moduleId: string; title: string; startsAt: number; enrolled: number; recorded: number }>(sql`
     SELECT s.id, m.id AS moduleId, m.title, s.starts_at AS startsAt,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
-           (SELECT count(*) FROM attendances a WHERE a.session_id = s.id) AS recorded
+           (SELECT count(*) FROM attendances a WHERE a.session_id = s.id AND ${visible}) AS recorded
     FROM sessions s JOIN modules m ON m.id = s.module_id
     WHERE m.school_year_id = ${yearId} AND s.starts_at <= ${await getNow()} ${extra}
-      AND (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) > (SELECT count(*) FROM attendances a WHERE a.session_id = s.id)
+      AND (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) > (SELECT count(*) FROM attendances a WHERE a.session_id = s.id AND ${visible})
     ORDER BY s.starts_at DESC LIMIT 50`);
 }
 
@@ -359,7 +360,7 @@ export async function moduleHasAttendance(moduleId: string): Promise<boolean> {
     .select({ id: schema.attendances.sessionId })
     .from(schema.attendances)
     .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
-    .where(eq(schema.sessions.moduleId, moduleId))
+    .where(and(eq(schema.sessions.moduleId, moduleId), eq(schema.attendances.simulated, false)))
     .limit(1);
   return rows.length > 0;
 }

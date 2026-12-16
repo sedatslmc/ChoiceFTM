@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ArrowRight, Radio } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { enrollmentStats, moduleParticipants, type LiveSession } from "@/lib/data";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AttendanceForm } from "../module/[id]/termin/[terminId]/attendance-form";
-import { getNow } from "@/lib/clock";
+import { attendanceVisibleWhere, getNow } from "@/lib/clock";
 
 /**
  * Live-Ansicht für einen laufenden Termin: zuerst die Anwesenheit kontrollieren,
@@ -18,7 +18,10 @@ import { getNow } from "@/lib/clock";
 export async function LivePanel({ session, yearId }: { session: LiveSession; yearId: string }) {
   const [participants, records, stats] = await Promise.all([
     moduleParticipants(session.moduleId),
-    (await getDb()).select().from(schema.attendances).where(eq(schema.attendances.sessionId, session.id)),
+    (await getDb())
+      .select()
+      .from(schema.attendances)
+      .where(and(eq(schema.attendances.sessionId, session.id), await attendanceVisibleWhere())),
     enrollmentStats(yearId, { moduleId: session.moduleId }),
   ]);
   const byStudent = new Map(records.map((r) => [r.studentId, r.present]));

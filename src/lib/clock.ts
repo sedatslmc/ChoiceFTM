@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { eq, sql, type SQL } from "drizzle-orm";
+import { schema } from "@/db";
 import { getPresenter } from "./auth/session";
 import { utcToZoned } from "./time";
 
@@ -21,4 +23,27 @@ export const getNow = cache(async (): Promise<number> => {
 /** Heutiger Kalendertag der Schule (YYYY-MM-DD), mit Demo-Uhr. */
 export async function schoolToday(): Promise<string> {
   return utcToZoned(new Date(await getNow())).day;
+}
+
+/** Ist für diese Anfrage die Demo-Uhr eines Administrators verstellt? */
+export const demoClockActive = cache(async (): Promise<boolean> => {
+  try {
+    return ((await getPresenter())?.clockOffset ?? 0) !== 0;
+  } catch {
+    return false;
+  }
+});
+
+/**
+ * SQL-Bedingung für Anwesenheits-Zeilen mit dem Alias `alias`: Beim Vorspulen der
+ * Demo-Uhr simulierte Anwesenheit zählt nur, solange die Demo-Uhr verstellt ist.
+ * Alle anderen sehen ausschließlich echt erfasste Anwesenheit.
+ */
+export async function attendanceVisible(alias = "a"): Promise<SQL> {
+  return (await demoClockActive()) ? sql.raw("1 = 1") : sql.raw(`${alias}.simulated = 0`);
+}
+
+/** Wie attendanceVisible(), für Abfragen mit dem Query-Builder (undefined = keine Einschränkung). */
+export async function attendanceVisibleWhere(): Promise<SQL | undefined> {
+  return (await demoClockActive()) ? undefined : eq(schema.attendances.simulated, false);
 }
