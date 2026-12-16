@@ -545,12 +545,12 @@ test.describe("Klassen 3. bis 5. mit Historie", () => {
     await login(page, STUDENT);
     await page.goto("/dashboard");
     await expect(page.getByText("Meine Schuljahre")).toBeVisible();
-    await expect(page.getByText("3. Klasse · 3a")).toBeVisible();
-    await expect(page.getByText("4. Klasse · 4a")).toBeVisible();
+    await expect(page.getByText(/3\. Klasse · 3a · Jahrgang \d\d/)).toBeVisible();
+    await expect(page.getByText(/4\. Klasse · 4a · Jahrgang \d\d/)).toBeVisible();
 
     await login(page, ADMIN);
     await page.goto("/benutzer/seed-student-0");
-    await expect(page.getByText("3. Klasse · 3a")).toBeVisible();
+    await expect(page.getByText(/3\. Klasse · 3a · Jahrgang/)).toBeVisible();
     await page.goto("/schuljahre/seed-year");
     await expect(page.getByRole("heading", { name: "Schuljahreswechsel" })).toBeVisible();
     await expect(page.getByText(/Alle Schüler sind für Demo-Schuljahr eingeteilt/)).toBeVisible();

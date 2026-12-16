@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { classListError, nextClass, parseClasses, serializeClasses } from "@/lib/classes";
+import { classListError, cohortOf, gradeOf, LAST_GRADE, nextClass, parseClasses, serializeClasses } from "@/lib/classes";
 import { getDb, schema } from "@/db";
 import { getYears, recordClasses } from "@/lib/data";
 import { ROLES } from "@/db/schema";
@@ -87,7 +87,7 @@ export async function promoteClassesAction(yearId: string): Promise<{ ok: boolea
     .where(and(eq(schema.users.role, "STUDENT"), eq(schema.users.active, true)));
   const history = await db.select().from(schema.classHistory);
   const placed = new Set(history.filter((h) => h.schoolYearId === year.id).map((h) => h.studentId));
-  const hadPrevious = new Set(previous ? history.filter((h) => h.schoolYearId === previous.id).map((h) => h.studentId) : []);
+  const previousRow = new Map(previous ? history.filter((h) => h.schoolYearId === previous.id).map((h) => [h.studentId, h]) : []);
 
   const statements = [];
   let moved = 0;
@@ -97,23 +97,43 @@ export async function promoteClassesAction(yearId: string): Promise<{ ok: boolea
     const next = nextClass(s.className);
     const isGraduate = next === null && /^\s*\d/.test(s.className);
     if (!next && !isGraduate) continue; // Klasse ohne Jahrgang: von Hand zuordnen
-    if (previous && !hadPrevious.has(s.id))
-      statements.push(db.insert(schema.classHistory).values({ studentId: s.id, schoolYearId: previous.id, className: s.className }).onConflictDoNothing());
+    // Jahrgang bleibt: 3aWF Jahrgang 27 wird 4aWF Jahrgang 27
+    const cohort = previousRow.get(s.id)?.cohort ?? (previous ? cohortOf(s.className, previous.endDate) : null);
+    if (previous && !previousRow.has(s.id))
+      statements.push(
+        db.insert(schema.classHistory).values({ studentId: s.id, schoolYearId: previous.id, className: s.className, cohort }).onConflictDoNothing(),
+      );
     if (next) {
       statements.push(db.update(schema.users).set({ className: next }).where(eq(schema.users.id, s.id)));
-      statements.push(db.insert(schema.classHistory).values({ studentId: s.id, schoolYearId: year.id, className: next }));
+      statements.push(db.insert(schema.classHistory).values({ studentId: s.id, schoolYearId: year.id, className: next, cohort }));
       moved++;
     } else {
       statements.push(db.update(schema.users).set({ active: false, loginKey: crypto.randomUUID() }).where(eq(schema.users.id, s.id)));
       graduated++;
     }
   }
+  // Klassenvorstände wandern mit ihrer Klasse (nur beim ersten Wechsel in dieses Jahr):
+  // 5. Klassen sind fertig, dann 4. → 5., dann 3. → 4.; die neuen 3. Klassen bekommen einen neuen Klassenvorstand.
+  let headsMoved = 0;
+  if (!year.promotedAt) {
+    const heads = await db.select().from(schema.classHeads);
+    for (const h of heads.filter((h) => (gradeOf(h.className) ?? 0) >= LAST_GRADE))
+      statements.push(db.delete(schema.classHeads).where(eq(schema.classHeads.className, h.className)));
+    for (const h of heads.filter((h) => nextClass(h.className)).sort((a, b) => (gradeOf(b.className) ?? 0) - (gradeOf(a.className) ?? 0))) {
+      statements.push(db.update(schema.classHeads).set({ className: nextClass(h.className)! }).where(eq(schema.classHeads.className, h.className)));
+      headsMoved++;
+    }
+    statements.push(db.update(schema.schoolYears).set({ promotedAt: Date.now() }).where(eq(schema.schoolYears.id, year.id)));
+  }
+  // Ein Batch läuft als Transaktion; die Reihenfolge oben bleibt erhalten.
   for (let i = 0; i < statements.length; i += 50) await db.batch(statements.slice(i, i + 50) as [never, ...never[]]);
   revalidatePath("/", "layout");
   if (!moved && !graduated) return { ok: true, message: "Alle Schüler haben schon eine Klasse in diesem Schuljahr." };
   return {
     ok: true,
-    message: `${moved} Schüler eine Klasse aufgestiegen${graduated ? `, ${graduated} nach der 5. Klasse verabschiedet (Konto deaktiviert, Daten bleiben)` : ""}.`,
+    message: `${moved} Schüler eine Klasse aufgestiegen${graduated ? `, ${graduated} nach der 5. Klasse verabschiedet (Konto deaktiviert, Daten bleiben)` : ""}${
+      headsMoved ? `, ${headsMoved === 1 ? "1 Klassenvorstand" : `${headsMoved} Klassenvorstände`} mitgewandert` : ""
+    }.`,
   };
 }
 

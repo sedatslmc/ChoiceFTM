@@ -57,3 +57,20 @@ export function classListError(list: string[]): string | null {
 export function standardClasses(suffix = ""): string[] {
   return GRADES.flatMap((g) => ["a", "b", "c", "d", "e"].map((l) => `${g}${l}${suffix}`));
 }
+
+/**
+ * Jahrgang einer Klasse: Schuljahr (Endjahr, zweistellig), in dem sie in die 3. Klasse ging.
+ * Die 3aWF im Schuljahr 2026/27 ist „Jahrgang 27“ und bleibt es als 4aWF (2027/28) und 5aWF (2028/29).
+ */
+export function cohortOf(className: string | null | undefined, schoolYearEndDate: string): string | null {
+  const grade = gradeOf(className);
+  const end = Number(schoolYearEndDate.slice(0, 4));
+  if (grade === null || !end) return null;
+  return String((end - (grade - 3)) % 100).padStart(2, "0");
+}
+
+/** „3aWF · Jahrgang 27“ */
+export function classLabel(className: string | null | undefined, cohort: string | null | undefined): string {
+  if (!className) return "ohne Klasse";
+  return cohort ? `${className} · Jahrgang ${cohort}` : className;
+}

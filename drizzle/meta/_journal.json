@@ -71,6 +71,13 @@
       "when": 1797406460848,
       "tag": "0009_demo_anwesenheit",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797410793624,
+      "tag": "0010_jahrgang",
+      "breakpoints": true
     }
   ]
 }
