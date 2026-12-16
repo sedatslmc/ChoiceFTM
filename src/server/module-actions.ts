@@ -8,6 +8,7 @@ import { getDb, schema } from "@/db";
 import { SCHEDULES } from "@/db/schema";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, isGuest, type SessionUser } from "@/lib/auth/session";
+import { GRADES, gradeAllowed, gradesLabel, serializeGrades } from "@/lib/classes";
 import { getActiveYear, moduleHasAttendance, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
@@ -54,6 +55,18 @@ const moduleSchema = z
     coTeacherId: z.string().optional(),
     registrationStart: optionalDateTime,
     registrationEnd: optionalDateTime,
+    /** Klassenstufen als "3,4,5" (verstecktes Feld im Formular); fehlt es, gilt das Modul für alle. */
+    grades: z
+      .string()
+      .optional()
+      .transform((v, ctx) => {
+        if (v === undefined) return null;
+        if (!v.split(",").some((g) => GRADES.includes(Number(g) as (typeof GRADES)[number]))) {
+          ctx.addIssue({ code: "custom", message: "Bitte mindestens eine Klassenstufe wählen." });
+          return z.NEVER;
+        }
+        return serializeGrades(v);
+      }),
   })
   .refine((d) => d.endDate >= d.startDate, { path: ["endDate"], message: "Das Ende darf nicht vor dem Beginn liegen." })
   .refine((d) => d.maxParticipants >= d.minParticipants, {
@@ -136,6 +149,8 @@ export async function createModuleAction(_: ActionState, formData: FormData): Pr
     ...chunk(sessionRows, 20).map((rows) => db.insert(schema.sessions).values(rows)),
   ] as [never, ...never[]]);
   revalidatePath("/", "layout");
+  // Lehrpersonen kommen direkt zurück zu „Meine Module“, Admins tragen danach meist Schüler ein.
+  if (user.role === "TEACHER") redirect(`/module?angelegt=${starts.length}`);
   redirect(`/module/${id}?angelegt=1`);
 }
 
@@ -263,6 +278,8 @@ export async function enrollAction(moduleId: string): Promise<EnrollResult> {
   if (!mod) return { ok: false, message: "Modul nicht gefunden." };
   const now = await getNow();
   if (!canEnroll(mod, await schoolToday(), now)) return { ok: false, message: "Für dieses Modul ist die Anmeldung gerade nicht möglich." };
+  if (!gradeAllowed(mod.grades, user.className))
+    return { ok: false, message: `Dieses Modul gibt es nur für die ${gradesLabel(mod.grades)}.` };
   const clash = (await studentClashes(user.id, mod.schoolYearId)).get(mod.id);
   if (clash)
     return {
@@ -327,11 +344,11 @@ export async function staffEnrollAction(_: ActionState, formData: FormData): Pro
   const moduleId = mod.id;
   const db = await getDb();
   const className = String(formData.get("klasse") ?? "").trim();
-  let students: { id: string }[];
+  let students: { id: string; className: string | null }[];
   if (className) {
     // Ganze Klasse: alle aktiven Schüler dieser Klasse (bereits Eingetragene bleiben unverändert)
     students = await db
-      .select({ id: schema.users.id })
+      .select({ id: schema.users.id, className: schema.users.className })
       .from(schema.users)
       .where(and(eq(schema.users.className, className), eq(schema.users.role, "STUDENT"), eq(schema.users.active, true)));
     if (!students.length) return { errors: { klasse: "In dieser Klasse gibt es keine aktiven Schüler." } };
@@ -339,7 +356,7 @@ export async function staffEnrollAction(_: ActionState, formData: FormData): Pro
     const ids = formData.getAll("studentId").map(String).filter(Boolean);
     if (!ids.length) return { errors: { studentId: "Bitte einen Schüler wählen." } };
     students = await db
-      .select({ id: schema.users.id })
+      .select({ id: schema.users.id, className: schema.users.className })
       .from(schema.users)
       .where(and(inArray(schema.users.id, ids.slice(0, 90)), eq(schema.users.role, "STUDENT"), eq(schema.users.active, true)));
   }
@@ -350,12 +367,15 @@ export async function staffEnrollAction(_: ActionState, formData: FormData): Pro
       .values(rows.map((s) => ({ studentId: s.id, moduleId })))
       .onConflictDoNothing();
   const [{ n }] = (await db.select({ n: count() }).from(schema.enrollments).where(eq(schema.enrollments.moduleId, moduleId))) as [{ n: number }];
+  // Lehrpersonen dürfen auch Schüler anderer Klassenstufen eintragen, bekommen aber einen Hinweis.
+  const outside = students.filter((s) => !gradeAllowed(mod.grades, s.className)).length;
   revalidatePath("/", "layout");
   return {
     ok: true,
     message:
       (className ? `Klasse ${className} eingetragen (${students.length} Schüler).` : "Eingetragen.") +
-      (n > mod.maxParticipants ? ` Achtung: ${n} Teilnehmer bei höchstens ${mod.maxParticipants}.` : ""),
+      (n > mod.maxParticipants ? ` Achtung: ${n} Teilnehmer bei höchstens ${mod.maxParticipants}.` : "") +
+      (outside ? ` Hinweis: Das Modul ist nur für die ${gradesLabel(mod.grades)} gedacht (${outside === 1 ? "1 Schüler passt" : `${outside} Schüler passen`} nicht).` : ""),
   };
 }
 

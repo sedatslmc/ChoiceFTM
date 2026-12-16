@@ -139,6 +139,11 @@ export const modules = sqliteTable(
      */
     registrationStart: integer("registration_start"),
     registrationEnd: integer("registration_end"),
+    /**
+     * Für welche Klassenstufen das Modul angeboten wird, z. B. "5" oder "3,4".
+     * Leer = für alle Klassenstufen.
+     */
+    grades: text("grades"),
     createdAt: createdAt(),
   },
   (t) => [index("modules_year_idx").on(t.schoolYearId), index("modules_teacher_idx").on(t.teacherId)],

@@ -459,6 +459,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       cost_cents: null,
       registration_start: null,
       registration_end: null,
+      grades: null,
     });
     for (const s of m.students) enrollments.push({ id: `gast-e-${m.key}-${s}`, student_id: students[s]!.id, module_id: id });
     days.forEach((d, k) => {

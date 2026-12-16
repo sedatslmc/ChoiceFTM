@@ -74,3 +74,38 @@ export function classLabel(className: string | null | undefined, cohort: string 
   if (!className) return "ohne Klasse";
   return cohort ? `${className} · Jahrgang ${cohort}` : className;
 }
+
+// Klassenstufen eines Moduls ──────────────────────────────────────────────────
+//
+// Ein Modul kann auf bestimmte Klassenstufen beschränkt sein (z. B.
+// Maturavorbereitung nur für die 5. Klasse). Gespeichert als "5" bzw. "3,4";
+// leer heißt: für alle Klassenstufen.
+
+/** "4,3,x" → [3, 4]; nur 3, 4 und 5 zählen. Alle drei gewählt = keine Beschränkung ([]). */
+export function parseGrades(input: string | readonly unknown[] | null | undefined): number[] {
+  const parts = Array.isArray(input) ? input.map(String) : String(input ?? "").split(/[\s,;]+/);
+  const list = [...new Set(parts.map(Number))].filter((g) => GRADES.includes(g as (typeof GRADES)[number])).sort();
+  return list.length === GRADES.length ? [] : list;
+}
+
+/** Für die Datenbank: "3,4", ohne Beschränkung null. */
+export function serializeGrades(input: string | readonly unknown[] | null | undefined): string | null {
+  const list = parseGrades(input);
+  return list.length ? list.join(",") : null;
+}
+
+/** Darf ein Schüler dieser Klasse das Modul wählen? Ohne Beschränkung immer; mit Beschränkung nur mit passender Klasse. */
+export function gradeAllowed(grades: string | null | undefined, className: string | null | undefined): boolean {
+  const list = parseGrades(grades);
+  if (!list.length) return true;
+  const g = gradeOf(className);
+  return g !== null && list.includes(g);
+}
+
+/** "5. Klasse", "3. und 4. Klasse"; null ohne Beschränkung. */
+export function gradesLabel(grades: string | null | undefined): string | null {
+  const list = parseGrades(grades);
+  if (!list.length) return null;
+  const parts = list.map((g) => `${g}.`);
+  return `${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} und ${parts.at(-1)}` : parts[0]} Klasse`;
+}
