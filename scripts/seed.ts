@@ -122,6 +122,9 @@ async function main() {
     const members = m.memberIdx ? m.memberIdx.map((i) => students[i]!) : students.slice(index, index + m.members);
     for (const s of members) out.push(insert("enrollments", { id: `${id}-${s}`, student_id: s, module_id: id, created_at: now }));
     starts.forEach((start, i) => {
+      // Der eigene Live-Termin der Fußball-AG (unten) ersetzt einen regulären, der gerade ebenfalls liefe;
+      // sonst zeigt die Live-Ansicht mittwochs am Nachmittag zwei Termine gleichzeitig.
+      if (m.key === "fussball" && Math.abs(start.getTime() - now) < 3 * 3600000) return;
       const sessionId = `${id}-s${i}`;
       out.push(insert("sessions", { id: sessionId, module_id: id, starts_at: start.getTime(), duration_minutes: m.dur }));
       // Vergangene Termine erfassen, außer dem letzten (offene Kontrolle für das Dashboard)
