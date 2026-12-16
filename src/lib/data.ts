@@ -587,6 +587,10 @@ export type TimetableSession = {
   durationMinutes: number;
   /** Nur im Stundenplan eines Schülers: 1 = anwesend, 0 = abwesend, null = (noch) nicht erfasst */
   present: number | null;
+  /** Für das Icon des Moduls (siehe moduleIcon in src/lib/icons.tsx) */
+  icon: string | null;
+  categoryIcon: string | null;
+  color: string | null;
 };
 
 function timetableFilter(scope: TimetableScope) {
@@ -606,8 +610,10 @@ export async function timetableSessions(scope: TimetableScope, from: number, to:
   return (await getDb()).all<TimetableSession>(sql`
     SELECT s.id, m.id AS moduleId, m.title, m.category, m.location, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
            u.first_name || ' ' || u.last_name || coalesce(' & ' || c.first_name || ' ' || c.last_name, '') AS teacherName,
-           s.starts_at AS startsAt, s.duration_minutes AS durationMinutes, ${present} AS present
+           s.starts_at AS startsAt, s.duration_minutes AS durationMinutes, ${present} AS present,
+           m.icon, k.icon AS categoryIcon, k.color
     FROM sessions s JOIN modules m ON m.id = s.module_id JOIN users u ON u.id = m.teacher_id LEFT JOIN users c ON c.id = m.co_teacher_id
+    LEFT JOIN categories k ON k.key = m.category
     WHERE s.starts_at >= ${from} AND s.starts_at < ${to} ${timetableFilter(scope)}
     ORDER BY s.starts_at, m.title`);
 }
