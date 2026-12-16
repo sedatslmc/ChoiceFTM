@@ -1,6 +1,6 @@
 import { History } from "lucide-react";
 import type { CareerYear } from "@/lib/data";
-import { gradeOf } from "@/lib/classes";
+import { classLabel, gradeOf } from "@/lib/classes";
 import { formatDate, formatHours, progressPercent } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,7 +45,7 @@ export function SchoolCareer({
             <details key={c.year.id} open={openActive && c.year.active} className="group rounded-xl border border-border/60 px-4 py-3">
               <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
                 <span className="font-medium">
-                  {grade ? `${grade}. Klasse` : "Klasse"} {c.className ? `· ${c.className}` : "· unbekannt"}
+                  {grade ? `${grade}. Klasse` : "Klasse"} · {c.className ? classLabel(c.className, c.cohort) : "unbekannt"}
                 </span>
                 <span className="text-sm text-muted-foreground">Schuljahr {c.year.name}</span>
                 <span className="ml-auto text-sm tabular">

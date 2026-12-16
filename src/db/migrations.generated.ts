@@ -39,5 +39,13 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0009_demo_anwesenheit.sql",
     "sql": "ALTER TABLE `attendances` ADD `simulated` integer DEFAULT false NOT NULL;"
+  },
+  {
+    "name": "0009_klassenhistorie.sql",
+    "sql": "CREATE TABLE `class_history` (\n\t`student_id` text NOT NULL,\n\t`school_year_id` text NOT NULL,\n\t`class_name` text NOT NULL,\n\tPRIMARY KEY(`student_id`, `school_year_id`),\n\tFOREIGN KEY (`student_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`school_year_id`) REFERENCES `school_years`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nCREATE INDEX `class_history_year_idx` ON `class_history` (`school_year_id`,`class_name`);--> statement-breakpoint\nINSERT INTO `class_history` (`student_id`, `school_year_id`, `class_name`)\n  SELECT u.`id`, y.`id`, u.`class_name` FROM `users` u, `school_years` y\n  WHERE y.`active` = 1 AND u.`role` = 'STUDENT' AND u.`class_name` IS NOT NULL;\n"
+  },
+  {
+    "name": "0010_jahrgang.sql",
+    "sql": "ALTER TABLE `class_history` ADD `cohort` text;--> statement-breakpoint\nALTER TABLE `school_years` ADD `promoted_at` integer;--> statement-breakpoint\nUPDATE `class_history` SET `cohort` = (\n  SELECT printf('%02d', (CAST(substr(y.`end_date`, 1, 4) AS INTEGER) - (CAST(substr(`class_history`.`class_name`, 1, 1) AS INTEGER) - 3)) % 100)\n  FROM `school_years` y WHERE y.`id` = `class_history`.`school_year_id`\n) WHERE substr(`class_name`, 1, 1) BETWEEN '0' AND '9';\n"
   }
 ];

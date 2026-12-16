@@ -1,3 +1,4 @@
+import { cohortOf } from "@/lib/classes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -51,7 +52,7 @@ export default async function ClassPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader
         title={`Klasse ${klasse}`}
-        description={`Du bist Klassenvorstand · Schuljahr ${year.name} · Stundenziel ${year.targetHours} h`}
+        description={`Jahrgang ${cohortOf(klasse, year.endDate) ?? "–"} · Du bist Klassenvorstand · Schuljahr ${year.name} · Stundenziel ${year.targetHours} h`}
         actions={
           <a href={`/api/export/stunden?klasse=${encodeURIComponent(klasse)}`} className={buttonVariants({ variant: "secondary" })}>
             <Download /> Export (CSV)

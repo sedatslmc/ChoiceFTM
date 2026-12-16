@@ -95,6 +95,8 @@ export const schoolYears = sqliteTable("school_years", {
   semester2Start: text("semester2_start"),
   /** Klassen zur Auswahl für Schüler, eine pro Zeile (pflegt die Administration). */
   classes: text("classes"),
+  /** Zeitpunkt (ms) des ersten Schuljahreswechsels in dieses Jahr: Klassenvorstände sind dann schon mitgewandert. */
+  promotedAt: integer("promoted_at"),
   /** Genau ein Schuljahr ist aktiv; ältere bleiben als Historie erhalten. */
   active: integer("active", { mode: "boolean" }).notNull().default(false),
 });
@@ -227,6 +229,8 @@ export const classHistory = sqliteTable(
       .notNull()
       .references(() => schoolYears.id, { onDelete: "cascade" }),
     className: text("class_name").notNull(),
+    /** Jahrgang der Klasse, z. B. "27": bleibt beim Aufsteigen gleich (3aWF → 4aWF, beide Jahrgang 27) */
+    cohort: text("cohort"),
   },
   (t) => [primaryKey({ columns: [t.studentId, t.schoolYearId] }), index("class_history_year_idx").on(t.schoolYearId, t.className)],
 );
