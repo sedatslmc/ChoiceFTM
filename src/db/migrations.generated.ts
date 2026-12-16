@@ -41,7 +41,11 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
     "sql": "ALTER TABLE `attendances` ADD `simulated` integer DEFAULT false NOT NULL;"
   },
   {
-    "name": "0010_kategorien.sql",
+    "name": "0009_klassenhistorie.sql",
+    "sql": "CREATE TABLE `class_history` (\n\t`student_id` text NOT NULL,\n\t`school_year_id` text NOT NULL,\n\t`class_name` text NOT NULL,\n\tPRIMARY KEY(`student_id`, `school_year_id`),\n\tFOREIGN KEY (`student_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`school_year_id`) REFERENCES `school_years`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nCREATE INDEX `class_history_year_idx` ON `class_history` (`school_year_id`,`class_name`);--> statement-breakpoint\nINSERT INTO `class_history` (`student_id`, `school_year_id`, `class_name`)\n  SELECT u.`id`, y.`id`, u.`class_name` FROM `users` u, `school_years` y\n  WHERE y.`active` = 1 AND u.`role` = 'STUDENT' AND u.`class_name` IS NOT NULL;\n"
+  },
+  {
+    "name": "0011_kategorien.sql",
     "sql": "CREATE TABLE `categories` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`label` text NOT NULL,\n\t`sort` integer DEFAULT 0 NOT NULL,\n\t`highlight` integer DEFAULT false NOT NULL\n);\n--> statement-breakpoint\nINSERT OR IGNORE INTO `categories` (`key`, `label`, `sort`, `highlight`) VALUES\n\t('NACHHILFE', 'Nachhilfe', 1, 1),\n\t('GESUNDHEIT', 'Erste Hilfe & Gesundheit', 2, 0),\n\t('SPORT', 'Sport', 3, 0),\n\t('KREATIV', 'Kunst, Musik & Theater', 4, 0),\n\t('TECHNIK', 'Technik & Informatik', 5, 0),\n\t('SPRACHEN', 'Sprachen', 6, 0),\n\t('SONSTIGES', 'Sonstiges', 7, 0);\n"
   }
 ];

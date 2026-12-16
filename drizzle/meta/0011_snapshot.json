@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d9895d60-7e3f-4d90-8d6a-da57b7855865",
+  "id": "91fb5642-10fa-417b-98ca-a27d7a5e3c78",
   "prevId": "fb485c74-4e18-427c-b450-817c6eac4a68",
   "tables": {
     "attendances": {
@@ -177,6 +177,81 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "class_history": {
+      "name": "class_history",
+      "columns": {
+        "student_id": {
+          "name": "student_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "school_year_id": {
+          "name": "school_year_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "class_name": {
+          "name": "class_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "class_history_year_idx": {
+          "name": "class_history_year_idx",
+          "columns": [
+            "school_year_id",
+            "class_name"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "class_history_student_id_users_id_fk": {
+          "name": "class_history_student_id_users_id_fk",
+          "tableFrom": "class_history",
+          "tableTo": "users",
+          "columnsFrom": [
+            "student_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "class_history_school_year_id_school_years_id_fk": {
+          "name": "class_history_school_year_id_school_years_id_fk",
+          "tableFrom": "class_history",
+          "tableTo": "school_years",
+          "columnsFrom": [
+            "school_year_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "class_history_student_id_school_year_id_pk": {
+          "columns": [
+            "student_id",
+            "school_year_id"
+          ],
+          "name": "class_history_student_id_school_year_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

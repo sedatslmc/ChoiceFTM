@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
-import { parseClasses } from "@/lib/classes";
-import { classHeadList } from "@/lib/data";
+import { gradeOf, parseClasses } from "@/lib/classes";
+import { classHeadList, promotionPlan } from "@/lib/data";
+import { promoteClassesAction } from "@/server/admin-actions";
+import { ActionButton } from "@/components/app/action-button";
 import { semester2Start } from "@/lib/rules";
 import { formatDate } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
@@ -28,8 +30,10 @@ export default async function YearPage({
   if (!year) notFound();
   const { gespeichert } = await searchParams;
   const classes = parseClasses(year.classes);
-  const [heads, teachers] = await Promise.all([
+  const perGrade = [3, 4, 5].map((g) => ({ grade: g, list: classes.filter((c) => gradeOf(c) === g) }));
+  const [heads, plan, teachers] = await Promise.all([
     classHeadList(),
+    promotionPlan(year),
     (await getDb())
       .select({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName })
       .from(schema.users)
@@ -50,6 +54,61 @@ export default async function YearPage({
         </CardContent>
       </Card>
       <Card id="klassenvorstaende" className="mt-6 max-w-3xl scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Klassen</CardTitle>
+          <CardDescription>
+            3. bis 5. Jahrgang mit je bis zu 5 Klassen. Jede Klasse wird pro Schuljahr gespeichert, so bleibt die ganze Schulzeit nachvollziehbar.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-1 text-sm">
+          {perGrade.map(({ grade, list }) => (
+            <p key={grade}>
+              <span className="inline-block w-24 text-muted-foreground">{grade}. Jahrgang</span>
+              {list.length ? list.join(", ") : <span className="text-muted-foreground">keine Klassen</span>}
+              <span className="ml-2 text-xs text-muted-foreground">({list.length} von 5)</span>
+            </p>
+          ))}
+        </CardContent>
+      </Card>
+      {plan.previousYear && (
+        <Card className="mt-6 max-w-3xl">
+          <CardHeader>
+            <CardTitle>Schuljahreswechsel</CardTitle>
+            <CardDescription>
+              Übernimmt die Schüler aus {plan.previousYear.name}: Die 3. Klassen werden zu 4. Klassen, die 4. zu 5. Klassen (z. B. 3aWF → 4aWF).
+              Nach der 5. Klasse wird das Konto deaktiviert; Stunden, Module und Zertifikate aller Jahre bleiben gespeichert. Wiederholer danach unter
+              Personen von Hand umstellen. Neue 3. Klassen registrieren sich selbst.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            {!year.active ? (
+              <p className="text-muted-foreground">Erst möglich, wenn dieses Schuljahr oben als aktives Schuljahr gespeichert ist.</p>
+            ) : (
+              <>
+                <ul className="space-y-1">
+                  {[...plan.moving].sort(([a], [b]) => a - b).map(([g, n]) => (
+                    <li key={g}>
+                      {n} Schüler von der {g}. in die {g + 1}. Klasse
+                    </li>
+                  ))}
+                  {plan.graduating > 0 && <li>{plan.graduating} Schüler nach der 5. Klasse fertig (Konto wird deaktiviert)</li>}
+                  {plan.unknown > 0 && <li className="text-muted-foreground">{plan.unknown} ohne Klasse bleiben unverändert</li>}
+                  {plan.done > 0 && <li className="text-muted-foreground">{plan.done} haben schon eine Klasse in {year.name}</li>}
+                </ul>
+                {plan.moving.size + plan.graduating === 0 && <p className="text-muted-foreground">Alle Schüler sind für {year.name} eingeteilt.</p>}
+                <ActionButton
+                  confirm="Klassen jetzt übernehmen?"
+                  disabled={plan.moving.size + plan.graduating === 0}
+                  action={promoteClassesAction.bind(null, year.id)}
+                >
+                  Klassen übernehmen
+                </ActionButton>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
+      <Card className="mt-6 max-w-3xl">
         <CardHeader>
           <CardTitle>Klassenvorstände</CardTitle>
           <CardDescription>

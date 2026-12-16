@@ -34,14 +34,14 @@ async function main() {
   // Schuljahr rund um heute (2. Semester ab Mitte)
   out.push(
     insert("school_years", {
-      id: sid("year"), name: "Demo-Schuljahr", start_date: addDays(today, -60), end_date: addDays(today, 240), target_hours: 175, classes: "3a\n3b\n4a", active: true,
+      id: sid("year"), name: "Demo-Schuljahr", start_date: addDays(today, -60), end_date: addDays(today, 240), target_hours: 175, classes: "3a\n3b\n3c\n3d\n3e\n4a\n4b\n4c\n4d\n4e\n5a\n5b\n5c\n5d\n5e", active: true,
     }),
   );
 
   // Vorjahr als Historie (nicht aktiv) mit abgeschlossenen Modulen
   out.push(
     insert("school_years", {
-      id: sid("year-prev"), name: "Demo-Vorjahr", start_date: addDays(today, -425), end_date: addDays(today, -70), target_hours: 175, classes: "2a\n2b\n3a", active: false,
+      id: sid("year-prev"), name: "Demo-Vorjahr", start_date: addDays(today, -425), end_date: addDays(today, -70), target_hours: 175, classes: "3a\n3b\n3c\n3d\n3e\n4a\n4b\n4c\n4d\n4e\n5a\n5b\n5c\n5d\n5e", active: false,
     }),
   );
 
@@ -49,13 +49,17 @@ async function main() {
   user("teacher", "lehrer@choiceftm.local", "Thomas", "Lehrer", "TEACHER");
   user("teacher2", "k.berger@choiceftm.local", "Katharina", "Berger", "TEACHER");
   user("teacher3", "s.winkler@choiceftm.local", "Sabine", "Winkler", "TEACHER");
-  // Thomas Lehrer ist Klassenvorstand der 3a (Reiter „Meine Klasse“)
-  out.push(insert("class_heads", { class_name: "3a", teacher_id: sid("teacher") }));
+  // Thomas Lehrer ist Klassenvorstand der 4a (Reiter „Meine Klasse“)
+  out.push(insert("class_heads", { class_name: "4a", teacher_id: sid("teacher") }));
+  const CLASSES = ["4a", "3b", "3a"];
   const students: string[] = [];
   for (let i = 0; i < 20; i++) {
     const key = `student-${i}`;
     const email = i === 0 ? "schueler@choiceftm.local" : `${FIRST[i]!.toLowerCase()}.${LAST[i % 10]!.toLowerCase()}@choiceftm.local`.replace("ü", "ue");
-    user(key, email, i === 0 ? "Sam" : FIRST[i]!, i === 0 ? "Schüler" : LAST[i % 10]!, "STUDENT", ["3a", "3b", "4a"][i % 3]!);
+    user(key, email, i === 0 ? "Sam" : FIRST[i]!, i === 0 ? "Schüler" : LAST[i % 10]!, "STUDENT", CLASSES[i % 3]!);
+    // Klassenhistorie: 4a war im Vorjahr die 3a, die 3. Klassen sind neu an der Schule
+    out.push(insert("class_history", { student_id: sid(key), school_year_id: sid("year"), class_name: CLASSES[i % 3]! }));
+    if (CLASSES[i % 3] === "4a") out.push(insert("class_history", { student_id: sid(key), school_year_id: sid("year-prev"), class_name: "3a" }));
     students.push(sid(key));
   }
 
@@ -85,9 +89,9 @@ async function main() {
     { key: "eh-kurs", title: "Erste-Hilfe-Kurs (16 h)", teacher: "teacher2", category: "GESUNDHEIT", start: 98, end: 196, time: "14:00", dur: 120, max: 16, partner: "Rotes Kreuz", members: 0, biweekly: true, location: "Rotkreuz-Haus",
       description: "16-stündiger Erste-Hilfe-Kurs des Roten Kreuzes, alle zwei Wochen über das 2. Semester: Notruf, stabile Seitenlage, Wiederbelebung und Defibrillator. Mit Teilnahmebestätigung." },
     // Vorjahr: abgeschlossene Module von Sam Schüler → Zertifikate und Kurzbestätigungen
-    { key: "vj-nh-mathe", year: "year-prev", title: "Nachhilfe Mathematik", teacher: "teacher", category: "NACHHILFE", start: -411, end: -250, time: "13:10", dur: 50, max: 12, partner: null, members: 6, memberIdx: [0, 1, 4, 7, 10, 13], location: "R105",
+    { key: "vj-nh-mathe", year: "year-prev", title: "Nachhilfe Mathematik", teacher: "teacher", category: "NACHHILFE", start: -411, end: -250, time: "13:10", dur: 50, max: 12, partner: null, members: 6, memberIdx: [0, 3, 6, 9, 12, 15], location: "R105",
       description: "Gleichungen, Funktionen und Prozentrechnung im kleinen Kreis." },
-    { key: "vj-eh-kurs", year: "year-prev", title: "Erste-Hilfe-Kurs (16 h)", teacher: "teacher2", category: "GESUNDHEIT", start: -230, end: -132, time: "14:00", dur: 120, max: 16, partner: "Rotes Kreuz", members: 9, memberIdx: [0, 2, 3, 5, 6, 8, 9, 11, 12], biweekly: true, location: "Rotkreuz-Haus",
+    { key: "vj-eh-kurs", year: "year-prev", title: "Erste-Hilfe-Kurs (16 h)", teacher: "teacher2", category: "GESUNDHEIT", start: -230, end: -132, time: "14:00", dur: 120, max: 16, partner: "Rotes Kreuz", members: 7, memberIdx: [0, 3, 6, 9, 12, 15, 18], biweekly: true, location: "Rotkreuz-Haus",
       description: "16-stündiger Erste-Hilfe-Kurs des Roten Kreuzes mit Teilnahmebestätigung." },
   ];
   /** Tage bis zum nächsten Schultag (Mo–Fr): Demo-Termine liegen nie am Wochenende. */

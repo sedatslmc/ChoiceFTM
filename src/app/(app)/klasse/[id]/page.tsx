@@ -6,7 +6,8 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { canManageStudent } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { enrollmentStats, getActiveYear, headedClasses } from "@/lib/data";
+import { enrollmentStats, getActiveYear, headedClasses, studentCareer } from "@/lib/data";
+import { SchoolCareer } from "@/components/app/school-career";
 import { formatHours } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +26,7 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
   if (!student || !canManageStudent(user, student, headed)) notFound();
   const year = await getActiveYear();
   const stats = year ? await enrollmentStats(year.id, { studentId: student.id }) : [];
+  const career = await studentCareer(student);
   const present = stats.reduce((s, x) => s + x.presentMinutes, 0);
   const planned = stats.reduce((s, x) => s + x.plannedMinutes, 0);
 
@@ -52,6 +54,11 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
           </Card>
         </div>
       </div>
+      {career.length > 1 && (
+        <div className="mt-6">
+          <SchoolCareer career={career} openActive={false} />
+        </div>
+      )}
     </>
   );
 }
