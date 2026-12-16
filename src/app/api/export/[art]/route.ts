@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { AuthorizationError, getCurrentUser } from "@/lib/auth/session";
 import { csvResponse, toCsv, type CsvValue } from "@/lib/csv";
-import { enrollmentStats, getModule, listModules, studentTotals, yearFromParam } from "@/lib/data";
+import { enrollmentStats, getModule, headedClasses, listModules, studentTotals, yearFromParam } from "@/lib/data";
 import { LIGHT_LABELS } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { minutesToHours } from "@/lib/utils";
@@ -13,7 +13,8 @@ import { getNow } from "@/lib/clock";
  * CSV-Exporte (Excel-tauglich, Semikolon):
  *   module, teilnehmer, stunden, nicht-zugeteilt, erfolgreich, anwesenheit
  * Optional ?jahr=<id> (sonst aktives Schuljahr) und ?modul=<id> (teilnehmer, anwesenheit).
- * Lehrpersonen dürfen Teilnehmer und Anwesenheit ihrer eigenen Module exportieren.
+ * Lehrpersonen dürfen Teilnehmer und Anwesenheit ihrer eigenen Module exportieren,
+ * Klassenvorstände die Stunden ihrer Klasse (stunden?klasse=…).
  */
 const SCHEDULE = { ONCE: "einmalig", WEEKLY: "wöchentlich", CUSTOM: "individuell" } as Record<string, string>;
 const h = minutesToHours;
@@ -30,11 +31,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
     const mod = moduleId ? await getModule(moduleId) : undefined;
     if (moduleId && !mod) return new Response("Modul nicht gefunden", { status: 404 });
     const moduleScoped = (art === "teilnehmer" || art === "anwesenheit") && mod;
-    if (user.role !== "ADMIN" && !(moduleScoped && canManageModule(user, mod))) throw new AuthorizationError();
+    const klasse = url.searchParams.get("klasse") ?? undefined;
+    const classScoped = art === "stunden" && klasse && user.role === "TEACHER" && (await headedClasses(user.id)).includes(klasse);
+    if (user.role !== "ADMIN" && !(moduleScoped && canManageModule(user, mod)) && !classScoped) throw new AuthorizationError();
 
     const year = mod ? mod.schoolYear : await yearFromParam(url.searchParams.get("jahr") ?? undefined);
     if (!year) return new Response("Kein Schuljahr", { status: 404 });
-    const suffix = mod ? `modul-${mod.number}` : year.name;
+    const suffix = mod ? `modul-${mod.number}` : klasse ? `${year.name}-${klasse}` : year.name;
 
     let headers: string[];
     let rows: CsvValue[][];
@@ -60,7 +63,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
       }
       case "stunden":
       case "nicht-zugeteilt": {
-        const totals = await studentTotals(year);
+        const totals = (await studentTotals(year)).filter((t) => !klasse || t.className === klasse);
         const list = art === "stunden" ? totals : totals.filter((t) => t.insufficient);
         headers = ["Nachname", "Vorname", "Klasse", "E-Mail", "Module", "Gebucht (h)", "Absolviert (h)", "Offen (h)", "Quote (%)", "Ampel"];
         if (art === "nicht-zugeteilt") headers.push("Status");

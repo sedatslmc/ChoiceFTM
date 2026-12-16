@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
-import { enrollmentStats, getActiveYear } from "@/lib/data";
+import { enrollmentStats, getActiveYear, headedClasses } from "@/lib/data";
 import { parseClasses } from "@/lib/classes";
 import { formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
@@ -22,10 +22,14 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   if (!user) notFound();
   const year = await getActiveYear();
   const stats = user.role === "STUDENT" && year ? await enrollmentStats(year.id, { studentId: user.id }) : [];
+  const headOf = user.role === "TEACHER" ? await headedClasses(user.id) : [];
   const editable = { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, className: user.className, active: user.active };
   return (
     <>
-      <PageHeader title={`${user.firstName} ${user.lastName}`} description={user.email} />
+      <PageHeader
+        title={`${user.firstName} ${user.lastName}`}
+        description={`${user.email}${headOf.length ? ` · Klassenvorstand ${headOf.join(", ")} (änderbar beim Schuljahr)` : ""}`}
+      />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardContent className="pt-6 sm:pt-6">

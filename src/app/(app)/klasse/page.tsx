@@ -1,0 +1,125 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Download, GraduationCap } from "lucide-react";
+import { requireUser } from "@/lib/auth/session";
+import { getActiveYear, headedClasses, studentTotals } from "@/lib/data";
+import { LIGHT_LABELS, type Light } from "@/lib/rules";
+import { formatHours } from "@/lib/utils";
+import { LightBadge } from "@/components/app/badges";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+
+export const metadata: Metadata = { title: "Meine Klasse" };
+
+function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+  return (
+    <div className="glass rounded-2xl p-4">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="tabular mt-1 text-2xl font-semibold">{value}</p>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+/** Klassenvorstand: Stunden, Ampel und Zuteilung aller Schüler der eigenen Klasse auf einer Seite. */
+export default async function ClassPage({ searchParams }: { searchParams: Promise<{ klasse?: string }> }) {
+  const user = await requireUser("TEACHER");
+  const headed = await headedClasses(user.id);
+  if (!headed.length) redirect("/dashboard");
+  const params = await searchParams;
+  const klasse = headed.includes(params.klasse ?? "") ? params.klasse! : headed[0]!;
+  const year = await getActiveYear();
+  if (!year)
+    return (
+      <Card>
+        <EmptyState icon={GraduationCap} title={`Klasse ${klasse}`} description="Sobald die Administration ein Schuljahr anlegt, erscheint hier die Übersicht deiner Klasse." />
+      </Card>
+    );
+
+  const students = (await studentTotals(year)).filter((t) => t.className === klasse);
+  const insufficient = students.filter((t) => t.insufficient);
+  const noModule = students.filter((t) => t.modules === 0).length;
+  const avg = students.length ? students.reduce((s, t) => s + t.completedMinutes, 0) / students.length : 0;
+  const lights = (["green", "yellow", "red"] as Light[]).map((l) => ({ l, n: students.filter((t) => t.light === l).length }));
+
+  return (
+    <>
+      <PageHeader
+        title={`Klasse ${klasse}`}
+        description={`Du bist Klassenvorstand · Schuljahr ${year.name} · Stundenziel ${year.targetHours} h`}
+        actions={
+          <a href={`/api/export/stunden?klasse=${encodeURIComponent(klasse)}`} className={buttonVariants({ variant: "secondary" })}>
+            <Download /> Export (CSV)
+          </a>
+        }
+      />
+
+      {headed.length > 1 && (
+        <div className="mb-5 flex flex-wrap gap-1.5">
+          {headed.map((c) => (
+            <Link key={c} href={`/klasse?klasse=${encodeURIComponent(c)}`} className={buttonVariants({ size: "sm", variant: c === klasse ? "secondary" : "ghost" })}>
+              {c}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Stat label="Schüler" value={students.length} />
+        <Stat label="Ø absolviert" value={formatHours(Math.round(avg))} hint={`Ziel ${year.targetHours} h`} />
+        <Stat label="Zu wenig gebucht" value={insufficient.length} hint={`unter ${year.targetHours} h`} />
+        <Stat label="Ohne Modul" value={noModule} />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Schüler</CardTitle>
+          <CardDescription>
+            {lights.map(({ l, n }) => `${LIGHT_LABELS[l]}: ${n}`).join(" · ")}. Klick auf einen Namen zeigt Module und Anwesenheit; dort kannst du eintragen und ein neues Passwort setzen.
+          </CardDescription>
+        </CardHeader>
+        {students.length === 0 ? (
+          <CardContent className="text-sm text-muted-foreground">In dieser Klasse sind noch keine Schüler registriert.</CardContent>
+        ) : (
+          <Table>
+            <THead>
+              <TR>
+                <TH>Name</TH>
+                <TH className="hidden sm:table-cell">Module</TH>
+                <TH className="hidden md:table-cell">Gebucht</TH>
+                <TH>Absolviert</TH>
+                <TH className="hidden md:table-cell">Offen</TH>
+                <TH>Quote</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {students.map((t) => (
+                <TR key={t.id}>
+                  <TD>
+                    <Link href={`/klasse/${t.id}`} className="font-medium hover:text-primary">
+                      {t.lastName}, {t.firstName}
+                    </Link>
+                  </TD>
+                  <TD className="tabular hidden sm:table-cell">{t.modules === 0 ? <Badge tone="danger">kein Modul</Badge> : t.modules}</TD>
+                  <TD className="tabular hidden md:table-cell">
+                    {formatHours(t.plannedMinutes)} {t.insufficient && t.modules > 0 && <Badge tone="warning">zu wenig</Badge>}
+                  </TD>
+                  <TD className="tabular">{formatHours(t.completedMinutes)}</TD>
+                  <TD className="tabular hidden md:table-cell">{formatHours(t.openMinutes)}</TD>
+                  <TD>
+                    <LightBadge light={t.light} quota={t.quota} />
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        )}
+      </Card>
+    </>
+  );
+}

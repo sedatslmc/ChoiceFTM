@@ -1,7 +1,7 @@
 import { asc, inArray, and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getPresenter, getRealUser, isGuest, requireUser, type SessionUser } from "@/lib/auth/session";
-import { getActiveYear, liveSessions, upcomingSessions } from "@/lib/data";
+import { getActiveYear, headedClasses, liveSessions, upcomingSessions } from "@/lib/data";
 import { semester2Start } from "@/lib/rules";
 import { addDays, zonedToUtc } from "@/lib/time";
 import { AppShell } from "@/components/layout/app-shell";
@@ -12,8 +12,9 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   // Lehrpersonen sehen auf jeder Seite einen Hinweis, wenn gerade ein eigener Termin läuft.
-  const [[live], presenter, real, guest] = await Promise.all([
+  const [[live], headOf, presenter, real, guest] = await Promise.all([
     user.role === "TEACHER" ? liveSessions(user.id) : Promise.resolve([]),
+    user.role === "TEACHER" ? headedClasses(user.id) : Promise.resolve([]),
     presenterData(user),
     getRealUser(),
     isGuest(),
@@ -22,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // und nicht im Gastzugang (Zuschauer einer Präsentation sollen gleich loslegen; „?“ startet sie trotzdem).
   const tutorialRequired = !guest && real?.id === user.id && !user.tutorialDoneAt;
   return (
-    <AppShell user={user} live={live ? { title: live.title } : undefined} tutorialRequired={tutorialRequired} guest={guest}>
+    <AppShell user={user} live={live ? { title: live.title } : undefined} tutorialRequired={tutorialRequired} guest={guest} headOf={headOf}>
       {children}
       {presenter && <PresenterRail data={presenter} />}
     </AppShell>

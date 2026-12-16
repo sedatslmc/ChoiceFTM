@@ -1,5 +1,5 @@
 /**
- * Datenbank von ChoiceFTM: genau sechs Tabellen.
+ * Datenbank von ChoiceFTM: sechs Kerntabellen plus Klassenvorstände.
  *
  *   users ──< enrollments >── modules ──< sessions ──< attendances >── users
  *               (Anmeldung)                (Termine)     (Anwesenheit)
@@ -11,6 +11,7 @@
  * - sessions       Termine eines Moduls (Datum, Uhrzeit, Dauer)
  * - enrollments    Anmeldung: welcher Schüler ist in welchem Modul
  * - attendances    Anwesenheit: war ein Schüler bei einem Termin da (ja/nein)
+ * - class_heads    Klassenvorstand: welche Lehrperson führt welche Klasse
  *
  * Zeitpunkte werden als Millisekunden (UTC) gespeichert, Kalendertage als
  * Text "JJJJ-MM-TT", Dauern als ganze Minuten.
@@ -189,6 +190,24 @@ export const attendances = sqliteTable(
     recordedAt: createdAt("recorded_at"),
   },
   (t) => [primaryKey({ columns: [t.sessionId, t.studentId] }), index("attendances_student_idx").on(t.studentId)],
+);
+
+// 7. Klassenvorstände ───────────────────────────────────────────────────────
+
+/**
+ * Jede Klasse hat höchstens einen Klassenvorstand (eine Lehrperson). Er sieht die
+ * Stunden seiner Klasse, trägt ihre Schüler in Module ein und setzt ihr Passwort zurück.
+ * Eine Lehrperson kann mehrere Klassen führen.
+ */
+export const classHeads = sqliteTable(
+  "class_heads",
+  {
+    className: text("class_name").primaryKey(),
+    teacherId: text("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("class_heads_teacher_idx").on(t.teacherId)],
 );
 
 // Beziehungen (für bequeme Abfragen mit `with`) ──────────────────────────────

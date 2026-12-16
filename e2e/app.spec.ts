@@ -167,7 +167,7 @@ test.describe("Schüler", () => {
       await page.goto("/schuljahre");
       await page.getByRole("link", { name: "Demo-Schuljahr" }).first().click();
       await page.getByLabel("Höchstens gleichzeitig gebuchte Module").fill(String(n));
-      await page.getByRole("button", { name: "Speichern" }).click();
+      await page.getByRole("button", { name: "Speichern", exact: true }).click();
       await expect(page.getByText("Gespeichert.")).toBeVisible();
     };
     await setLimit(1);
@@ -274,6 +274,52 @@ test.describe("Klassen", () => {
   });
 });
 
+
+test.describe("Klassenvorstand", () => {
+  test("sieht die eigene Klasse, trägt ein und setzt ein Passwort; fremde Klassen sind gesperrt", async ({ page }) => {
+    await login(page, TEACHER);
+    await page.getByRole("link", { name: /Meine Klasse|Klasse/ }).first().click();
+    await expect(page).toHaveURL(/\/klasse/);
+    await expect(page.getByRole("heading", { name: "Klasse 3a" })).toBeVisible();
+    // Nur Schüler der 3a
+    await expect(page.getByRole("link", { name: "Schüler, Sam" })).toBeVisible();
+    const csv = await page.request.get("/api/export/stunden?klasse=3a");
+    expect(csv.status()).toBe(200);
+    expect(await csv.text()).not.toMatch(/;3b;/);
+    expect((await page.request.get("/api/export/stunden?klasse=3b")).status()).toBe(403);
+    expect((await page.request.get("/api/export/stunden")).status()).toBe(403);
+
+    await page.getByRole("link", { name: "Schüler, Sam" }).click();
+    await expect(page.getByRole("heading", { name: "Sam Schüler" })).toBeVisible();
+    await page.getByLabel("Neues Passwort").fill("ChoiceFTM-Demo1");
+    await page.getByRole("button", { name: "Passwort setzen" }).click();
+    await expect(page.getByText(/Neues Passwort für Sam gilt ab sofort/)).toBeVisible();
+    // Eintragen und wieder austragen (andere Tests erwarten Sam ohne dieses Modul)
+    const theater = await page.locator("select[name=moduleId] option", { hasText: "Schultheater" }).getAttribute("value");
+    await page.getByLabel("Modul", { exact: true }).selectOption(theater!);
+    await page.getByRole("button", { name: "Eintragen" }).click();
+    // Volles Modul: Klassenvorstand darf trotzdem, mit Hinweis
+    await expect(page.getByText(/ist in „Schultheater“ eingetragen\. Achtung/)).toBeVisible();
+    const row = page.getByRole("row", { name: /Schultheater/ });
+    await row.getByRole("button", { name: "Austragen" }).click();
+    await row.getByRole("button", { name: "Wirklich austragen?" }).click();
+    await expect(page.getByRole("row", { name: /Schultheater/ })).toHaveCount(0);
+
+    // Schüler einer anderen Klasse (3b) gibt es für den Klassenvorstand nicht
+    await page.goto("/klasse/seed-student-1");
+    await expect(page.getByText(/nicht gefunden|404/i).first()).toBeVisible();
+  });
+
+  test("Lehrperson ohne Klasse hat keinen Reiter, Administration legt Klassenvorstände fest", async ({ page }) => {
+    await login(page, "k.berger@choiceftm.local");
+    await page.goto("/klasse");
+    await expect(page).toHaveURL(/\/dashboard/);
+    await login(page, ADMIN);
+    await page.goto("/schuljahre/seed-year");
+    await expect(page.getByRole("heading", { name: "Klassenvorstände" })).toBeVisible();
+    await expect(page.getByLabel("Klassenvorstand 3a")).toHaveValue("seed-teacher");
+  });
+});
 
 test.describe("Verbesserungen Dezember", () => {
   test("Credits sind ohne Anmeldung erreichbar, Datenschutz und Impressum gibt es nicht mehr", async ({ page }) => {

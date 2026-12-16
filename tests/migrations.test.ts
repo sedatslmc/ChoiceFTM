@@ -33,5 +33,7 @@ describe("Migrationen erhalten bestehende Daten", async () => {
     expect(db.prepare("SELECT target_hours, max_parallel_modules FROM school_years").get()).toEqual({ target_hours: 175, max_parallel_modules: 4 });
     expect(db.prepare("SELECT count(*) AS n FROM enrollments").get()).toEqual({ n: 1 });
     expect(db.prepare("SELECT present FROM attendances").get()).toEqual({ present: 1 });
+    db.exec("INSERT INTO class_heads (class_name, teacher_id) VALUES ('3a', 't')");
+    expect(db.prepare("SELECT teacher_id FROM class_heads WHERE class_name = '3a'").get()).toEqual({ teacher_id: "t" });
   });
 });

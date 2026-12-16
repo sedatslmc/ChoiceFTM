@@ -21,6 +21,12 @@ export const NAVIGATION: Record<Role, NavItem[]> = {
   ],
 };
 
+/** Reiter einer Person: Klassenvorstände bekommen zusätzlich „Meine Klasse“. */
+export function navigationFor(role: Role, classHead = false): NavItem[] {
+  if (role === "TEACHER" && classHead) return [...NAVIGATION.TEACHER, { label: "Meine Klasse", href: "/klasse", short: "Klasse" }];
+  return NAVIGATION[role];
+}
+
 /** Aktiver Reiter: längster passender Pfad (Modul-Detailseiten gehören zu "Module"). */
 export function activeHref(items: NavItem[], pathname: string): string | undefined {
   const match = (href: string) => pathname === href || pathname.startsWith(href + "/");
