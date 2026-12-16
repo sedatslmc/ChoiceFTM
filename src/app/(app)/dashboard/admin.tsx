@@ -6,6 +6,10 @@ import { parseClasses } from "@/lib/classes";
 import { isLive, LIGHT_LABELS, semester2Start, semesterOf, type Light } from "@/lib/rules";
 import { formatDate, formatDayShort, formatHours, formatTimeRange } from "@/lib/utils";
 import { getNow, schoolToday } from "@/lib/clock";
+import type { SessionUser } from "@/lib/auth/session";
+import { classHeadList, countUsers, getYears, listModules, studentTotals } from "@/lib/data";
+import { LIGHT_LABELS, LIGHT_RANGES, semester2Start, semesterOf, type Light } from "@/lib/rules";
+import { formatDate, formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { YearSelect } from "@/components/app/year-select";
 import { Badge } from "@/components/ui/badge";
@@ -318,7 +322,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                 scroll={false}
                 className={buttonVariants({ size: "sm", variant: filter === l ? "secondary" : "ghost" })}
               >
-                {LIGHT_LABELS[l]} ({n})
+                {LIGHT_LABELS[l]} · {LIGHT_RANGES[l]} ({n})
               </Link>
             ))}
           </div>
@@ -353,7 +357,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                 <TH>Ø absolviert</TH>
                 <TH className="hidden md:table-cell">Ø gebucht</TH>
                 <TH className="hidden md:table-cell">Zu wenig gebucht</TH>
-                <TH className="hidden sm:table-cell">Ampel</TH>
+                <TH className="hidden sm:table-cell" title="Schüler je Ampelfarbe der Anwesenheitsquote">Anwesenheit (Ampel)</TH>
               </TR>
             </THead>
             <TBody>
@@ -409,6 +413,8 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                 <TH className="hidden md:table-cell">Gebucht</TH>
                 <TH className="hidden md:table-cell">Module</TH>
                 <TH>Quote</TH>
+                <TH className="hidden md:table-cell">Offen</TH>
+                <TH>Anwesenheit</TH>
               </TR>
             </THead>
             <TBody>

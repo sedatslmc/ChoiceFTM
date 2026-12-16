@@ -1,5 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, GRADUATE, login, STUDENT, TEACHER } from "./helpers";
+
+/** „+ Schüler eintragen“ aufklappen; bei Modulen ohne Teilnehmer ist der Bereich schon offen. */
+async function openEnrollForm(page: Page) {
+  const details = page.locator("details", { hasText: "+ Schüler eintragen" });
+  if ((await details.getAttribute("open")) === null) await page.getByText("+ Schüler eintragen").click();
+}
 
 test.describe("Anmeldung und Rollen", () => {
   test("ohne Login geht es zur Anmeldung, falsches Passwort wird abgewiesen", async ({ page }) => {
@@ -121,7 +127,7 @@ test.describe("Administrator", () => {
     await page.getByLabel("Daten").fill("10.01.2027\n17.01.2027\n2027-01-31");
     await page.getByRole("button", { name: "Modul anlegen" }).click();
     await expect(page.getByText("Modul angelegt mit 3 Terminen.")).toBeVisible();
-    await page.getByText("+ Schüler eintragen").click();
+    await openEnrollForm(page);
     // Suche nach Name: bei genau einem Treffer ist er gleich ausgewählt
     await page.getByLabel("Schüler suchen").fill("schüler sam");
     await page.getByRole("button", { name: "Eintragen", exact: true }).click();
@@ -147,7 +153,7 @@ test.describe("Lehrperson", () => {
     await expect(page.getByRole("heading", { name: "1. Anwesenheit kontrollieren" })).toBeVisible();
     await page.getByRole("button", { name: "Alle anwesend" }).first().click();
     await page.getByRole("button", { name: "Anwesenheit speichern" }).first().click();
-    await expect(page.getByText(/Anwesenheit für \d+ Teilnehmer gespeichert/)).toBeVisible();
+    await expect(page.getByText(/Anwesenheit gespeichert: \d+ von \d+ anwesend/)).toBeVisible();
     // auf anderen Seiten erinnert ein Hinweis an den laufenden Termin
     await page.goto("/module/neu");
     await expect(page.getByRole("link", { name: /läuft gerade/ })).toBeVisible();
@@ -161,7 +167,9 @@ test.describe("Lehrperson", () => {
     await page.getByRole("link", { name: "Erfassen" }).last().click();
     await page.getByRole("button", { name: "Alle anwesend" }).click();
     await page.getByRole("button", { name: "Anwesenheit speichern" }).click();
-    await expect(page.getByText(/Anwesenheit für \d+ Teilnehmer gespeichert/)).toBeVisible();
+    // nach dem Speichern geht es ohne weiteren Klick zurück zur Übersicht, die Bestätigung bleibt sichtbar
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByText(/Anwesenheit gespeichert: \d+ von \d+ anwesend/)).toBeVisible();
   });
 
   test("sieht nur eigene Module, auch als 2. Lehrperson", async ({ page }) => {
@@ -190,7 +198,7 @@ test.describe("Lehrperson", () => {
     await expect(page.getByText("12:00–14:15").first()).toBeVisible();
     await expect(page.getByText("Thomas Lehrer & Katharina Berger")).toBeVisible();
     await expect(page.getByText("Anmeldung beginnt bald")).toBeVisible();
-    await page.getByText("+ Schüler eintragen").click();
+    await openEnrollForm(page);
     await page.getByLabel("Schüler", { exact: true }).selectOption({ index: 1 });
     await page.getByRole("button", { name: "Eintragen", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Teilnehmer (1)" })).toBeVisible();
@@ -316,13 +324,13 @@ test.describe("Klassen", () => {
     await expect(page.getByRole("link", { name: "Nach Klassen" })).toBeVisible();
     await page.getByRole("row", { name: /^3b/ }).getByRole("link", { name: "3b" }).click();
     await expect(page).toHaveURL(/klasse=3b/);
-    await expect(page.getByRole("columnheader", { name: "Quote" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Anwesenheit" })).toBeVisible();
   });
 
   test("Lehrperson trägt eine ganze Klasse ein", async ({ page }) => {
     await login(page, TEACHER);
     await page.goto("/module/seed-module-nh-mathe");
-    await page.getByText("+ Schüler eintragen").click();
+    await openEnrollForm(page);
     await page.getByLabel("Klasse", { exact: true }).selectOption({ value: "3a" });
     await page.getByRole("button", { name: "Klasse eintragen" }).click();
     await expect(page.getByText(/Klasse 3a eingetragen/)).toBeVisible();
@@ -601,12 +609,12 @@ test.describe("Klassen 3. bis 5. mit Historie", () => {
     await login(page, STUDENT);
     await page.goto("/dashboard");
     await expect(page.getByText("Meine Schuljahre")).toBeVisible();
-    await expect(page.getByText("3. Klasse · 3a")).toBeVisible();
-    await expect(page.getByText("4. Klasse · 4a")).toBeVisible();
+    await expect(page.getByText(/3\. Klasse · 3a · Jahrgang \d\d/)).toBeVisible();
+    await expect(page.getByText(/4\. Klasse · 4a · Jahrgang \d\d/)).toBeVisible();
 
     await login(page, ADMIN);
     await page.goto("/benutzer/seed-student-0");
-    await expect(page.getByText("3. Klasse · 3a")).toBeVisible();
+    await expect(page.getByText(/3\. Klasse · 3a · Jahrgang/)).toBeVisible();
     await page.goto("/schuljahre/seed-year");
     await expect(page.getByRole("heading", { name: "Schuljahreswechsel" })).toBeVisible();
     await expect(page.getByText(/Alle Schüler sind für Demo-Schuljahr eingeteilt/)).toBeVisible();

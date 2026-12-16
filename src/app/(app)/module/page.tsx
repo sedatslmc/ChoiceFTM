@@ -9,6 +9,7 @@ import { getCategories, getYears, listModules, moduleSessionDays, studentClashes
 import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, type RegistrationStatus } from "@/lib/rules";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { YearSelect } from "@/components/app/year-select";
+import { FlashToast } from "@/components/app/toast";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -33,8 +34,8 @@ function Seats({ m }: { m: ModuleRow }) {
           voll
         </Badge>
       ) : m.enrolled < m.minParticipants ? (
-        <Badge tone="warning" className="ml-2" title={`Mindestens ${m.minParticipants} Teilnehmer`}>
-          min. {m.minParticipants}
+        <Badge tone="warning" className="ml-2" title={`Das Modul braucht mindestens ${m.minParticipants} angemeldete Schüler`}>
+          mind. {m.minParticipants} Schüler
         </Badge>
       ) : null}
     </span>
@@ -77,7 +78,7 @@ function StudentAction({
 export default async function ModulesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser();
   const params = await searchParams;
-  const { jahr, geloescht } = params;
+  const { jahr } = params;
   const year = await yearFromParam(jahr);
   const isStudent = user.role === "STUDENT";
   const title = user.role === "TEACHER" ? "Meine Module" : isStudent ? "Module wählen" : "Module";
@@ -156,11 +157,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
           </>
         }
       />
-      {geloescht && (
-        <Alert tone="success" className="mb-4">
-          Modul gelöscht.
-        </Alert>
-      )}
+      <FlashToast param="geloescht" message="Modul gelöscht." />
       {isStudent && (
         <Alert tone="info" className="mb-4">
           Jedes Wahlmodul dauert mindestens ein Semester. Danach kannst du neu wählen. Ziel im Schuljahr: {year.targetHours} Stunden.

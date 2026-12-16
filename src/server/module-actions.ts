@@ -443,5 +443,10 @@ export async function saveAttendanceAction(_: ActionState, formData: FormData): 
   );
   revalidatePath(`/module/${session.moduleId}`, "layout");
   revalidatePath("/dashboard");
-  return { ok: true, message: `Anwesenheit für ${rows.length} Teilnehmer gespeichert.` };
+  const present = rows.filter((r) => r.present).length;
+  const open = enrolled.size - rows.length;
+  return {
+    ok: true,
+    message: `Anwesenheit gespeichert: ${present} von ${rows.length} anwesend${open > 0 ? `, ${open} noch offen` : ""}.`,
+  };
 }

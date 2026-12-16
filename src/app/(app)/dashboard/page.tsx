@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CalendarDays } from "lucide-react";
+import { FlashToast } from "@/components/app/toast";
 import { AdminDashboard } from "./admin";
 import { StudentDashboard } from "./student";
 import { TeacherDashboard } from "./teacher";
@@ -41,4 +42,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   if (user.role === "ADMIN") return <AdminDashboard year={year} lightFilter={params.ampel} classFilter={params.klasse} />;
   if (user.role === "TEACHER") return <TeacherDashboard user={user} year={year} />;
   return <StudentDashboard user={user} year={year} />;
+  return (
+    <>
+      <FlashToast param="passwort" message="Neues Passwort gespeichert. Du bist angemeldet." />
+      {user.role === "ADMIN" ? (
+        <AdminDashboard user={user} year={year} lightFilter={params.ampel} classFilter={params.klasse} />
+      ) : user.role === "TEACHER" ? (
+        <TeacherDashboard user={user} year={year} />
+      ) : (
+        <StudentDashboard user={user} year={year} />
+      )}
+    </>
+  );
 }

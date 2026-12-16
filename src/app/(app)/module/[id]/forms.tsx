@@ -1,17 +1,21 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { addSessionAction, staffEnrollAction } from "@/server/module-actions";
 import { FormMessage } from "@/components/app/form-message";
+import { toast } from "@/components/app/toast";
 import { Field, Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 export function AddSessionForm({ moduleId, defaultFrom, defaultTo }: { moduleId: string; defaultFrom: string; defaultTo: string }) {
   const [state, action] = useActionState(addSessionAction, {});
   const e = state.errors ?? {};
+  useEffect(() => {
+    if (state.ok && state.message) toast(state.message);
+  }, [state]);
   return (
     <form action={action} className="space-y-3">
-      <FormMessage state={state} />
+      {!state.ok && <FormMessage state={state} />}
       <input type="hidden" name="moduleId" value={moduleId} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_8rem_8rem_auto] sm:items-end">
         <Field label="Datum" htmlFor="day" error={e.day} className="col-span-2 sm:col-span-1">

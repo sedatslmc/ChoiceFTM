@@ -327,7 +327,7 @@ test.describe.serial("Simulation Schuljahr", () => {
         await page.getByLabel("Bis", { exact: true }).fill(m.to);
         if (m.dates) await page.getByLabel("Daten").fill(m.dates.map((d) => day(d).split("-").reverse().join(".")).join("\n"));
         await page.getByRole("button", { name: "Modul anlegen" }).click();
-        if (!(await page.waitForURL(/\/module\/[0-9a-f-]{36}\?angelegt=1/, { timeout: 20_000 }).then(() => true, () => false))) {
+        if (!(await page.waitForURL(/\/module\/[0-9a-f-]{36}(\?angelegt=1)?$/, { timeout: 20_000 }).then(() => true, () => false))) {
           // Unter Last übernimmt der lokale Server/Next die Weiterleitung gelegentlich nicht (auch auf main):
           // Modul ist gespeichert, nur die Seite wechselt nicht. Dann direkt öffnen.
           const row = db().prepare("SELECT id FROM modules WHERE title = ?").get(m.title) as { id: string } | undefined;
@@ -499,7 +499,7 @@ test.describe.serial("Simulation Schuljahr", () => {
           const n = await groups.count();
           for (let k = 0; k < n; k++) if (rand() < 0.12) await groups.nth(k).getByText("Abwesend").click();
           await page.getByRole("button", { name: "Anwesenheit speichern" }).click();
-          await expect(page.getByText(`Anwesenheit für ${n} Teilnehmer gespeichert.`)).toBeVisible();
+          await expect(page.getByText(new RegExp(`Anwesenheit gespeichert: \\d+ von ${n} anwesend`))).toBeVisible();
         }
       }
       await ctx.close();

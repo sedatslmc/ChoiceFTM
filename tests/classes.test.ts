@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classListError, gradeOf, nextClass, parseClasses, serializeClasses, standardClasses } from "@/lib/classes";
+import { classLabel, classListError, cohortOf, gradeOf, nextClass, parseClasses, serializeClasses, standardClasses } from "@/lib/classes";
 
 describe("Klassenliste", () => {
   it("trennt nach Zeile, Komma und Strichpunkt, ohne Doppelte, sortiert", () => {
@@ -30,5 +30,16 @@ describe("Jahrgänge 3 bis 5", () => {
     expect(classListError(standardClasses("WF"))).toBeNull();
     expect(classListError(["1aWF", "3aWF"])).toMatch(/1aWF/);
     expect(classListError(["3a", "3b", "3c", "3d", "3e", "3f"])).toMatch(/höchstens 5/);
+  });
+});
+
+describe("Jahrgang", () => {
+  it("bleibt beim Aufsteigen gleich", () => {
+    expect(cohortOf("3aWF", "2027-07-09")).toBe("27");
+    expect(cohortOf("4aWF", "2028-07-07")).toBe("27");
+    expect(cohortOf("5aWF", "2029-07-06")).toBe("27");
+    expect(cohortOf("4bWF", "2027-07-09")).toBe("26");
+    expect(cohortOf("WF", "2027-07-09")).toBeNull();
+    expect(classLabel("4aWF", "27")).toBe("4aWF · Jahrgang 27");
   });
 });

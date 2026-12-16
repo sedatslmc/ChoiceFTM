@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
-import { gradeOf, parseClasses } from "@/lib/classes";
+import { cohortOf, gradeOf, parseClasses } from "@/lib/classes";
 import { classHeadList, promotionPlan } from "@/lib/data";
 import { promoteClassesAction } from "@/server/admin-actions";
 import { ActionButton } from "@/components/app/action-button";
@@ -57,13 +57,15 @@ export default async function YearPage({
         <CardHeader>
           <CardTitle>Klassen</CardTitle>
           <CardDescription>
-            3. bis 5. Jahrgang mit je bis zu 5 Klassen. Jede Klasse wird pro Schuljahr gespeichert, so bleibt die ganze Schulzeit nachvollziehbar.
+            3. bis 5. Klasse mit je bis zu 5 Klassen. Jede Klasse wird mit ihrem Jahrgang gespeichert: Die 3aWF Jahrgang {cohortOf("3a", year.endDate)} ist im nächsten Schuljahr die 4aWF Jahrgang {cohortOf("3a", year.endDate)}, mit denselben Schülern und demselben Klassenvorstand.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-1 text-sm">
           {perGrade.map(({ grade, list }) => (
             <p key={grade}>
-              <span className="inline-block w-24 text-muted-foreground">{grade}. Jahrgang</span>
+              <span className="inline-block w-40 whitespace-nowrap text-muted-foreground">
+                {grade}. Klassen{list.length > 0 && ` · Jg. ${cohortOf(list[0], year.endDate)}`}
+              </span>
               {list.length ? list.join(", ") : <span className="text-muted-foreground">keine Klassen</span>}
               <span className="ml-2 text-xs text-muted-foreground">({list.length} von 5)</span>
             </p>
@@ -75,7 +77,7 @@ export default async function YearPage({
           <CardHeader>
             <CardTitle>Schuljahreswechsel</CardTitle>
             <CardDescription>
-              Übernimmt die Schüler aus {plan.previousYear.name}: Die 3. Klassen werden zu 4. Klassen, die 4. zu 5. Klassen (z. B. 3aWF → 4aWF).
+              Übernimmt die Schüler aus {plan.previousYear.name}: Die 3. Klassen werden zu 4. Klassen, die 4. zu 5. Klassen (z. B. 3aWF → 4aWF, Jahrgang bleibt gleich). Klassenvorstände wandern mit ihrer Klasse mit; die neuen 3. Klassen bekommen unten einen neuen.
               Nach der 5. Klasse wird das Konto deaktiviert; Stunden, Module und Zertifikate aller Jahre bleiben gespeichert. Wiederholer danach unter
               Personen von Hand umstellen. Neue 3. Klassen registrieren sich selbst.
             </CardDescription>

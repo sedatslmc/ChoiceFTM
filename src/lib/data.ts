@@ -11,6 +11,9 @@ import {
 import { gradeOf, LAST_GRADE, parseClasses } from "./classes";
 import type { Category, CategoryOption } from "./categories";
 import { addDays, utcToZoned, zonedToUtc } from "./time";
+import { cohortOf, gradeOf, LAST_GRADE, parseClasses } from "./classes";
+import type { Category } from "./categories";
+import { utcToZoned } from "./time";
 import { attendanceVisible, getNow } from "./clock";
 
 /**
@@ -408,20 +411,26 @@ export async function recordClasses(entries: { studentId: string; className: str
   const rows = entries.filter((e): e is { studentId: string; className: string } => Boolean(e.className));
   if (!year || !rows.length) return;
   const db = await getDb();
-  // D1: höchstens 100 Parameter pro Anweisung → Pakete zu 30 Zeilen
-  for (let i = 0; i < rows.length; i += 30)
+  // D1: höchstens 100 Parameter pro Anweisung → Pakete zu 20 Zeilen (4 Werte je Zeile)
+  for (let i = 0; i < rows.length; i += 20)
     await db
       .insert(schema.classHistory)
-      .values(rows.slice(i, i + 30).map((r) => ({ studentId: r.studentId, schoolYearId: year.id, className: r.className })))
+      .values(
+        rows
+          .slice(i, i + 20)
+          .map((r) => ({ studentId: r.studentId, schoolYearId: year.id, className: r.className, cohort: cohortOf(r.className, year.endDate) })),
+      )
       .onConflictDoUpdate({
         target: [schema.classHistory.studentId, schema.classHistory.schoolYearId],
-        set: { className: sql`excluded.class_name` },
+        set: { className: sql`excluded.class_name`, cohort: sql`excluded.cohort` },
       });
 }
 
 export type CareerYear = {
   year: SchoolYear;
   className: string | null;
+  /** Jahrgang, z. B. "27" */
+  cohort: string | null;
   modules: EnrollmentStats[];
   plannedMinutes: number;
   presentMinutes: number;
@@ -438,13 +447,16 @@ export async function studentCareer(student: { id: string; className: string | n
     enrollmentStats(null, { studentId: student.id }),
   ]);
   const classByYear = new Map(classRows.map((r) => [r.schoolYearId, r.className]));
+  const cohortByYear = new Map(classRows.map((r) => [r.schoolYearId, r.cohort]));
   return [...years]
     .reverse()
     .map((year) => {
       const modules = stats.filter((s) => s.schoolYearId === year.id);
+      const className = classByYear.get(year.id) ?? (year.active ? student.className : null);
       return {
         year,
-        className: classByYear.get(year.id) ?? (year.active ? student.className : null),
+        className,
+        cohort: cohortByYear.get(year.id) ?? cohortOf(className, year.endDate),
         modules,
         plannedMinutes: modules.reduce((n, s) => n + s.plannedMinutes, 0),
         presentMinutes: modules.reduce((n, s) => n + s.presentMinutes, 0),

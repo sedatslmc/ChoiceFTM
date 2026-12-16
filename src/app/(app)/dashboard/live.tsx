@@ -80,7 +80,7 @@ export async function LivePanel({ session, yearId }: { session: LiveSession; yea
             </dl>
             {participants.length > 0 && (
               <div>
-                <p className="mb-2 text-xs text-muted-foreground">Bisherige Quote je Teilnehmer</p>
+                <p className="mb-2 text-xs text-muted-foreground">Bisherige Anwesenheitsquote je Teilnehmer</p>
                 <ul className="max-h-72 space-y-1.5 overflow-y-auto">
                   {participants.map((p) => {
                     const st = statsBy.get(p.id);

@@ -47,5 +47,7 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0011_kategorien.sql",
     "sql": "CREATE TABLE `categories` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`label` text NOT NULL,\n\t`sort` integer DEFAULT 0 NOT NULL,\n\t`highlight` integer DEFAULT false NOT NULL\n);\n--> statement-breakpoint\nINSERT OR IGNORE INTO `categories` (`key`, `label`, `sort`, `highlight`) VALUES\n\t('NACHHILFE', 'Nachhilfe', 1, 1),\n\t('GESUNDHEIT', 'Erste Hilfe & Gesundheit', 2, 0),\n\t('SPORT', 'Sport', 3, 0),\n\t('KREATIV', 'Kunst, Musik & Theater', 4, 0),\n\t('TECHNIK', 'Technik & Informatik', 5, 0),\n\t('SPRACHEN', 'Sprachen', 6, 0),\n\t('SONSTIGES', 'Sonstiges', 7, 0);\n"
+    "name": "0010_jahrgang.sql",
+    "sql": "ALTER TABLE `class_history` ADD `cohort` text;--> statement-breakpoint\nALTER TABLE `school_years` ADD `promoted_at` integer;--> statement-breakpoint\nUPDATE `class_history` SET `cohort` = (\n  SELECT printf('%02d', (CAST(substr(y.`end_date`, 1, 4) AS INTEGER) - (CAST(substr(`class_history`.`class_name`, 1, 1) AS INTEGER) - 3)) % 100)\n  FROM `school_years` y WHERE y.`id` = `class_history`.`school_year_id`\n) WHERE substr(`class_name`, 1, 1) BETWEEN '0' AND '9';\n"
   }
 ];

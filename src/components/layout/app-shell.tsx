@@ -10,6 +10,7 @@ import { activeHref, navigationFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
+import { Toaster } from "@/components/app/toast";
 import { Logo } from "./logo";
 import { SiteFooter } from "./site-footer";
 import { ThemeToggle } from "./theme-toggle";
@@ -202,6 +203,7 @@ export function AppShell({
         <SiteFooter className="mt-12 border-t border-foreground/[0.06] pt-5" />
       </main>
       <BottomBar role={user.role} classHead={classHead} />
+      <Toaster />
       <Tutorial role={user.role} firstName={user.firstName} lastName={user.lastName} required={tutorialRequired} />
     </div>
   );

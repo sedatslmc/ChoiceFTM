@@ -1,10 +1,11 @@
+import { cohortOf } from "@/lib/classes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Download, GraduationCap } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { getActiveYear, headedClasses, studentTotals } from "@/lib/data";
-import { LIGHT_LABELS, type Light } from "@/lib/rules";
+import { LIGHT_LABELS, LIGHT_RANGES, type Light } from "@/lib/rules";
 import { formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { Badge } from "@/components/ui/badge";
@@ -51,7 +52,7 @@ export default async function ClassPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader
         title={`Klasse ${klasse}`}
-        description={`Du bist Klassenvorstand · Schuljahr ${year.name} · Stundenziel ${year.targetHours} h`}
+        description={`Jahrgang ${cohortOf(klasse, year.endDate) ?? "–"} · Du bist Klassenvorstand · Schuljahr ${year.name} · Stundenziel ${year.targetHours} h`}
         actions={
           <a href={`/api/export/stunden?klasse=${encodeURIComponent(klasse)}`} className={buttonVariants({ variant: "secondary" })}>
             <Download /> Export (CSV)
@@ -80,7 +81,7 @@ export default async function ClassPage({ searchParams }: { searchParams: Promis
         <CardHeader>
           <CardTitle>Schüler</CardTitle>
           <CardDescription>
-            {lights.map(({ l, n }) => `${LIGHT_LABELS[l]}: ${n}`).join(" · ")}. Klick auf einen Namen zeigt Module und Anwesenheit; dort kannst du eintragen und ein neues Passwort setzen.
+            {lights.map(({ l, n }) => `${LIGHT_LABELS[l]} (${LIGHT_RANGES[l]}): ${n}`).join(" · ")}. Klick auf einen Namen zeigt Module und Anwesenheit; dort kannst du eintragen und ein neues Passwort setzen.
           </CardDescription>
         </CardHeader>
         {students.length === 0 ? (
@@ -94,7 +95,7 @@ export default async function ClassPage({ searchParams }: { searchParams: Promis
                 <TH className="hidden md:table-cell">Gebucht</TH>
                 <TH>Absolviert</TH>
                 <TH className="hidden md:table-cell">Offen</TH>
-                <TH>Quote</TH>
+                <TH>Anwesenheit</TH>
               </TR>
             </THead>
             <TBody>

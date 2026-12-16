@@ -10,12 +10,17 @@ import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
 import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
+import { CATEGORY_LABELS } from "@/lib/categories";
+import { enrollmentStats, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
+import { canEnroll, canWithdraw, LIGHT_LEGEND, registrationStatus, semesterOf } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
 import { deleteSessionAction, staffUnenrollAction } from "@/server/module-actions";
 import { ActionButton } from "@/components/app/action-button";
+import { FlashToast } from "@/components/app/toast";
 import { LightBadge, RegistrationBadge } from "@/components/app/badges";
 import { Alert } from "@/components/ui/alert";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,7 +70,7 @@ export default async function ModulePage({
   const plannedMinutes = sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
   const now = await getNow();
   const today = utcToZoned(new Date(now)).day;
-  const { angelegt, gespeichert } = await searchParams;
+  const { angelegt } = await searchParams;
 
   const otherStudents = manage
     ? await (await getDb())
@@ -139,11 +144,8 @@ export default async function ModulePage({
           </>
         }
       />
-      {(angelegt || gespeichert) && (
-        <Alert tone="success" className="mb-6">
-          {angelegt ? `Modul angelegt mit ${sessions.length} Terminen.` : "Gespeichert."}
-        </Alert>
-      )}
+      <FlashToast param="angelegt" message={`Modul angelegt mit ${sessions.length} Terminen.`} />
+      <FlashToast param="gespeichert" message="Änderungen gespeichert." />
       {clash && canEnroll(mod, today, now) && (
         <Alert tone="warning" className="mb-6">
           Die Termine überschneiden sich mit deinem Modul „{clash.otherTitle}“ (z. B. {formatDayShort(new Date(clash.startsAt))}). Deshalb
@@ -222,8 +224,12 @@ export default async function ModulePage({
                           <TD className="text-right">
                             <span className="inline-flex gap-1">
                               {reached && participants.length > 0 && (
-                                <Link href={`/module/${mod.id}/termin/${s.id}`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
-                                  <ClipboardCheck /> Erfassen
+                                <Link
+                                  href={`/module/${mod.id}/termin/${s.id}`}
+                                  className={buttonVariants({ size: "sm", variant: s.recorded >= participants.length ? "ghost" : "secondary" })}
+                                >
+                                  {s.recorded >= participants.length ? <Pencil /> : <ClipboardCheck />}
+                                  {s.recorded >= participants.length ? "Ändern" : "Erfassen"}
                                 </Link>
                               )}
                               {s.recorded === 0 && (
@@ -266,7 +272,7 @@ export default async function ModulePage({
             <Card>
               <CardHeader>
                 <CardTitle>Teilnehmer ({participants.length})</CardTitle>
-                <CardDescription>Quote = besuchte ÷ stattgefundene Stunden. Grün ab 80 %, gelb ab 60 %, rot darunter.</CardDescription>
+                <CardDescription>{LIGHT_LEGEND}</CardDescription>
               </CardHeader>
               {participants.length === 0 ? (
                 <CardContent className="text-sm text-muted-foreground">Noch keine Anmeldungen.</CardContent>
@@ -277,7 +283,7 @@ export default async function ModulePage({
                       <TH>Name</TH>
                       <TH className="hidden sm:table-cell">Klasse</TH>
                       <TH>Besucht</TH>
-                      <TH>Quote</TH>
+                      <TH>Anwesenheit</TH>
                       <TH />
                     </TR>
                   </THead>
@@ -331,7 +337,8 @@ export default async function ModulePage({
                 </Table>
               )}
               {manage && (
-                <details className="border-t">
+                // Neues Modul ohne Teilnehmer: Eintragen gleich offen, das ist der nächste Schritt
+                <Disclosure className="border-t" defaultOpen={participants.length === 0 || Boolean(angelegt)}>
                   <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-primary hover:bg-foreground/[0.04] sm:px-6 [&::-webkit-details-marker]:hidden">
                     + Schüler eintragen
                   </summary>
@@ -343,7 +350,7 @@ export default async function ModulePage({
                     classes={classOptions}
                   />
                   </div>
-                </details>
+                </Disclosure>
               )}
             </Card>
           )}
@@ -358,7 +365,7 @@ export default async function ModulePage({
               <CardContent className="space-y-3 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Anwesenheitsquote</span>
-                  <LightBadge light={myStats.light} quota={myStats.quota} />
+                  <LightBadge light={myStats.light} quota={myStats.quota} short />
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Besucht</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import type { Module, Schedule } from "@/db/schema";
 import { categoryLabel, type CategoryOption } from "@/lib/categories";
 import { createModuleAction, updateModuleAction } from "@/server/module-actions";
@@ -8,6 +9,7 @@ import { FormMessage } from "@/components/app/form-message";
 import { utcToZoned } from "@/lib/time";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { buttonVariants } from "@/components/ui/button";
 
 function toLocalInput(ms: number | null | undefined): string {
   if (ms == null) return "";
@@ -110,18 +112,33 @@ export function ModuleForm({
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold">Zeitraum und Teilnehmer</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Beginn" htmlFor="startDate" error={e.startDate}>
+        <h2 className="text-sm font-semibold">Zeitraum</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Beginn" htmlFor="startDate" error={e.startDate} hint="Datum des ersten Termins">
             <Input id="startDate" name="startDate" type="date" defaultValue={val("startDate", module?.startDate)} required />
           </Field>
-          <Field label="Ende" htmlFor="endDate" error={e.endDate}>
+          <Field label="Ende" htmlFor="endDate" error={e.endDate} hint="Spätestens an diesem Tag ist der letzte Termin">
             <Input id="endDate" name="endDate" type="date" defaultValue={val("endDate", module?.endDate)} required />
           </Field>
-          <Field label="Mindestens" htmlFor="minParticipants" error={e.minParticipants}>
+          <Field label="Rhythmus" htmlFor="schedule" error={e.schedule} hint="Wie oft das Modul stattfindet">
+            <Select id="schedule" name="schedule" value={schedule} onChange={(ev) => setSchedule(ev.target.value as Schedule)}>
+              {(Object.keys(SCHEDULE_LABELS) as Schedule[]).map((s) => (
+                <option key={s} value={s}>
+                  {SCHEDULE_LABELS[s]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-sm font-semibold">Anzahl Schüler</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Mindestanzahl Schüler" htmlFor="minParticipants" error={e.minParticipants} hint="So viele Anmeldungen braucht das Modul.">
             <Input id="minParticipants" name="minParticipants" type="number" min={1} defaultValue={val("minParticipants", module?.minParticipants ?? 6)} />
           </Field>
-          <Field label="Höchstens" htmlFor="maxParticipants" error={e.maxParticipants}>
+          <Field label="Höchstanzahl Schüler" htmlFor="maxParticipants" error={e.maxParticipants} hint="Danach ist das Modul voll.">
             <Input id="maxParticipants" name="maxParticipants" type="number" min={1} defaultValue={val("maxParticipants", module?.maxParticipants ?? 36)} />
           </Field>
           <Field label="Kosten in € (optional)" htmlFor="cost" error={e.cost}>
@@ -131,15 +148,6 @@ export function ModuleForm({
               inputMode="decimal"
               defaultValue={val("cost", module?.costCents != null ? (module.costCents / 100).toFixed(2).replace(".", ",") : "")}
             />
-          </Field>
-          <Field label="Rhythmus" htmlFor="schedule" error={e.schedule}>
-            <Select id="schedule" name="schedule" value={schedule} onChange={(ev) => setSchedule(ev.target.value as Schedule)}>
-              {(Object.keys(SCHEDULE_LABELS) as Schedule[]).map((s) => (
-                <option key={s} value={s}>
-                  {SCHEDULE_LABELS[s]}
-                </option>
-              ))}
-            </Select>
           </Field>
         </div>
       </section>
@@ -170,10 +178,10 @@ export function ModuleForm({
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Von" htmlFor="time" error={e.time}>
+            <Field label="Von" htmlFor="time" error={e.time} hint="Uhrzeit Beginn">
               <Input id="time" name="time" type="time" step={300} defaultValue={val("time", "14:00")} required />
             </Field>
-            <Field label="Bis" htmlFor="endTime" error={e.endTime}>
+            <Field label="Bis" htmlFor="endTime" error={e.endTime} hint="Uhrzeit Ende">
               <Input id="endTime" name="endTime" type="time" step={300} defaultValue={val("endTime", "15:30")} required />
             </Field>
           </div>
@@ -185,7 +193,12 @@ export function ModuleForm({
         </section>
       )}
 
-      <SubmitButton pendingText="Speichern …">{module ? "Speichern" : "Modul anlegen"}</SubmitButton>
+      <div className="flex flex-wrap gap-2">
+        <SubmitButton pendingText="Speichern …">{module ? "Speichern" : "Modul anlegen"}</SubmitButton>
+        <Link href={module ? `/module/${module.id}` : "/dashboard"} className={buttonVariants({ variant: "ghost" })}>
+          Abbrechen
+        </Link>
+      </div>
     </form>
   );
 }

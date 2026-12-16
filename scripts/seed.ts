@@ -9,6 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hashPassword } from "../src/lib/auth/password";
 import { planSessions } from "../src/lib/rules";
+import { cohortOf } from "../src/lib/classes";
 import { addDays, utcToZoned } from "../src/lib/time";
 
 export const DEMO_PASSWORD = "ChoiceFTM-Demo1";
@@ -58,8 +59,10 @@ async function main() {
     const email = i === 0 ? "schueler@choiceftm.local" : `${FIRST[i]!.toLowerCase()}.${LAST[i % 10]!.toLowerCase()}@choiceftm.local`.replace("ü", "ue");
     user(key, email, i === 0 ? "Sam" : FIRST[i]!, i === 0 ? "Schüler" : LAST[i % 10]!, "STUDENT", CLASSES[i % 3]!);
     // Klassenhistorie: 4a war im Vorjahr die 3a, die 3. Klassen sind neu an der Schule
-    out.push(insert("class_history", { student_id: sid(key), school_year_id: sid("year"), class_name: CLASSES[i % 3]! }));
-    if (CLASSES[i % 3] === "4a") out.push(insert("class_history", { student_id: sid(key), school_year_id: sid("year-prev"), class_name: "3a" }));
+    // Jahrgang bleibt beim Aufsteigen gleich (3a im Vorjahr und 4a heute: derselbe Jahrgang)
+    const cohort = cohortOf(CLASSES[i % 3], addDays(today, 240));
+    out.push(insert("class_history", { student_id: sid(key), school_year_id: sid("year"), class_name: CLASSES[i % 3]!, cohort }));
+    if (CLASSES[i % 3] === "4a") out.push(insert("class_history", { student_id: sid(key), school_year_id: sid("year-prev"), class_name: "3a", cohort }));
     students.push(sid(key));
   }
 

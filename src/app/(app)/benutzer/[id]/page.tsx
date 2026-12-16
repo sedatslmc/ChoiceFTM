@@ -67,6 +67,36 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                       <TH>Modul</TH>
                       <TH>Plätze</TH>
                       <TH className="hidden sm:table-cell">Umfang</TH>
+        {user.role === "STUDENT" && year && (
+          <Card className="h-fit">
+            <CardHeader>
+              <CardTitle>Module {year.name}</CardTitle>
+            </CardHeader>
+            {stats.length === 0 ? (
+              <CardContent className="text-sm text-muted-foreground">Noch keinem Modul zugeteilt.</CardContent>
+            ) : (
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Modul</TH>
+                    <TH>Besucht</TH>
+                    <TH>Anwesenheit</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {stats.map((s) => (
+                    <TR key={s.moduleId}>
+                      <TD>
+                        <Link href={`/module/${s.moduleId}`} className="font-medium hover:text-primary">
+                          {s.title}
+                        </Link>
+                      </TD>
+                      <TD className="tabular">
+                        {formatHours(s.presentMinutes)} / {formatHours(s.plannedMinutes)}
+                      </TD>
+                      <TD>
+                        <LightBadge light={s.light} quota={s.quota} />
+                      </TD>
                     </TR>
                   </THead>
                   <TBody>
