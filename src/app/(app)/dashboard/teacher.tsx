@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ClipboardCheck, Plus } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
+import { ModuleIconTile } from "@/components/app/icon-tile";
 import { listModules, liveSessions, openAttendanceChecks, upcomingSessions } from "@/lib/data";
 import { AutoRefresh } from "@/components/app/auto-refresh";
 import { LivePanel } from "./live";
@@ -49,10 +50,13 @@ export async function TeacherDashboard({ user, year }: { user: SessionUser; year
             {checks.slice(0, 8).map((c) => (
               <li key={c.id}>
                 <Link href={`/module/${c.moduleId}/termin/${c.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-foreground/[0.04] sm:px-6">
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{c.title}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDayShort(c.startsAt)}, {formatTime(c.startsAt)}
+                  <span className="flex min-w-0 items-center gap-3">
+                    <ModuleIconTile m={c} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{c.title}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {formatDayShort(c.startsAt)}, {formatTime(c.startsAt)}
+                      </span>
                     </span>
                   </span>
                   <span className={buttonVariants({ size: "sm", variant: "secondary" })}>
@@ -77,10 +81,13 @@ export async function TeacherDashboard({ user, year }: { user: SessionUser; year
               {modules.map((m) => (
                 <li key={m.id}>
                   <Link href={`/module/${m.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-foreground/[0.04] sm:px-6">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{m.title}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {m.nextSession ? `Nächster Termin ${formatDayShort(m.nextSession)}` : "Keine weiteren Termine"}
+                    <span className="flex min-w-0 items-center gap-3">
+                      <ModuleIconTile m={m} size="md" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{m.title}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {m.nextSession ? `Nächster Termin ${formatDayShort(m.nextSession)}` : "Keine weiteren Termine"}
+                        </span>
                       </span>
                     </span>
                     <span className="tabular shrink-0 text-sm text-muted-foreground">

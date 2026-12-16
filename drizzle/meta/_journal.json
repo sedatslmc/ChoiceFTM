@@ -85,6 +85,13 @@
       "when": 1797411679825,
       "tag": "0011_kategorien",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797425175305,
+      "tag": "0012_icons",
+      "breakpoints": true
     }
   ]
 }

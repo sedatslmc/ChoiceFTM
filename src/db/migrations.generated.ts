@@ -51,5 +51,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0011_kategorien.sql",
     "sql": "CREATE TABLE `categories` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`label` text NOT NULL,\n\t`sort` integer DEFAULT 0 NOT NULL,\n\t`highlight` integer DEFAULT false NOT NULL\n);\n--> statement-breakpoint\nINSERT OR IGNORE INTO `categories` (`key`, `label`, `sort`, `highlight`) VALUES\n\t('NACHHILFE', 'Nachhilfe', 1, 1),\n\t('GESUNDHEIT', 'Erste Hilfe & Gesundheit', 2, 0),\n\t('SPORT', 'Sport', 3, 0),\n\t('KREATIV', 'Kunst, Musik & Theater', 4, 0),\n\t('TECHNIK', 'Technik & Informatik', 5, 0),\n\t('SPRACHEN', 'Sprachen', 6, 0),\n\t('SONSTIGES', 'Sonstiges', 7, 0);\n"
+  },
+  {
+    "name": "0012_icons.sql",
+    "sql": "ALTER TABLE `categories` ADD `icon` text DEFAULT 'sparkles' NOT NULL;--> statement-breakpoint\nALTER TABLE `categories` ADD `color` text DEFAULT 'slate' NOT NULL;--> statement-breakpoint\nALTER TABLE `modules` ADD `icon` text;--> statement-breakpoint\nUPDATE `categories` SET `icon` = 'graduation-cap', `color` = 'blue' WHERE `key` = 'NACHHILFE';--> statement-breakpoint\nUPDATE `categories` SET `icon` = 'heart-pulse', `color` = 'red' WHERE `key` = 'GESUNDHEIT';--> statement-breakpoint\nUPDATE `categories` SET `icon` = 'dumbbell', `color` = 'orange' WHERE `key` = 'SPORT';--> statement-breakpoint\nUPDATE `categories` SET `icon` = 'palette', `color` = 'pink' WHERE `key` = 'KREATIV';--> statement-breakpoint\nUPDATE `categories` SET `icon` = 'cpu', `color` = 'violet' WHERE `key` = 'TECHNIK';--> statement-breakpoint\nUPDATE `categories` SET `icon` = 'languages', `color` = 'teal' WHERE `key` = 'SPRACHEN';\n"
   }
 ];

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { assertUser } from "@/lib/auth/session";
 import { categoryKey } from "@/lib/categories";
+import { COLOR_NAMES, FALLBACK_COLOR, FALLBACK_ICON, isIconName } from "@/lib/icons";
 import { formValues, type ActionState } from "@/lib/validation/common";
 
 /**
@@ -20,6 +21,16 @@ async function all() {
 
 function labelTaken(list: { key: string; label: string }[], label: string, except?: string) {
   return list.some((c) => c.key !== except && c.label.toLocaleLowerCase("de") === label.toLocaleLowerCase("de"));
+}
+
+/** Icon und Farbe aus dem Formular (unbekannte Werte → Standard). */
+function look(formData: FormData) {
+  const icon = String(formData.get("icon") ?? "");
+  const color = String(formData.get("color") ?? "");
+  return {
+    icon: isIconName(icon) ? icon : FALLBACK_ICON,
+    color: (COLOR_NAMES as string[]).includes(color) ? color : FALLBACK_COLOR,
+  };
 }
 
 function done() {
@@ -38,6 +49,7 @@ export async function addCategoryAction(_: ActionState, formData: FormData): Pro
     label: parsed.data,
     sort,
     highlight: formData.get("highlight") === "on",
+    ...look(formData),
   });
   done();
   return { ok: true, message: `Kategorie „${parsed.data}“ angelegt.` };
@@ -53,7 +65,7 @@ export async function saveCategoryAction(_: ActionState, formData: FormData): Pr
   if (labelTaken(list, parsed.data, key)) return { errors: { label: "Diese Kategorie gibt es schon." }, values: formValues(formData) };
   await (await getDb())
     .update(schema.categories)
-    .set({ label: parsed.data, highlight: formData.get("highlight") === "on" })
+    .set({ label: parsed.data, highlight: formData.get("highlight") === "on", ...look(formData) })
     .where(eq(schema.categories.key, key));
   done();
   return { ok: true, message: "Gespeichert." };

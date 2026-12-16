@@ -121,6 +121,8 @@ export const modules = sqliteTable(
     title: text("title").notNull(),
     /** Kategorie (Schlüssel aus `categories`), z. B. "NACHHILFE" */
     category: text("category").notNull().default("SONSTIGES"),
+    /** Eigenes Icon (Name aus src/lib/icons.tsx); leer = automatisch passend zum Titel bzw. Icon der Kategorie */
+    icon: text("icon"),
     description: text("description").notNull().default(""),
     /** Externer Partner, z. B. "Rotes Kreuz" (leer = schulintern) */
     partner: text("partner"),
@@ -247,6 +249,9 @@ export const categories = sqliteTable("categories", {
   sort: integer("sort").notNull().default(0),
   /** Hervorgehoben (blaues Etikett), z. B. Nachhilfe */
   highlight: integer("highlight", { mode: "boolean" }).notNull().default(false),
+  /** Icon (Name aus src/lib/icons.tsx) und Farbe; Module übernehmen die Farbe */
+  icon: text("icon").notNull().default("sparkles"),
+  color: text("color").notNull().default("slate"),
 });
 
 // Beziehungen (für bequeme Abfragen mit `with`) ──────────────────────────────

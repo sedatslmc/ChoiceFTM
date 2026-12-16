@@ -13,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { SessionList } from "./shared";
+import { ModuleIconTile } from "@/components/app/icon-tile";
 import { getNow } from "@/lib/clock";
 import { utcToZoned } from "@/lib/time";
 
@@ -86,10 +87,13 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
             <ul className="divide-y border-t">
               {stats.map((s) => (
                 <li key={s.moduleId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6">
-                  <Link href={`/module/${s.moduleId}`} className="min-w-0 hover:text-primary">
-                    <span className="block truncate text-sm font-medium">{s.title}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {semesterOf(s.startDate, year)}. Semester · {formatHours(s.presentMinutes)} besucht von {formatHours(s.plannedMinutes)}
+                  <Link href={`/module/${s.moduleId}`} className="flex min-w-0 items-center gap-3 hover:text-primary">
+                    <ModuleIconTile m={s} size="md" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{s.title}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {semesterOf(s.startDate, year)}. Semester · {formatHours(s.presentMinutes)} besucht von {formatHours(s.plannedMinutes)}
+                      </span>
                     </span>
                   </Link>
                   <span className="flex items-center gap-2">

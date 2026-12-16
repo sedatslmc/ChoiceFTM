@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
+import { ModuleIconTile } from "@/components/app/icon-tile";
 import { getCategories, getYears, listModules, moduleSessionDays, studentClashes, studentLimitBlocks, yearFromParam, type ModuleRow } from "@/lib/data";
 import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, type RegistrationStatus } from "@/lib/rules";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
@@ -204,28 +205,33 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                       <TR key={m.id} data-mid={m.id}>
                         <TD className="tabular text-muted-foreground">{m.number}</TD>
                         <TD>
-                          <Link href={`/module/${m.id}`} className="font-medium hover:text-primary">
-                            {m.title}
-                          </Link>
-                          {enrolled && (
-                            <Badge tone="success" className="ml-2">
-                              angemeldet
-                            </Badge>
-                          )}
-                          <Badge tone={categories.find((c) => c.key === m.category)?.highlight ? "primary" : "neutral"} className="ml-2 align-middle">
-                            {categoryLabel(categories, m.category)}
-                          </Badge>
-                          <p className="text-xs text-muted-foreground">
-                            {m.partner ? `${m.partner} · ` : ""}
-                            {m.teacherName}
-                            {m.location ? ` · ${m.location}` : ""}
-                            {m.costCents ? ` · ${formatCurrency(m.costCents)}` : ""}
-                          </p>
-                          {isStudent && (
-                            <div className="mt-2 sm:hidden">
-                              <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} />
+                          <div className="flex items-start gap-3">
+                            <ModuleIconTile m={m} size="md" className="mt-0.5" />
+                            <div className="min-w-0">
+                              <Link href={`/module/${m.id}`} className="font-medium hover:text-primary">
+                                {m.title}
+                              </Link>
+                              {enrolled && (
+                                <Badge tone="success" className="ml-2">
+                                  angemeldet
+                                </Badge>
+                              )}
+                              <Badge tone={categories.find((c) => c.key === m.category)?.highlight ? "primary" : "neutral"} className="ml-2 align-middle">
+                                {categoryLabel(categories, m.category)}
+                              </Badge>
+                              <p className="text-xs text-muted-foreground">
+                                {m.partner ? `${m.partner} · ` : ""}
+                                {m.teacherName}
+                                {m.location ? ` · ${m.location}` : ""}
+                                {m.costCents ? ` · ${formatCurrency(m.costCents)}` : ""}
+                              </p>
+                              {isStudent && (
+                                <div className="mt-2 sm:hidden">
+                                  <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} />
+                                </div>
+                              )}
                             </div>
-                          )}
+                          </div>
                         </TD>
                         <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
                           {formatDate(m.startDate)} – {formatDate(m.endDate)}

@@ -6,6 +6,7 @@ import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { SCHEDULES } from "@/db/schema";
+import { isIconName } from "@/lib/icons";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, isGuest, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, moduleHasAttendance, studentClashes, studentLimitBlocks } from "@/lib/data";
@@ -29,6 +30,11 @@ const moduleSchema = z
   .object({
     title: text(120).min(1, "Titel ist erforderlich."),
     category: z.string({ message: "Bitte eine Kategorie wählen." }).trim().min(1, "Bitte eine Kategorie wählen.").max(40).default("SONSTIGES"),
+    /** Leer = automatisch (passend zum Titel bzw. Icon der Kategorie) */
+    icon: z
+      .string()
+      .optional()
+      .transform((v) => (isIconName(v) ? v : null)),
     description: text(4000).default(""),
     partner: optionalText(120),
     contact: optionalText(200),

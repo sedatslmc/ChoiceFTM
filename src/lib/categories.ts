@@ -19,7 +19,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
 };
 
 /** Kategorie, wie sie Seiten und Formulare brauchen. */
-export type CategoryOption = { key: string; label: string; highlight: boolean };
+export type CategoryOption = { key: string; label: string; highlight: boolean; icon: string; color: string };
 
 /** Fallback, wenn eine Kategorie inzwischen gelöscht wurde. */
 export const FALLBACK_CATEGORY = "SONSTIGES";

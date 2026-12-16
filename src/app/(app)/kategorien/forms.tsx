@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import type { CategoryOption } from "@/lib/categories";
 import { addCategoryAction, deleteCategoryAction, moveCategoryAction, saveCategoryAction } from "@/server/category-actions";
 import { FormMessage } from "@/components/app/form-message";
+import { IconPicker } from "@/components/app/icon-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -16,6 +17,9 @@ export function AddCategoryForm() {
       <FormMessage state={state} />
       <Field label="Name" htmlFor="new-label" error={state.errors?.label}>
         <Input id="new-label" name="label" defaultValue={state.ok ? "" : state.values?.label} placeholder="z. B. Wirtschaft & Recht" required />
+      </Field>
+      <Field label="Icon und Farbe" htmlFor="new-icon">
+        <IconPicker id="new-icon" defaultIcon="sparkles" colorName="color" defaultColor="blue" />
       </Field>
       <Checkbox name="highlight" label="Hervorheben" hint="Blaues Etikett in der Modulliste, wie bei Nachhilfe." />
       <SubmitButton pendingText="Anlegen …">Kategorie anlegen</SubmitButton>
@@ -50,6 +54,7 @@ export function CategoryRow({
         <div className="flex-1 space-y-1">
           <Input name="label" aria-label="Name" defaultValue={state.values?.label ?? category.label} required />
           {state.errors?.label && <p className="text-xs text-danger">{state.errors.label}</p>}
+          <IconPicker defaultIcon={category.icon} colorName="color" defaultColor={category.color} />
           <p className="text-xs text-muted-foreground">
             {modules === 0 ? "Noch kein Modul" : modules === 1 ? "1 Modul" : `${modules} Module`}
           </p>

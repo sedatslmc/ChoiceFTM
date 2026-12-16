@@ -8,6 +8,7 @@ import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
+import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
 import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, canWithdraw, LIGHT_LEGEND, registrationStatus, semesterOf } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
@@ -92,8 +93,16 @@ export default async function ModulePage({
     .map(([name, open]) => ({ name, open }))
     .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
 
+  const categories = await getCategories();
+  const cat = categories.find((c) => c.key === mod.category);
   const facts: [string, React.ReactNode][] = [
-    ["Kategorie", categoryLabel(await getCategories(), mod.category)],
+    [
+      "Kategorie",
+      <span key="cat" className="inline-flex items-center gap-2">
+        <IconTile icon={cat?.icon} color={cat?.color} size="xs" />
+        {categoryLabel(categories, mod.category)}
+      </span>,
+    ],
     ["Lehrperson", mod.coTeacher ? `${fullName(mod.teacher)} & ${fullName(mod.coTeacher)}` : fullName(mod.teacher)],
     ...(mod.partner ? ([["Externer Partner", mod.partner]] as [string, string][]) : []),
     ["Zeitraum", `${formatDate(mod.startDate)} – ${formatDate(mod.endDate)}`],
@@ -112,6 +121,7 @@ export default async function ModulePage({
     <>
       <PageHeader
         title={mod.title}
+        icon={<ModuleIconTile m={{ title: mod.title, icon: mod.icon, categoryIcon: cat?.icon, color: cat?.color }} size="lg" />}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone="outline">Modul {mod.number}</Badge>

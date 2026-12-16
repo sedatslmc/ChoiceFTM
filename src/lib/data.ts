@@ -21,7 +21,13 @@ import { attendanceVisible, getNow } from "./clock";
 /** Modulkategorien in der von der Administration gewählten Reihenfolge. */
 export const getCategories = cache(async (): Promise<CategoryOption[]> =>
   (await getDb())
-    .select({ key: schema.categories.key, label: schema.categories.label, highlight: schema.categories.highlight })
+    .select({
+      key: schema.categories.key,
+      label: schema.categories.label,
+      highlight: schema.categories.highlight,
+      icon: schema.categories.icon,
+      color: schema.categories.color,
+    })
     .from(schema.categories)
     .orderBy(asc(schema.categories.sort), asc(schema.categories.label)),
 );
@@ -48,7 +54,7 @@ export async function yearFromParam(id: string | undefined): Promise<SchoolYear 
 
 // Module ──────────────────────────────────────────────────────────────────────
 
-export type ModuleRow = {
+export type ModuleRow = ModuleIconCols & {
   id: string;
   number: number;
   title: string;
@@ -79,7 +85,7 @@ export type ModuleRow = {
 export async function listModules(yearId: string, opts: { teacherId?: string } = {}): Promise<ModuleRow[]> {
   const teacherFilter = opts.teacherId ? sql`AND (m.teacher_id = ${opts.teacherId} OR m.co_teacher_id = ${opts.teacherId})` : sql``;
   return (await getDb()).all<ModuleRow>(sql`
-    SELECT m.id, m.number, m.title, m.category, m.description, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
+    SELECT m.id, m.number, m.title, m.category, m.icon, k.icon AS categoryIcon, k.color, m.description, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
            m.schedule, m.min_participants AS minParticipants, m.max_participants AS maxParticipants,
            m.cost_cents AS costCents, m.registration_start AS registrationStart, m.registration_end AS registrationEnd,
            m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
@@ -91,6 +97,7 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
            (SELECT coalesce(sum(s.duration_minutes), 0) FROM sessions s WHERE s.module_id = m.id) AS plannedMinutes,
            (SELECT min(s.starts_at) FROM sessions s WHERE s.module_id = m.id AND s.starts_at >= ${await getNow()}) AS nextSession
     FROM modules m JOIN users u ON u.id = m.teacher_id LEFT JOIN users c ON c.id = m.co_teacher_id
+    LEFT JOIN categories k ON k.key = m.category
     WHERE m.school_year_id = ${yearId} ${teacherFilter}
     ORDER BY m.number`);
 }
@@ -131,7 +138,7 @@ export async function moduleSessions(moduleId: string): Promise<SessionRow[]> {
 
 // Stunden und Quoten ─────────────────────────────────────────────────────────
 
-type RawEnrollmentStats = {
+type RawEnrollmentStats = ModuleIconCols & {
   studentId: string;
   moduleId: string;
   schoolYearId: string;
@@ -164,6 +171,7 @@ export async function enrollmentStats(
   ].filter(Boolean);
   const rows = await (await getDb()).all<RawEnrollmentStats>(sql`
     SELECT e.student_id AS studentId, e.module_id AS moduleId, m.school_year_id AS schoolYearId, m.number, m.title,
+           m.icon, k.icon AS categoryIcon, k.color,
            u.first_name || ' ' || u.last_name AS teacherName, m.start_date AS startDate, m.end_date AS endDate,
            coalesce(sum(s.duration_minutes), 0) AS plannedMinutes,
            coalesce(sum(CASE WHEN a.student_id IS NOT NULL THEN s.duration_minutes END), 0) AS heldMinutes,
@@ -172,6 +180,7 @@ export async function enrollmentStats(
     FROM enrollments e
     JOIN modules m ON m.id = e.module_id
     JOIN users u ON u.id = m.teacher_id
+    LEFT JOIN categories k ON k.key = m.category
     LEFT JOIN sessions s ON s.module_id = e.module_id
     LEFT JOIN attendances a ON a.session_id = s.id AND a.student_id = e.student_id AND ${await attendanceVisible()}
     WHERE ${sql.join(where, sql` AND `)}
@@ -255,15 +264,19 @@ export async function moduleParticipants(moduleId: string): Promise<Participant[
 }
 
 /** Kommende Termine (für Dashboards), optional nur eigene Module bzw. eigene Anmeldungen. */
+/** Icon-Felder eines Moduls (siehe moduleIcon in src/lib/icons.tsx). */
+export type ModuleIconCols = { icon: string | null; categoryIcon: string | null; color: string | null };
+export type UpcomingSessionRow = { id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number } & ModuleIconCols;
+
 export async function upcomingSessions(yearId: string, opts: { teacherId?: string; studentId?: string }, limit = 6) {
   const extra = opts.teacherId
     ? sql`AND (m.teacher_id = ${opts.teacherId} OR m.co_teacher_id = ${opts.teacherId})`
     : opts.studentId
       ? sql`AND m.id IN (SELECT module_id FROM enrollments WHERE student_id = ${opts.studentId})`
       : sql``;
-  return (await getDb()).all<{ id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number }>(sql`
-    SELECT s.id, m.id AS moduleId, m.title, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes
-    FROM sessions s JOIN modules m ON m.id = s.module_id
+  return (await getDb()).all<UpcomingSessionRow>(sql`
+    SELECT s.id, m.id AS moduleId, m.title, m.icon, k.icon AS categoryIcon, k.color, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes
+    FROM sessions s JOIN modules m ON m.id = s.module_id LEFT JOIN categories k ON k.key = m.category
     WHERE m.school_year_id = ${yearId} AND s.starts_at >= ${await getNow()} ${extra}
     ORDER BY s.starts_at LIMIT ${limit}`);
 }
@@ -272,11 +285,11 @@ export async function upcomingSessions(yearId: string, opts: { teacherId?: strin
 export async function openAttendanceChecks(yearId: string, teacherId?: string) {
   const extra = teacherId ? sql`AND (m.teacher_id = ${teacherId} OR m.co_teacher_id = ${teacherId})` : sql``;
   const visible = await attendanceVisible();
-  return (await getDb()).all<{ id: string; moduleId: string; title: string; startsAt: number; enrolled: number; recorded: number }>(sql`
-    SELECT s.id, m.id AS moduleId, m.title, s.starts_at AS startsAt,
+  return (await getDb()).all<{ id: string; moduleId: string; title: string; startsAt: number; enrolled: number; recorded: number } & ModuleIconCols>(sql`
+    SELECT s.id, m.id AS moduleId, m.title, m.icon, k.icon AS categoryIcon, k.color, s.starts_at AS startsAt,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM attendances a WHERE a.session_id = s.id AND ${visible}) AS recorded
-    FROM sessions s JOIN modules m ON m.id = s.module_id
+    FROM sessions s JOIN modules m ON m.id = s.module_id LEFT JOIN categories k ON k.key = m.category
     WHERE m.school_year_id = ${yearId} AND s.starts_at <= ${await getNow()} ${extra}
       AND (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) > (SELECT count(*) FROM attendances a WHERE a.session_id = s.id AND ${visible})
     ORDER BY s.starts_at DESC LIMIT 50`);

@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import type { CategoryOption } from "@/lib/categories";
+import { colorClasses, iconComponent } from "@/lib/icons";
 import { DURATIONS, filterModules, hasFilter, parseModuleFilter, type Duration, type FilterableModule } from "@/lib/module-filter";
 import { cn } from "@/lib/utils";
 import { Input, Select } from "@/components/ui/input";
@@ -118,20 +119,24 @@ export function ModuleFilters({
       </div>
 
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" aria-label="Kategorie">
-        {[["", "Alle"] as const, ...categories.map((c) => [c.key, c.label] as const)].map(([value, label]) => (
-          <button
-            key={value || "alle"}
-            type="button"
-            aria-pressed={category === value}
-            onClick={() => apply("kategorie", value)}
-            className={cn(
-              "shrink-0 rounded-full px-3 py-1.5 text-[0.8125rem] font-medium transition-colors",
-              category === value ? "bg-primary text-primary-foreground" : "bg-foreground/[0.06] text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {label}
-          </button>
-        ))}
+        {[{ key: "", label: "Alle", icon: "", color: "" }, ...categories].map(({ key: value, label, icon, color }) => {
+          const Icon = icon ? iconComponent(icon) : null;
+          return (
+            <button
+              key={value || "alle"}
+              type="button"
+              aria-pressed={category === value}
+              onClick={() => apply("kategorie", value)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.8125rem] font-medium transition-colors",
+                category === value ? "bg-primary text-primary-foreground" : "bg-foreground/[0.06] text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {Icon && <Icon aria-hidden className={cn("size-3.5", category !== value && colorClasses(color).text)} />}
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

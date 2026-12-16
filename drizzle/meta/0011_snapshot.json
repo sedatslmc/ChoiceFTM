@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "91fb5642-10fa-417b-98ca-a27d7a5e3c78",
-  "prevId": "fb485c74-4e18-427c-b450-817c6eac4a68",
+  "prevId": "4d65bddd-475f-45e9-a4eb-347987c615f3",
   "tables": {
     "attendances": {
       "name": "attendances",
@@ -202,6 +202,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "cohort": {
+          "name": "cohort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         }
       },
@@ -613,6 +620,13 @@
         "classes": {
           "name": "classes",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "promoted_at": {
+          "name": "promoted_at",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
