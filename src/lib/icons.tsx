@@ -132,18 +132,19 @@ export function iconLabel(name: string | null | undefined): string {
 
 /**
  * Farben der Kategorien. Ein Modul trägt die Farbe seiner Kategorie, das Icon kann es selbst wählen.
- * Klassen stehen ausgeschrieben da, damit Tailwind sie findet.
+ * Klassen stehen ausgeschrieben da, damit Tailwind sie findet. `hsl` ist dieselbe Farbe als
+ * HSL-Tripel (wie in src/lib/category-colors.ts) für Stellen mit CSS-Variablen, z. B. den Stundenplan.
  */
 export const ICON_COLORS = {
-  blue: { label: "Blau", tile: "bg-blue-500/[0.14] text-blue-600 dark:text-blue-300", text: "text-blue-600 dark:text-blue-300", swatch: "bg-blue-500" },
-  teal: { label: "Türkis", tile: "bg-teal-500/[0.15] text-teal-700 dark:text-teal-300", text: "text-teal-700 dark:text-teal-300", swatch: "bg-teal-500" },
-  green: { label: "Grün", tile: "bg-green-500/[0.15] text-green-700 dark:text-green-300", text: "text-green-700 dark:text-green-300", swatch: "bg-green-500" },
-  amber: { label: "Gelb", tile: "bg-amber-400/[0.2] text-amber-700 dark:text-amber-300", text: "text-amber-700 dark:text-amber-300", swatch: "bg-amber-400" },
-  orange: { label: "Orange", tile: "bg-orange-500/[0.15] text-orange-600 dark:text-orange-300", text: "text-orange-600 dark:text-orange-300", swatch: "bg-orange-500" },
-  red: { label: "Rot", tile: "bg-red-500/[0.14] text-red-600 dark:text-red-300", text: "text-red-600 dark:text-red-300", swatch: "bg-red-500" },
-  pink: { label: "Pink", tile: "bg-pink-500/[0.14] text-pink-600 dark:text-pink-300", text: "text-pink-600 dark:text-pink-300", swatch: "bg-pink-500" },
-  violet: { label: "Violett", tile: "bg-violet-500/[0.15] text-violet-600 dark:text-violet-300", text: "text-violet-600 dark:text-violet-300", swatch: "bg-violet-500" },
-  slate: { label: "Grau", tile: "bg-foreground/[0.08] text-muted-foreground", text: "text-muted-foreground", swatch: "bg-slate-400" },
+  blue: { label: "Blau", hsl: "211 100% 50%", tile: "bg-blue-500/[0.14] text-blue-600 dark:text-blue-300", text: "text-blue-600 dark:text-blue-300", swatch: "bg-blue-500" },
+  teal: { label: "Türkis", hsl: "190 85% 40%", tile: "bg-teal-500/[0.15] text-teal-700 dark:text-teal-300", text: "text-teal-700 dark:text-teal-300", swatch: "bg-teal-500" },
+  green: { label: "Grün", hsl: "142 64% 40%", tile: "bg-green-500/[0.15] text-green-700 dark:text-green-300", text: "text-green-700 dark:text-green-300", swatch: "bg-green-500" },
+  amber: { label: "Gelb", hsl: "48 95% 45%", tile: "bg-amber-400/[0.2] text-amber-700 dark:text-amber-300", text: "text-amber-700 dark:text-amber-300", swatch: "bg-amber-400" },
+  orange: { label: "Orange", hsl: "32 95% 50%", tile: "bg-orange-500/[0.15] text-orange-600 dark:text-orange-300", text: "text-orange-600 dark:text-orange-300", swatch: "bg-orange-500" },
+  red: { label: "Rot", hsl: "354 85% 52%", tile: "bg-red-500/[0.14] text-red-600 dark:text-red-300", text: "text-red-600 dark:text-red-300", swatch: "bg-red-500" },
+  pink: { label: "Pink", hsl: "330 75% 55%", tile: "bg-pink-500/[0.14] text-pink-600 dark:text-pink-300", text: "text-pink-600 dark:text-pink-300", swatch: "bg-pink-500" },
+  violet: { label: "Violett", hsl: "291 60% 52%", tile: "bg-violet-500/[0.15] text-violet-600 dark:text-violet-300", text: "text-violet-600 dark:text-violet-300", swatch: "bg-violet-500" },
+  slate: { label: "Grau", hsl: "230 10% 50%", tile: "bg-foreground/[0.08] text-muted-foreground", text: "text-muted-foreground", swatch: "bg-slate-400" },
 } as const;
 export type IconColor = keyof typeof ICON_COLORS;
 export const COLOR_NAMES = Object.keys(ICON_COLORS) as IconColor[];
@@ -157,10 +158,10 @@ export function colorClasses(color: string | null | undefined) {
 export const DEFAULT_CATEGORY_ICONS: Record<string, { icon: string; color: IconColor }> = {
   NACHHILFE: { icon: "graduation-cap", color: "blue" },
   GESUNDHEIT: { icon: "heart-pulse", color: "red" },
-  SPORT: { icon: "dumbbell", color: "orange" },
-  KREATIV: { icon: "palette", color: "pink" },
-  TECHNIK: { icon: "cpu", color: "violet" },
-  SPRACHEN: { icon: "languages", color: "teal" },
+  SPORT: { icon: "dumbbell", color: "green" },
+  KREATIV: { icon: "palette", color: "violet" },
+  TECHNIK: { icon: "cpu", color: "teal" },
+  SPRACHEN: { icon: "languages", color: "orange" },
   SONSTIGES: { icon: "sparkles", color: "slate" },
 };
 
