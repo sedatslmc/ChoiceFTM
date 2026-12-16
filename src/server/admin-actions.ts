@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { classListError, cohortOf, gradeOf, LAST_GRADE, nextClass, parseClasses, serializeClasses } from "@/lib/classes";
 import { getDb, schema } from "@/db";
@@ -135,6 +135,46 @@ export async function promoteClassesAction(yearId: string): Promise<{ ok: boolea
       headsMoved ? `, ${headsMoved === 1 ? "1 Klassenvorstand" : `${headsMoved} Klassenvorstände`} mitgewandert` : ""
     }.`,
   };
+}
+
+/**
+ * Klasse befüllen: Die Administration legt fest, wer in einer Klasse ist (z. B. die neuen
+ * 3. Klassen nach dem Schuljahreswechsel). Nur im aktiven Schuljahr, nur für Schüler.
+ */
+export async function assignClassAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await assertUser("ADMIN");
+  const yearId = String(formData.get("yearId") ?? "");
+  const klasse = String(formData.get("klasse") ?? "");
+  const ids = formData.getAll("studentId").map(String).filter(Boolean);
+  const year = (await getYears()).find((y) => y.id === yearId);
+  if (!year?.active) return { message: "Klassen lassen sich nur im aktiven Schuljahr zuteilen." };
+  if (!parseClasses(year.classes).includes(klasse)) return { message: "Diese Klasse gibt es im Schuljahr nicht." };
+  if (!ids.length) return { message: "Bitte mindestens einen Schüler auswählen." };
+  const db = await getDb();
+  const students = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(and(eq(schema.users.role, "STUDENT"), inArray(schema.users.id, ids.slice(0, 90))));
+  const found = students.map((s) => s.id);
+  if (!found.length) return { message: "Keine Schüler gefunden." };
+  await db.update(schema.users).set({ className: klasse }).where(inArray(schema.users.id, found));
+  await recordClasses(found.map((id) => ({ studentId: id, className: klasse })));
+  revalidatePath("/", "layout");
+  return { ok: true, message: `${found.length === 1 ? "1 Schüler" : `${found.length} Schüler`} in die ${klasse} eingeteilt.` };
+}
+
+/** Schüler aus seiner Klasse nehmen (z. B. falsch zugeteilt); seine früheren Jahre bleiben. */
+export async function removeFromClassAction(studentId: string): Promise<{ ok: boolean; message: string }> {
+  await assertUser("ADMIN");
+  const year = (await getYears()).find((y) => y.active);
+  const db = await getDb();
+  await db.update(schema.users).set({ className: null }).where(and(eq(schema.users.id, studentId), eq(schema.users.role, "STUDENT")));
+  if (year)
+    await db
+      .delete(schema.classHistory)
+      .where(and(eq(schema.classHistory.studentId, studentId), eq(schema.classHistory.schoolYearId, year.id)));
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Aus der Klasse genommen." };
 }
 
 // Benutzer ────────────────────────────────────────────────────────────────────

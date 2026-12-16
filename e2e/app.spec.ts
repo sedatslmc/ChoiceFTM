@@ -624,3 +624,22 @@ test.describe("Klassen 3. bis 5. mit Historie", () => {
     await expect(page.getByText(/Nicht erlaubt: 1aWF/)).toBeVisible();
   });
 });
+
+test.describe("Klassen einteilen", () => {
+  test("Administration teilt Schüler einer Klasse zu und wieder zurück", async ({ page }) => {
+    await login(page, ADMIN);
+    await page.goto("/schuljahre/seed-year");
+    await page.getByRole("link", { name: "3c", exact: true }).click();
+    await expect(page.getByRole("heading", { name: /Klasse 3c · Jahrgang/ })).toBeVisible();
+    await page.getByLabel("Schüler suchen").fill("Bauer, Emma");
+    await page.getByLabel("Bauer, Emma").check();
+    await page.getByRole("button", { name: "1 in die 3c einteilen" }).click();
+    await expect(page.getByRole("link", { name: "Bauer, Emma" })).toBeVisible();
+    // zurück in die 3b
+    await page.goto("/schuljahre/seed-year/klasse/3b");
+    await page.getByLabel("Schüler suchen").fill("Bauer, Emma");
+    await page.getByLabel("Bauer, Emma").check();
+    await page.getByRole("button", { name: "1 in die 3b einteilen" }).click();
+    await expect(page.getByRole("link", { name: "Bauer, Emma" })).toBeVisible();
+  });
+});
