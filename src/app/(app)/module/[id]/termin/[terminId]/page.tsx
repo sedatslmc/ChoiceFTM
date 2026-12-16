@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
@@ -13,7 +13,7 @@ import { Alert } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { AttendanceForm } from "./attendance-form";
-import { schoolToday } from "@/lib/clock";
+import { attendanceVisibleWhere, schoolToday } from "@/lib/clock";
 
 export const metadata: Metadata = { title: "Anwesenheit" };
 
@@ -27,7 +27,10 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
 
   const [participants, records] = await Promise.all([
     moduleParticipants(mod.id),
-    db.select().from(schema.attendances).where(eq(schema.attendances.sessionId, session.id)),
+    db
+      .select()
+      .from(schema.attendances)
+      .where(and(eq(schema.attendances.sessionId, session.id), await attendanceVisibleWhere())),
   ]);
   const byStudent = new Map(records.map((r) => [r.studentId, r.present]));
   const early = utcToZoned(session.startsAt).day > (await schoolToday());

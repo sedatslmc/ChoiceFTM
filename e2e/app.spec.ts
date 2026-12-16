@@ -343,6 +343,35 @@ test.describe("Tools am rechten Rand", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Andrea/);
   });
 
+  test("Vorspulen der Demo-Uhr simuliert die Anwesenheit, nur mit Demo-Uhr sichtbar", async ({ page }) => {
+    const recorded = async () => {
+      await page.goto("/module");
+      await page.getByRole("link", { name: "Robotik und Programmieren" }).first().click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Robotik/);
+      return page.getByText(/\d+ von \d+ anwesend/).filter({ visible: true }).count();
+    };
+    await login(page, ADMIN);
+    const before = await recorded();
+    await page.getByRole("button", { name: "Tools öffnen" }).click();
+    const panel = page.getByRole("dialog", { name: "Tools" });
+    await panel.getByRole("button", { name: /Schuljahresende/ }).click();
+    await expect(panel.getByText(/^\+\d+ T/)).toBeVisible();
+    await expect.poll(recorded).toBeGreaterThan(before + 5);
+
+    // Lehrer ohne Demo-Uhr sieht nur echt erfasste Anwesenheit.
+    await login(page, TEACHER);
+    expect(await recorded()).toBe(before);
+
+    // Zurück zur Echtzeit entfernt die simulierte Anwesenheit wieder.
+    await login(page, ADMIN);
+    await page.getByRole("button", { name: "Tools öffnen" }).click();
+    await panel.getByRole("button", { name: /Schuljahresende/ }).click();
+    await expect(panel.getByText(/^\+\d+ T/)).toBeVisible();
+    await panel.getByRole("button", { name: "Zurück zur Echtzeit" }).click();
+    await expect(panel.getByText("Echtzeit", { exact: true })).toBeVisible();
+    expect(await recorded()).toBe(before);
+  });
+
   test("sind für andere Rollen nicht vorhanden", async ({ page }) => {
     await login(page, TEACHER);
     await expect(page.getByRole("button", { name: "Tools öffnen" })).toHaveCount(0);

@@ -1,0 +1,1 @@
+ALTER TABLE `attendances` ADD `simulated` integer DEFAULT false NOT NULL;

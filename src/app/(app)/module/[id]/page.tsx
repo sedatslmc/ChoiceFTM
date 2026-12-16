@@ -23,7 +23,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "../enroll-button";
 import { AddSessionForm, StaffEnrollForm } from "./forms";
-import { getNow } from "@/lib/clock";
+import { attendanceVisibleWhere, getNow } from "@/lib/clock";
 
 export const metadata: Metadata = { title: "Modul" };
 
@@ -56,7 +56,7 @@ export default async function ModulePage({
           .select({ sessionId: schema.attendances.sessionId, present: schema.attendances.present })
           .from(schema.attendances)
           .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
-          .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id)))
+          .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id), await attendanceVisibleWhere()))
           .then((rows) => new Map(rows.map((r) => [r.sessionId, r.present]))),
         myStats ? undefined : studentClashes(user.id, mod.schoolYearId).then((c) => c.get(mod.id)),
         myStats ? false : studentLimitBlocks(user.id, mod.schoolYear).then((b) => b.has(mod.id)),

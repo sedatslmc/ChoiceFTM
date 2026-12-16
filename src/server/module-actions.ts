@@ -15,7 +15,7 @@ import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
 import { formatDayShort, formatTimeRange } from "@/lib/utils";
 import { sendMails } from "@/lib/mail";
 import { daySchema, formValues, intSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
-import { getNow, schoolToday } from "@/lib/clock";
+import { attendanceVisibleWhere, getNow, schoolToday } from "@/lib/clock";
 
 const text = (max: number) => z.string().trim().max(max, `Höchstens ${max} Zeichen.`);
 const optionalText = (max: number) => text(max).optional().transform((v) => v || null);
@@ -215,7 +215,7 @@ export async function deleteSessionAction(sessionId: string): Promise<EnrollResu
   const recorded = await (await getDb())
     .select({ id: schema.attendances.sessionId })
     .from(schema.attendances)
-    .where(eq(schema.attendances.sessionId, sessionId))
+    .where(and(eq(schema.attendances.sessionId, sessionId), eq(schema.attendances.simulated, false)))
     .limit(1);
   if (recorded.length)
     return { ok: false, message: "Anwesenheit erfasst, Termin bleibt erhalten." };
@@ -299,7 +299,7 @@ export async function withdrawAction(moduleId: string): Promise<EnrollResult> {
     .select({ id: schema.attendances.sessionId })
     .from(schema.attendances)
     .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
-    .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id)))
+    .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id), await attendanceVisibleWhere()))
     .limit(1);
   if (!canWithdraw(mod, await schoolToday(), attended.length > 0, await getNow()))
     return {
@@ -427,10 +427,10 @@ export async function saveAttendanceAction(_: ActionState, formData: FormData): 
     chunk(rows, 20).map((part) =>
       db
         .insert(schema.attendances)
-        .values(part.map((r) => ({ ...r, recordedAt: now })))
+        .values(part.map((r) => ({ ...r, recordedAt: now, simulated: false })))
         .onConflictDoUpdate({
           target: [schema.attendances.sessionId, schema.attendances.studentId],
-          set: { present: sql`excluded.present`, recordedAt: now },
+          set: { present: sql`excluded.present`, recordedAt: now, simulated: false },
         }),
     ) as [never, ...never[]],
   );

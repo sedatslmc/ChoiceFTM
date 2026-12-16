@@ -187,6 +187,8 @@ export const attendances = sqliteTable(
     /** true = anwesend, false = abwesend */
     present: integer("present", { mode: "boolean" }).notNull(),
     recordedAt: createdAt("recorded_at"),
+    /** true = von der Demo-Uhr beim Vorspulen erzeugt; nur bei aktiver Demo-Uhr sichtbar */
+    simulated: integer("simulated", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.sessionId, t.studentId] }), index("attendances_student_idx").on(t.studentId)],
 );

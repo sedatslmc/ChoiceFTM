@@ -31,5 +31,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0007_tutorial.sql",
     "sql": "ALTER TABLE `users` ADD `tutorial_done_at` integer;"
+  },
+  {
+    "name": "0008_demo_anwesenheit.sql",
+    "sql": "ALTER TABLE `attendances` ADD `simulated` integer DEFAULT false NOT NULL;"
   }
 ];
