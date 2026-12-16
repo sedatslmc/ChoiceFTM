@@ -3,13 +3,9 @@ import { CheckCircle2, ChevronRight, Download, Plus, Settings, Tags, UserPlus } 
 import type { SchoolYear } from "@/db/schema";
 import { classHeadList, countUsers, getYears, listModules, missingAttendanceByModule, sessionsOnDay, studentTotals } from "@/lib/data";
 import { parseClasses } from "@/lib/classes";
-import { isLive, LIGHT_LABELS, semester2Start, semesterOf, type Light } from "@/lib/rules";
+import { isLive, LIGHT_LABELS, LIGHT_RANGES, semester2Start, semesterOf, type Light } from "@/lib/rules";
 import { formatDate, formatDayShort, formatHours, formatTimeRange } from "@/lib/utils";
 import { getNow, schoolToday } from "@/lib/clock";
-import type { SessionUser } from "@/lib/auth/session";
-import { classHeadList, countUsers, getYears, listModules, studentTotals } from "@/lib/data";
-import { LIGHT_LABELS, LIGHT_RANGES, semester2Start, semesterOf, type Light } from "@/lib/rules";
-import { formatDate, formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { YearSelect } from "@/components/app/year-select";
 import { Badge } from "@/components/ui/badge";
@@ -412,8 +408,6 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                 <TH>Absolviert</TH>
                 <TH className="hidden md:table-cell">Gebucht</TH>
                 <TH className="hidden md:table-cell">Module</TH>
-                <TH>Quote</TH>
-                <TH className="hidden md:table-cell">Offen</TH>
                 <TH>Anwesenheit</TH>
               </TR>
             </THead>

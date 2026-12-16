@@ -40,54 +40,6 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
         description={`${student.email} · ${formatHours(present)} absolviert, ${formatHours(planned)} gebucht${year ? ` von ${year.targetHours} h` : ""}`}
       />
       <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Module {year?.name}</CardTitle>
-          </CardHeader>
-          {stats.length === 0 ? (
-            <CardContent className="text-sm text-muted-foreground">Noch keinem Modul zugeteilt.</CardContent>
-          ) : (
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Modul</TH>
-                  <TH className="hidden sm:table-cell">Lehrperson</TH>
-                  <TH>Besucht</TH>
-                  <TH>Anwesenheit</TH>
-                  <TH className="text-right">
-                    <span className="sr-only">Aktion</span>
-                  </TH>
-                </TR>
-              </THead>
-              <TBody>
-                {stats.map((s) => (
-                  <TR key={s.moduleId}>
-                    <TD>
-                      <span className="font-medium">{s.title}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {formatDate(s.startDate)} – {formatDate(s.endDate)}
-                      </span>
-                    </TD>
-                    <TD className="hidden sm:table-cell">{s.teacherName}</TD>
-                    <TD className="tabular">
-                      {formatHours(s.presentMinutes)} / {formatHours(s.plannedMinutes)}
-                    </TD>
-                    <TD>
-                      <LightBadge light={s.light} quota={s.quota} />
-                    </TD>
-                    <TD className="text-right">
-                      {!s.finished && (
-                        <ActionButton size="sm" variant="ghost" confirm="Wirklich austragen?" action={classUnenrollAction.bind(null, student.id, s.moduleId)}>
-                          Austragen
-                        </ActionButton>
-                      )}
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </Card>
         <div className="space-y-6">
           {year && <StudentModules studentId={student.id} year={year} hint="Als Klassenvorstand jederzeit möglich, auch außerhalb des Anmeldezeitraums." />}
         </div>
