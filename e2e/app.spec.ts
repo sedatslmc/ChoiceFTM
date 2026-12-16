@@ -53,11 +53,67 @@ test.describe("Anmeldung und Rollen", () => {
 });
 
 test.describe("Administrator", () => {
-  test("Dashboard zeigt Kennzahlen und Zuteilung", async ({ page }) => {
+  test("Übersicht zeigt, was zu erledigen ist, und die Termine von heute", async ({ page }) => {
     await login(page, ADMIN);
-    await expect(page.getByText("Zu wenig zugeteilt").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Stunden je Schüler" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Personen" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
+    await expect(page.getByText("Zu erledigen")).toBeVisible();
+    // Fehlende Anwesenheit führt direkt zum Termin
+    await page.getByText("Anwesenheit nicht eingetragen").click();
+    await page.locator("details[open] ul a").first().click();
+    await expect(page).toHaveURL(/\/module\/[^/]+\/termin\//);
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { name: "Heute" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Stunden je Klasse" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Anzeigen", exact: true })).toHaveCount(0);
+  });
+
+  test("verwaltet Kategorien: anlegen, umbenennen, löschen mit Ersatz", async ({ page }) => {
+    await login(page, ADMIN);
+    await page.goto("/kategorien");
+    await page.getByLabel("Name", { exact: true }).last().fill("E2E Wirtschaft");
+    await page.getByRole("button", { name: "Kategorie anlegen" }).click();
+    await expect(page.getByText("Kategorie „E2E Wirtschaft“ angelegt.")).toBeVisible();
+    // erscheint im Modulfilter
+    await page.goto("/module");
+    await expect(page.getByRole("button", { name: "E2E Wirtschaft" })).toBeVisible();
+    // ein Modul hineinlegen, dann umbenennen
+    await page.getByRole("link", { name: "Schulchor" }).click();
+    await page.getByRole("link", { name: "Bearbeiten" }).click();
+    await page.getByLabel("Kategorie").selectOption({ label: "E2E Wirtschaft" });
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("E2E Wirtschaft")).toBeVisible();
+    await page.goto("/kategorien");
+    // neue Kategorien stehen am Ende der Liste
+    const row = page.getByRole("listitem").filter({ has: page.getByLabel("Name", { exact: true }) }).last();
+    await expect(row.getByLabel("Name")).toHaveValue("E2E Wirtschaft");
+    await row.getByLabel("Name").fill("E2E Wirtschaft & Recht");
+    await row.getByRole("button", { name: "Speichern" }).click();
+    await expect(row.getByText("Gespeichert.")).toBeVisible();
+    // Löschen verlangt eine Ersatzkategorie für das Modul
+    await row.getByRole("button", { name: "Löschen" }).click();
+    await row.getByRole("button", { name: "Endgültig löschen" }).click();
+    await expect(row.getByText("Bitte wählen, in welche Kategorie die Module wechseln.")).toBeVisible();
+    await row.getByLabel(/Modul wechselt in/).selectOption({ label: "Kunst, Musik & Theater" });
+    await row.getByRole("button", { name: "Endgültig löschen" }).click();
+    await expect(page.getByRole("listitem").filter({ has: page.getByLabel("Name", { exact: true }) }).last().getByLabel("Name")).toHaveValue("Sonstiges");
+    await page.goto("/module");
+    await expect(page.getByRole("row", { name: /Schulchor/ }).getByText("Kunst, Musik & Theater")).toBeVisible();
+  });
+
+  test("trägt Schüler direkt auf ihrer Seite in Module ein und aus", async ({ page }) => {
+    await login(page, ADMIN);
+    await page.goto("/benutzer?q=schueler@");
+    await page.getByRole("link", { name: /Schüler, Sam/ }).click();
+    await expect(page.getByRole("heading", { name: "In ein Modul eintragen" })).toBeVisible();
+    const choir = await page.locator("option", { hasText: "Schulchor" }).getAttribute("value");
+    await page.getByLabel("Modul", { exact: true }).selectOption(choir!);
+    await page.getByRole("button", { name: "Eintragen", exact: true }).click();
+    const row = page.getByRole("row", { name: /Schulchor/ });
+    await expect(row).toBeVisible();
+    // wieder austragen (zweiter Klick bestätigt), damit andere Tests unverändert laufen
+    await row.getByRole("button", { name: "Austragen" }).click();
+    await row.getByRole("button", { name: "Wirklich austragen?" }).click();
+    await expect(row).toHaveCount(0);
   });
 
   test("legt ein Modul mit individuellen Terminen an und trägt einen Schüler ein", async ({ page }) => {
@@ -394,7 +450,7 @@ test.describe("Tools am rechten Rand", () => {
     await panel.getByRole("button", { name: "Zurück zur Echtzeit" }).click();
     await expect(panel.getByText("Echtzeit", { exact: true })).toBeVisible();
     await panel.getByRole("button", { name: "Admin" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Andrea/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Übersicht");
   });
 
   test("Vorspulen der Demo-Uhr simuliert die Anwesenheit, nur mit Demo-Uhr sichtbar", async ({ page }) => {

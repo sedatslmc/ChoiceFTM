@@ -7,6 +7,9 @@ import { ClipboardCheck, Download, Pencil, Trash2 } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import { categoryLabel } from "@/lib/categories";
+import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
+import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
 import { CATEGORY_LABELS } from "@/lib/categories";
 import { enrollmentStats, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, canWithdraw, LIGHT_LEGEND, registrationStatus, semesterOf } from "@/lib/rules";
@@ -93,7 +96,7 @@ export default async function ModulePage({
     .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
 
   const facts: [string, React.ReactNode][] = [
-    ["Kategorie", CATEGORY_LABELS[mod.category]],
+    ["Kategorie", categoryLabel(await getCategories(), mod.category)],
     ["Lehrperson", mod.coTeacher ? `${fullName(mod.teacher)} & ${fullName(mod.coTeacher)}` : fullName(mod.teacher)],
     ...(mod.partner ? ([["Externer Partner", mod.partner]] as [string, string][]) : []),
     ["Zeitraum", `${formatDate(mod.startDate)} – ${formatDate(mod.endDate)}`],

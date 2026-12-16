@@ -6,7 +6,6 @@ import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { SCHEDULES } from "@/db/schema";
-import { CATEGORIES } from "@/lib/categories";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, isGuest, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, moduleHasAttendance, studentClashes, studentLimitBlocks } from "@/lib/data";
@@ -29,7 +28,7 @@ const optionalDateTime = z
 const moduleSchema = z
   .object({
     title: text(120).min(1, "Titel ist erforderlich."),
-    category: z.enum(CATEGORIES, { message: "Bitte eine Kategorie wählen." }).default("SONSTIGES"),
+    category: z.string({ message: "Bitte eine Kategorie wählen." }).trim().min(1, "Bitte eine Kategorie wählen.").max(40).default("SONSTIGES"),
     description: text(4000).default(""),
     partner: optionalText(120),
     contact: optionalText(200),
@@ -82,6 +81,12 @@ async function loadManagedModule(user: SessionUser, moduleId: string) {
   return mod;
 }
 
+/** Gibt es die Kategorie (noch)? Die Administration pflegt die Liste unter /kategorien. */
+async function categoryExists(key: string): Promise<boolean> {
+  return Boolean(await (await getDb()).query.categories.findFirst({ where: eq(schema.categories.key, key) }));
+}
+const UNKNOWN_CATEGORY = { category: "Diese Kategorie gibt es nicht mehr. Bitte eine andere wählen." };
+
 /** Wer ein Modul anlegt und Lehrperson ist, ist immer selbst zuständig. */
 async function resolveTeacher(user: SessionUser, teacherId: string | undefined): Promise<string | null> {
   if (user.role === "TEACHER") return user.id;
@@ -106,6 +111,7 @@ export async function createModuleAction(_: ActionState, formData: FormData): Pr
       values: formValues(formData),
     };
   const { teacherId: teacherInput, coTeacherId: coInput, cost, ...data } = parsed.data;
+  if (!(await categoryExists(data.category))) return { errors: UNKNOWN_CATEGORY, values: formValues(formData) };
   const teacherId = await resolveTeacher(user, teacherInput);
   if (!teacherId) return { errors: { teacherId: "Bitte eine Lehrperson wählen." }, values: formValues(formData) };
   const co = await staffId(coInput);
@@ -151,6 +157,7 @@ export async function updateModuleAction(_: ActionState, formData: FormData): Pr
   const parsed = moduleSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
   const { teacherId: teacherInput, coTeacherId: coInput, cost, ...data } = parsed.data;
+  if (data.category !== mod.category && !(await categoryExists(data.category))) return { errors: UNKNOWN_CATEGORY, values: formValues(formData) };
   const teacherId = user.role === "ADMIN" ? await resolveTeacher(user, teacherInput) : mod.teacherId;
   if (!teacherId) return { errors: { teacherId: "Bitte eine Lehrperson wählen." }, values: formValues(formData) };
   const co = await staffId(coInput);

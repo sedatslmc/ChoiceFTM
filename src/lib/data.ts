@@ -8,6 +8,9 @@ import {
   insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight,
   withinParallelLimit, type Light, type ModuleSpan,
 } from "./rules";
+import { gradeOf, LAST_GRADE, parseClasses } from "./classes";
+import type { Category, CategoryOption } from "./categories";
+import { addDays, utcToZoned, zonedToUtc } from "./time";
 import { cohortOf, gradeOf, LAST_GRADE, parseClasses } from "./classes";
 import type { Category } from "./categories";
 import { utcToZoned } from "./time";
@@ -17,6 +20,14 @@ import { attendanceVisible, getNow } from "./clock";
  * Lesende Abfragen. Summen (Stunden, Quoten) rechnet die Datenbank in wenigen
  * Abfragen aus; die Bewertung (Ampel, Erfolg) übernimmt src/lib/rules.ts.
  */
+
+/** Modulkategorien in der von der Administration gewählten Reihenfolge. */
+export const getCategories = cache(async (): Promise<CategoryOption[]> =>
+  (await getDb())
+    .select({ key: schema.categories.key, label: schema.categories.label, highlight: schema.categories.highlight })
+    .from(schema.categories)
+    .orderBy(asc(schema.categories.sort), asc(schema.categories.label)),
+);
 
 export const getYears = cache(async () =>
   (await getDb()).select().from(schema.schoolYears).orderBy(desc(schema.schoolYears.startDate)),
@@ -497,4 +508,52 @@ export async function classInYear(student: { id: string; className: string | nul
     where: and(eq(schema.classHistory.studentId, student.id), eq(schema.classHistory.schoolYearId, yearId)),
   });
   return row?.className ?? student.className;
+}
+
+// Administration ──────────────────────────────────────────────────────────────
+
+export type MissingAttendance = { moduleId: string; title: string; teacherName: string; sessions: number; oldestSessionId: string; oldestStartsAt: number };
+
+/** Je Modul: vergangene Termine, bei denen nicht für alle Teilnehmer Anwesenheit eingetragen ist (älteste zuerst verlinkt). */
+export async function missingAttendanceByModule(yearId: string): Promise<MissingAttendance[]> {
+  const visible = await attendanceVisible();
+  const rows = await (await getDb()).all<{ moduleId: string; title: string; teacherName: string; sessionId: string; startsAt: number }>(sql`
+    SELECT m.id AS moduleId, m.title, u.first_name || ' ' || u.last_name AS teacherName, s.id AS sessionId, s.starts_at AS startsAt
+    FROM sessions s JOIN modules m ON m.id = s.module_id JOIN users u ON u.id = m.teacher_id
+    WHERE m.school_year_id = ${yearId} AND s.starts_at + s.duration_minutes * 60000 <= ${await getNow()}
+      AND (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) > (SELECT count(*) FROM attendances a WHERE a.session_id = s.id AND ${visible})
+    ORDER BY s.starts_at`);
+  const byModule = new Map<string, MissingAttendance>();
+  for (const r of rows) {
+    const hit = byModule.get(r.moduleId);
+    if (hit) hit.sessions++;
+    else byModule.set(r.moduleId, { moduleId: r.moduleId, title: r.title, teacherName: r.teacherName, sessions: 1, oldestSessionId: r.sessionId, oldestStartsAt: r.startsAt });
+  }
+  return [...byModule.values()].sort((a, b) => b.sessions - a.sessions);
+}
+
+export type TodaySession = {
+  id: string;
+  moduleId: string;
+  title: string;
+  location: string;
+  teacherName: string;
+  startsAt: number;
+  durationMinutes: number;
+  enrolled: number;
+  recorded: number;
+};
+
+/** Alle Termine eines Schultages (für die Übersicht der Administration). */
+export async function sessionsOnDay(yearId: string, day: string): Promise<TodaySession[]> {
+  const from = zonedToUtc(day, "00:00").getTime();
+  const to = zonedToUtc(addDays(day, 1), "00:00").getTime();
+  return (await getDb()).all<TodaySession>(sql`
+    SELECT s.id, m.id AS moduleId, m.title, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes,
+           u.first_name || ' ' || u.last_name || coalesce(' & ' || c.first_name || ' ' || c.last_name, '') AS teacherName,
+           (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
+           (SELECT count(*) FROM attendances a WHERE a.session_id = s.id AND ${await attendanceVisible()}) AS recorded
+    FROM sessions s JOIN modules m ON m.id = s.module_id JOIN users u ON u.id = m.teacher_id LEFT JOIN users c ON c.id = m.co_teacher_id
+    WHERE m.school_year_id = ${yearId} AND s.starts_at >= ${from} AND s.starts_at < ${to}
+    ORDER BY s.starts_at, m.title`);
 }

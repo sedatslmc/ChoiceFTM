@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
-import { getActiveYear } from "@/lib/data";
+import { getActiveYear, getCategories } from "@/lib/data";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -24,7 +24,7 @@ export default async function NewModulePage() {
       ) : (
         <Card className="max-w-4xl">
           <CardContent className="pt-6 sm:pt-6">
-            <ModuleForm teachers={await teacherOptions()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} />
+            <ModuleForm teachers={await teacherOptions()} categories={await getCategories()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} />
           </CardContent>
         </Card>
       )}

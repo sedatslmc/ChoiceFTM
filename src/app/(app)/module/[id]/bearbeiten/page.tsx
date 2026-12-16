@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { getModule, moduleHasAttendance } from "@/lib/data";
+import { getModule, moduleHasAttendance, getCategories } from "@/lib/data";
 import { copyToNextSemesterAction, deleteModuleAction } from "@/server/module-actions";
 import { semesterOf } from "@/lib/rules";
 import { Alert } from "@/components/ui/alert";
@@ -34,7 +34,7 @@ export default async function EditModulePage({ params, searchParams }: { params:
         )}
         <Card>
           <CardContent className="pt-6 sm:pt-6">
-            <ModuleForm module={module} teachers={await teacherOptions()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} />
+            <ModuleForm module={module} teachers={await teacherOptions()} categories={await getCategories()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} />
           </CardContent>
         </Card>
         {semesterOf(mod.startDate, mod.schoolYear) === 1 && (

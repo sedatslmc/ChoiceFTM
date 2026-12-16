@@ -6,18 +6,14 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { canManageStudent } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { enrollmentStats, getActiveYear, headedClasses, listModules, studentCareer } from "@/lib/data";
+import { enrollmentStats, getActiveYear, headedClasses, studentCareer } from "@/lib/data";
 import { SchoolCareer } from "@/components/app/school-career";
-import { formatDate, formatHours } from "@/lib/utils";
-import { schoolToday } from "@/lib/clock";
-import { classUnenrollAction } from "@/server/class-actions";
-import { ActionButton } from "@/components/app/action-button";
-import { LightBadge } from "@/components/app/badges";
+import { formatHours } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { ClassEnrollForm, ClassPasswordForm } from "../forms";
+import { ClassPasswordForm } from "../forms";
+import { StudentModules } from "../student-modules";
 
 export const metadata: Metadata = { title: "Schüler" };
 
@@ -29,15 +25,10 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
   const headed = user.role === "TEACHER" ? await headedClasses(user.id) : [];
   if (!student || !canManageStudent(user, student, headed)) notFound();
   const year = await getActiveYear();
-  const [stats, modules] = year ? await Promise.all([enrollmentStats(year.id, { studentId: student.id }), listModules(year.id)]) : [[], []];
+  const stats = year ? await enrollmentStats(year.id, { studentId: student.id }) : [];
   const career = await studentCareer(student);
-  const booked = new Set(stats.map((s) => s.moduleId));
   const present = stats.reduce((s, x) => s + x.presentMinutes, 0);
   const planned = stats.reduce((s, x) => s + x.plannedMinutes, 0);
-  const today = await schoolToday();
-  const options = modules
-    .filter((m) => !booked.has(m.id) && m.endDate >= today)
-    .map((m) => ({ id: m.id, label: `#${m.number} ${m.title} (${formatDate(m.startDate)} – ${formatDate(m.endDate)})`, full: m.enrolled >= m.maxParticipants }));
 
   return (
     <>
@@ -98,17 +89,9 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
           )}
         </Card>
         <div className="space-y-6">
-          {year && (
-            <Card>
-              <CardHeader>
-                <CardTitle>In ein Modul eintragen</CardTitle>
-                <CardDescription>Als Klassenvorstand jederzeit möglich, auch außerhalb des Anmeldezeitraums.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ClassEnrollForm studentId={student.id} modules={options} />
-              </CardContent>
-            </Card>
-          )}
+          {year && <StudentModules studentId={student.id} year={year} hint="Als Klassenvorstand jederzeit möglich, auch außerhalb des Anmeldezeitraums." />}
+        </div>
+        <div className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle>Passwort vergessen?</CardTitle>

@@ -53,7 +53,7 @@ export default async function YearPage({
           <YearForm year={year} />
         </CardContent>
       </Card>
-      <Card className="mt-6 max-w-3xl">
+      <Card id="klassenvorstaende" className="mt-6 max-w-3xl scroll-mt-24">
         <CardHeader>
           <CardTitle>Klassen</CardTitle>
           <CardDescription>

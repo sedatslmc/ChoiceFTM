@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories";
+import type { CategoryOption } from "@/lib/categories";
 import { DURATIONS, filterModules, hasFilter, parseModuleFilter, type Duration, type FilterableModule } from "@/lib/module-filter";
 import { cn } from "@/lib/utils";
 import { Input, Select } from "@/components/ui/input";
@@ -20,7 +20,17 @@ export type FilterModule = FilterableModule & { days: string[] };
  * manchmal blieb dabei der vorige Filter stehen). Die Filter stehen trotzdem in der Adresse
  * (?q=…&kategorie=…), eine Suche lässt sich also als Link teilen.
  */
-export function ModuleFilters({ teachers, modules, semester2 }: { teachers: { id: string; name: string }[]; modules: FilterModule[]; semester2: string }) {
+export function ModuleFilters({
+  teachers,
+  categories,
+  modules,
+  semester2,
+}: {
+  teachers: { id: string; name: string }[];
+  categories: CategoryOption[];
+  modules: FilterModule[];
+  semester2: string;
+}) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [values, setValues] = useState(() => fromParams(params));
@@ -62,7 +72,7 @@ export function ModuleFilters({ teachers, modules, semester2 }: { teachers: { id
     update(Object.fromEntries(KEYS.map((k) => [k, ""])));
   };
 
-  const filter = parseModuleFilter(values);
+  const filter = parseModuleFilter(values, categories.map((c) => c.key));
   const visible = useMemo(() => {
     if (!hasFilter(filter)) return null;
     const days = new Map(modules.map((m) => [m.id, new Set(m.days)]));
@@ -108,7 +118,7 @@ export function ModuleFilters({ teachers, modules, semester2 }: { teachers: { id
       </div>
 
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" aria-label="Kategorie">
-        {[["", "Alle"] as const, ...CATEGORIES.map((c) => [c, CATEGORY_LABELS[c]] as const)].map(([value, label]) => (
+        {[["", "Alle"] as const, ...categories.map((c) => [c.key, c.label] as const)].map(([value, label]) => (
           <button
             key={value || "alle"}
             type="button"

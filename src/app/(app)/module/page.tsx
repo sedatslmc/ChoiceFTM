@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, Download, Plus, SearchX } from "lucide-react";
+import { BookOpen, Download, Plus, SearchX, Tags } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
-import { CATEGORY_LABELS } from "@/lib/categories";
-import { getYears, listModules, moduleSessionDays, studentClashes, studentLimitBlocks, yearFromParam, type ModuleRow } from "@/lib/data";
+import { categoryLabel } from "@/lib/categories";
+import { getCategories, getYears, listModules, moduleSessionDays, studentClashes, studentLimitBlocks, yearFromParam, type ModuleRow } from "@/lib/data";
 import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, type RegistrationStatus } from "@/lib/rules";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { YearSelect } from "@/components/app/year-select";
@@ -108,7 +108,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
   const today = utcToZoned(new Date(now)).day;
   const offered = isStudent ? modules.filter((m) => m.endDate >= today) : modules;
   // Gefiltert wird im Browser (ModuleFilters): sofort und ohne dass schnelle Filterwechsel sich überholen.
-  const sessionDays = await moduleSessionDays(year.id);
+  const [sessionDays, categories] = await Promise.all([moduleSessionDays(year.id), getCategories()]);
   const filterData = offered.map((m) => ({
     id: m.id, number: m.number, title: m.title, category: m.category, description: m.description, partner: m.partner,
     location: m.location, teacherId: m.teacherId, coTeacherId: m.coTeacherId, teacherName: m.teacherName,
@@ -140,6 +140,11 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
           <>
             {user.role === "ADMIN" && <YearSelect years={await getYears()} current={year.id} path="/module" />}
             {user.role === "ADMIN" && (
+              <Link href="/kategorien" className={buttonVariants({ variant: "secondary" })}>
+                <Tags /> Kategorien
+              </Link>
+            )}
+            {user.role === "ADMIN" && (
               <a href={`/api/export/module?jahr=${year.id}`} className={buttonVariants({ variant: "secondary" })}>
                 <Download /> CSV
               </a>
@@ -158,7 +163,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
           Jedes Wahlmodul dauert mindestens ein Semester. Danach kannst du neu wählen. Ziel im Schuljahr: {year.targetHours} Stunden.
         </Alert>
       )}
-      {offered.length > 0 && <ModuleFilters teachers={teacherOptions} modules={filterData} semester2={semester2Start(year)} />}
+      {offered.length > 0 && <ModuleFilters teachers={teacherOptions} categories={categories} modules={filterData} semester2={semester2Start(year)} />}
       {offered.length > 0 && (
         <Card data-filter-empty className="hidden">
           <EmptyState icon={SearchX} title="Kein Modul gefunden" description="Ändere die Suche oder setze die Filter zurück." />
@@ -207,8 +212,8 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                               angemeldet
                             </Badge>
                           )}
-                          <Badge tone={m.category === "NACHHILFE" ? "primary" : "neutral"} className="ml-2 align-middle">
-                            {CATEGORY_LABELS[m.category]}
+                          <Badge tone={categories.find((c) => c.key === m.category)?.highlight ? "primary" : "neutral"} className="ml-2 align-middle">
+                            {categoryLabel(categories, m.category)}
                           </Badge>
                           <p className="text-xs text-muted-foreground">
                             {m.partner ? `${m.partner} · ` : ""}
