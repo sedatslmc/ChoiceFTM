@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { formatDayShort, formatTimeRange } from "@/lib/utils";
 import { CardContent } from "@/components/ui/card";
+import { ModuleIconTile } from "@/components/app/icon-tile";
+import type { ModuleIconCols } from "@/lib/data";
 
-export type UpcomingSession = { id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number };
+export type UpcomingSession = { id: string; moduleId: string; title: string; location: string; startsAt: number; durationMinutes: number } & Partial<ModuleIconCols>;
 
 export function SessionList({ sessions }: { sessions: UpcomingSession[] }) {
   if (!sessions.length) return <CardContent className="text-sm text-muted-foreground">Keine anstehenden Termine.</CardContent>;
@@ -17,6 +19,7 @@ export function SessionList({ sessions }: { sessions: UpcomingSession[] }) {
                 {formatTimeRange(s.startsAt, s.durationMinutes)}
               </span>
             </span>
+            <ModuleIconTile m={s} />
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium">{s.title}</span>
               {s.location && <span className="block truncate text-xs text-muted-foreground">{s.location}</span>}

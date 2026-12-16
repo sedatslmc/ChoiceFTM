@@ -5,6 +5,8 @@ import Link from "next/link";
 import type { Module, Schedule } from "@/db/schema";
 import { categoryLabel, type CategoryOption } from "@/lib/categories";
 import { createModuleAction, updateModuleAction } from "@/server/module-actions";
+import { suggestIcon } from "@/lib/icons";
+import { IconPicker } from "@/components/app/icon-picker";
 import { FormMessage } from "@/components/app/form-message";
 import { utcToZoned } from "@/lib/time";
 import { GRADES, parseGrades } from "@/lib/classes";
@@ -45,13 +47,17 @@ export function ModuleForm({
 }) {
   // Eine inzwischen gelöschte Kategorie bleibt beim Bearbeiten wählbar, bis sie geändert wird.
   const options = module && !categories.some((c) => c.key === module.category)
-    ? [...categories, { key: module.category, label: categoryLabel(categories, module.category), highlight: false }]
+    ? [...categories, { key: module.category, label: categoryLabel(categories, module.category), highlight: false, icon: "sparkles", color: "slate" }]
     : categories;
   const [state, action] = useActionState(module ? updateModuleAction : createModuleAction, {});
   const e = state.errors ?? {};
   const v = state.values ?? {};
   const val = (k: string, fallback?: string | number | null) => v[k] ?? (fallback == null ? "" : String(fallback));
   const [schedule, setSchedule] = useState<Schedule>((v.schedule as Schedule) ?? module?.schedule ?? "WEEKLY");
+  // Für die Icon-Vorschau: Titel (passendes Icon) und Kategorie (Farbe, Ersatz-Icon)
+  const [title, setTitle] = useState(val("title", module?.title));
+  const [categoryKey, setCategoryKey] = useState(val("category", module?.category ?? (options.find((c) => c.key === "SONSTIGES") ?? options[0])?.key));
+  const cat = options.find((c) => c.key === categoryKey);
   // Klassenstufen: leer gespeichert = alle angehakt
   const [grades, setGrades] = useState<number[]>(() => {
     const saved = v.grades !== undefined ? v.grades.split(",").map(Number) : parseGrades(module?.grades);
@@ -67,20 +73,28 @@ export function ModuleForm({
       <section className="space-y-4">
         <h2 className="text-sm font-semibold">Beschreibung</h2>
         <Field label="Titel" htmlFor="title" error={e.title}>
-          <Input id="title" name="title" defaultValue={val("title", module?.title)} required />
+          <Input id="title" name="title" defaultValue={val("title", module?.title)} onChange={(ev) => setTitle(ev.target.value)} required />
         </Field>
         <Field label="Beschreibung" htmlFor="description" error={e.description}>
           <Textarea id="description" name="description" rows={4} defaultValue={val("description", module?.description)} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Kategorie" htmlFor="category" error={e.category} hint="Hilft Schülern beim Filtern, z. B. nach Nachhilfe.">
-            <Select id="category" name="category" defaultValue={val("category", module?.category ?? (options.find((c) => c.key === "SONSTIGES") ?? options[0])?.key)}>
+            <Select id="category" name="category" value={categoryKey} onChange={(ev) => setCategoryKey(ev.target.value)}>
               {options.map((c) => (
                 <option key={c.key} value={c.key}>
                   {c.label}
                 </option>
               ))}
             </Select>
+          </Field>
+          <Field label="Icon" htmlFor="icon" hint="Erscheint in der Modulliste und auf der Übersicht. Die Farbe kommt von der Kategorie.">
+            <IconPicker
+              id="icon"
+              defaultIcon={val("icon", module?.icon)}
+              color={cat?.color}
+              auto={suggestIcon(title) ?? cat?.icon ?? "sparkles"}
+            />
           </Field>
           {canChooseTeacher && (
             <Field label="Verantwortliche Lehrperson" htmlFor="teacherId" error={e.teacherId}>

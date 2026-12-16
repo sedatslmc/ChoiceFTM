@@ -5,6 +5,8 @@
  *
  * Werte sind HSL-Tripel ohne hsl(), passend zu den Farbvariablen in globals.css.
  */
+import { ICON_COLORS, type IconColor } from "./icons";
+
 const FIXED: Record<string, string> = {
   NACHHILFE: "211 100% 50%", // Blau
   GESUNDHEIT: "354 85% 52%", // Rot
@@ -17,7 +19,9 @@ const FIXED: Record<string, string> = {
 
 const PALETTE = ["250 70% 60%", "330 75% 55%", "170 70% 36%", "48 95% 45%", "12 85% 55%", "265 55% 55%", "95 55% 40%", "200 70% 50%"];
 
-export function categoryColor(key: string): string {
+/** `color`: von der Administration gewählte Farbe (categories.color), hat Vorrang. */
+export function categoryColor(key: string, color?: string | null): string {
+  if (color && color in ICON_COLORS) return ICON_COLORS[color as IconColor].hsl;
   const fixed = FIXED[key];
   if (fixed) return fixed;
   let hash = 0;
