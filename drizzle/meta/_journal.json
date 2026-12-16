@@ -91,6 +91,8 @@
       "version": "6",
       "when": 1797425175305,
       "tag": "0012_icons",
+      "when": 1797425589324,
+      "tag": "0012_klassenstufen",
       "breakpoints": true
     }
   ]

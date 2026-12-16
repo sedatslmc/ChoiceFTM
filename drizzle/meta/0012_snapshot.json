@@ -2,6 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "3cc98aee-b296-43a8-bd9a-88dce6d7b338",
+  "id": "bf008f5d-e91f-41c9-b896-769ff4835624",
   "prevId": "91fb5642-10fa-417b-98ca-a27d7a5e3c78",
   "tables": {
     "attendances": {
@@ -505,6 +506,13 @@
         "registration_end": {
           "name": "registration_end",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "grades": {
+          "name": "grades",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

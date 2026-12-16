@@ -70,6 +70,8 @@ export type ModuleRow = ModuleIconCols & {
   costCents: number | null;
   registrationStart: number | null;
   registrationEnd: number | null;
+  /** Klassenstufen, z. B. "5" oder "3,4"; null = alle */
+  grades: string | null;
   teacherId: string;
   /** Beide Lehrpersonen, z. B. "Thomas Lehrer & Katharina Berger" */
   teacherName: string;
@@ -88,7 +90,7 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
     SELECT m.id, m.number, m.title, m.category, m.icon, k.icon AS categoryIcon, k.color, m.description, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
            m.schedule, m.min_participants AS minParticipants, m.max_participants AS maxParticipants,
            m.cost_cents AS costCents, m.registration_start AS registrationStart, m.registration_end AS registrationEnd,
-           m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
+           m.grades, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
            u.first_name || ' ' || u.last_name AS primaryTeacherName,
            c.first_name || ' ' || c.last_name AS coTeacherName,
            u.first_name || ' ' || u.last_name || coalesce(' & ' || c.first_name || ' ' || c.last_name, '') AS teacherName,

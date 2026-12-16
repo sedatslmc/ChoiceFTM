@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
 import { ModuleIconTile } from "@/components/app/icon-tile";
+import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { getCategories, getYears, listModules, moduleSessionDays, studentClashes, studentLimitBlocks, yearFromParam, type ModuleRow } from "@/lib/data";
 import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, type RegistrationStatus } from "@/lib/rules";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
@@ -107,7 +108,10 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
     : [new Map(), new Set<string>()];
   const now = await getNow();
   const today = utcToZoned(new Date(now)).day;
-  const offered = isStudent ? modules.filter((m) => m.endDate >= today) : modules;
+  // Schüler sehen nur Module für ihre Klassenstufe (eigene Anmeldungen bleiben sichtbar)
+  const offered = isStudent
+    ? modules.filter((m) => mine.has(m.id) || (m.endDate >= today && gradeAllowed(m.grades, user.className)))
+    : modules;
   // Gefiltert wird im Browser (ModuleFilters): sofort und ohne dass schnelle Filterwechsel sich überholen.
   const [sessionDays, categories] = await Promise.all([moduleSessionDays(year.id), getCategories()]);
   const filterData = offered.map((m) => ({
@@ -159,6 +163,9 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
         }
       />
       <FlashToast param="geloescht" message="Modul gelöscht." />
+      {params.angelegt && (
+        <FlashToast param="angelegt" message={`Modul angelegt mit ${Number(params.angelegt) || 0} Terminen.`} />
+      )}
       {isStudent && (
         <Alert tone="info" className="mb-4">
           Jedes Wahlmodul dauert mindestens ein Semester. Danach kannst du neu wählen. Ziel im Schuljahr: {year.targetHours} Stunden.
@@ -230,6 +237,31 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                                   <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} />
                                 </div>
                               )}
+                          <Link href={`/module/${m.id}`} className="font-medium hover:text-primary">
+                            {m.title}
+                          </Link>
+                          {enrolled && (
+                            <Badge tone="success" className="ml-2">
+                              angemeldet
+                            </Badge>
+                          )}
+                          <Badge tone={categories.find((c) => c.key === m.category)?.highlight ? "primary" : "neutral"} className="ml-2 align-middle">
+                            {categoryLabel(categories, m.category)}
+                          </Badge>
+                          {gradesLabel(m.grades) && (
+                            <Badge tone="outline" className="ml-2 align-middle">
+                              nur {gradesLabel(m.grades)}
+                            </Badge>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {m.partner ? `${m.partner} · ` : ""}
+                            {m.teacherName}
+                            {m.location ? ` · ${m.location}` : ""}
+                            {m.costCents ? ` · ${formatCurrency(m.costCents)}` : ""}
+                          </p>
+                          {isStudent && (
+                            <div className="mt-2 sm:hidden">
+                              <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} />
                             </div>
                           </div>
                         </TD>
