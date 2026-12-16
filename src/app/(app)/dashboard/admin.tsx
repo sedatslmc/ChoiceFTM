@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Download, Settings } from "lucide-react";
+import { CheckCircle2, ChevronRight, Download, Plus, Settings, Tags, UserPlus } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
-import type { SessionUser } from "@/lib/auth/session";
-import { classHeadList, countUsers, getYears, listModules, studentTotals } from "@/lib/data";
-import { LIGHT_LABELS, semester2Start, semesterOf, type Light } from "@/lib/rules";
-import { formatDate, formatHours } from "@/lib/utils";
+import { classHeadList, countUsers, getYears, listModules, missingAttendanceByModule, sessionsOnDay, studentTotals } from "@/lib/data";
+import { parseClasses } from "@/lib/classes";
+import { isLive, LIGHT_LABELS, semester2Start, semesterOf, type Light } from "@/lib/rules";
+import { formatDate, formatDayShort, formatHours, formatTimeRange } from "@/lib/utils";
+import { getNow, schoolToday } from "@/lib/clock";
 import { LightBadge } from "@/components/app/badges";
 import { YearSelect } from "@/components/app/year-select";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { schoolToday } from "@/lib/clock";
+import { cn } from "@/lib/utils";
 
 const EXPORTS = [
   ["module", "Module"],
@@ -23,17 +24,54 @@ const EXPORTS = [
   ["anwesenheit", "Anwesenheit"],
 ] as const;
 
-function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
-  return (
-    <div className="glass rounded-2xl p-4">
+/** Kennzahl; mit `href` anklickbar, `alert` färbt die Zahl, wenn etwas zu tun ist. */
+function Stat({ label, value, hint, href, alert }: { label: string; value: React.ReactNode; hint?: string; href?: string; alert?: boolean }) {
+  const body = (
+    <>
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="tabular mt-1 text-2xl font-semibold">{value}</p>
+      <p className={cn("tabular mt-1 text-2xl font-semibold", alert && "text-warning")}>{value}</p>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
+    </>
+  );
+  return href ? (
+    <Link href={href} className="glass block rounded-2xl p-4 transition-colors hover:bg-foreground/[0.03]">
+      {body}
+    </Link>
+  ) : (
+    <div className="glass rounded-2xl p-4">{body}</div>
   );
 }
 
-/** Administrator: Schuljahr und Anmeldung, Kennzahlen, Zuteilung, Exporte und Stunden aller Schüler auf einer Seite. */
+/** Ein Punkt unter „Zu erledigen“: aufklappbar, mit Anzahl und Einträgen. */
+function Todo({ title, count, tone = "warning", children }: { title: string; count: number; tone?: "warning" | "danger"; children: React.ReactNode }) {
+  if (count === 0) return null;
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-foreground/[0.04] sm:px-6 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2 font-medium">
+          <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+          {title}
+        </span>
+        <Badge tone={tone} className="tabular">
+          {count}
+        </Badge>
+      </summary>
+      <ul className="max-h-72 overflow-y-auto pb-2">{children}</ul>
+    </details>
+  );
+}
+
+function TodoItem({ href, children, right }: { href: string; children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <li>
+      <Link href={href} className="flex items-center justify-between gap-3 py-1.5 pl-11 pr-5 text-sm hover:bg-foreground/[0.04] sm:pr-6">
+        <span className="min-w-0">{children}</span>
+        {right && <span className="tabular shrink-0 text-muted-foreground">{right}</span>}
+      </Link>
+    </li>
+  );
+}
+
 /** Schüler nach Klasse gruppieren (Klassen natürlich sortiert, z. B. 2a vor 10a). */
 function byClass<T extends { className: string | null }>(list: T[]): [string, T[]][] {
   const map = new Map<string, T[]>();
@@ -44,23 +82,41 @@ function byClass<T extends { className: string | null }>(list: T[]): [string, T[
   return [...map].sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true }));
 }
 
-export async function AdminDashboard({
-  user,
-  year,
-  lightFilter,
-  classFilter,
-}: {
-  user: SessionUser;
-  year: SchoolYear;
-  lightFilter?: string;
-  classFilter?: string;
-}) {
-  const [counts, modules, totals, years, heads] = await Promise.all([countUsers(), listModules(year.id), studentTotals(year), getYears(), classHeadList()]);
+/**
+ * Administrator: oben, was zu tun ist (fehlende Anwesenheit, zu wenig Teilnehmer, Schüler ohne
+ * genug Stunden, Klassen ohne Klassenvorstand), daneben die Termine von heute und die Verwaltung,
+ * darunter die Stunden je Klasse bzw. Schüler.
+ */
+export async function AdminDashboard({ year, lightFilter, classFilter }: { year: SchoolYear; lightFilter?: string; classFilter?: string }) {
+  const today = await schoolToday();
+  const [counts, modules, totals, years, heads, missing, todaySessions, now] = await Promise.all([
+    countUsers(),
+    listModules(year.id),
+    studentTotals(year),
+    getYears(),
+    classHeadList(),
+    missingAttendanceByModule(year.id),
+    sessionsOnDay(year.id, today),
+    getNow(),
+  ]);
   const n = (role: string) => counts.find((c) => c.role === role)?.n ?? 0;
   const enrollments = modules.reduce((s, m) => s + m.enrolled, 0);
-  const completed = totals.reduce((s, t) => s + t.completedMinutes, 0);
   const insufficient = totals.filter((t) => t.insufficient);
-  const semester = semesterOf(await schoolToday(), year);
+  const withoutModule = totals.filter((t) => t.modules === 0);
+  const withoutClass = totals.filter((t) => !t.className);
+  const running = modules.filter((m) => m.endDate >= today);
+  const underMin = running.filter((m) => m.enrolled < m.minParticipants);
+  const full = running.filter((m) => m.enrolled >= m.maxParticipants);
+  const noSessions = modules.filter((m) => m.sessionCount === 0);
+  const yearClasses = parseClasses(year.classes);
+  const studentClasses = new Set(totals.map((t) => t.className).filter((c): c is string => Boolean(c)));
+  const classesWithoutHead = [...new Set([...yearClasses, ...studentClasses])]
+    .filter((c) => !heads.has(c))
+    .sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+  const missingSessions = missing.reduce((s, m) => s + m.sessions, 0);
+  const todoCount = missing.length + underMin.length + withoutModule.length + insufficient.length + classesWithoutHead.length + withoutClass.length + noSessions.length;
+
+  const semester = semesterOf(today, year);
   const lights = (["green", "yellow", "red", "neutral"] as Light[]).map((l) => ({ l, n: totals.filter((t) => t.light === l).length }));
   const filter = lights.some((x) => x.l === lightFilter) ? (lightFilter as Light) : undefined;
   const shown = filter ? totals.filter((t) => t.light === filter) : totals;
@@ -70,90 +126,187 @@ export async function AdminDashboard({
   const klasse = classFilter === "alle" || classes.some(([c]) => c === classFilter) ? classFilter : undefined;
   const students = klasse && klasse !== "alle" ? shown.filter((t) => (t.className ?? "Ohne Klasse") === klasse) : shown;
   const href = (p: { ampel?: string; klasse?: string }) =>
-    `/dashboard?${yearParam}${p.ampel ? `ampel=${p.ampel}&` : ""}${p.klasse ? `klasse=${encodeURIComponent(p.klasse)}` : ""}`;
+    `/dashboard?${yearParam}${p.ampel ? `ampel=${p.ampel}&` : ""}${p.klasse ? `klasse=${encodeURIComponent(p.klasse)}` : ""}#stunden`;
 
   return (
     <>
       <PageHeader
-        title={`Hallo ${user.firstName}`}
-        description={`Schuljahr ${year.name} · Stundenziel ${year.targetHours} h · ${semester}. Semester (2. Semester ab ${formatDate(semester2Start(year))})`}
-        actions={
-          <>
-            <YearSelect years={years} current={year.id} path="/dashboard" />
-            <Link href={`/schuljahre/${year.id}`} className={buttonVariants({ variant: "secondary" })}>
-              <Settings /> Schuljahr
-            </Link>
-          </>
-        }
+        title="Übersicht"
+        description={`Schuljahr ${year.name}${year.active ? "" : " (Historie)"} · ${semester}. Semester${semester === 1 ? `, das 2. beginnt am ${formatDate(semester2Start(year))}` : ""} · Ziel ${year.targetHours} h pro Schüler`}
+        actions={<YearSelect years={years} current={year.id} path="/dashboard" />}
       />
 
-
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Schüler" value={n("STUDENT")} hint={`${n("TEACHER")} Lehrpersonen`} />
-        <Stat label="Module" value={modules.length} hint={`${enrollments} Anmeldungen`} />
-        <Stat label="Absolviert gesamt" value={formatHours(completed)} />
-        <Stat label="Zu wenig zugeteilt" value={insufficient.length} hint={`unter ${year.targetHours} h gebucht`} />
+        <Stat label="Schüler" value={n("STUDENT")} hint={`${n("TEACHER")} Lehrpersonen · ${enrollments} Anmeldungen`} href="/benutzer?rolle=STUDENT" />
+        <Stat
+          label="Zu wenig Stunden gebucht"
+          value={insufficient.length}
+          hint={withoutModule.length ? `davon ${withoutModule.length} ohne Modul` : `unter ${year.targetHours} h`}
+          alert={insufficient.length > 0}
+        />
+        <Stat
+          label="Module"
+          value={modules.length}
+          hint={underMin.length ? `${underMin.length} unter Mindestzahl · ${full.length} voll` : `${full.length} voll`}
+          href="/module"
+          alert={underMin.length > 0}
+        />
+        <Stat
+          label="Anwesenheit offen"
+          value={missingSessions}
+          hint={missingSessions ? `Termine in ${missing.length} ${missing.length === 1 ? "Modul" : "Modulen"}` : "alles eingetragen"}
+          alert={missingSessions > 0}
+        />
       </div>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_18rem]">
-        <Card>
+      <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_22rem]">
+        <Card className="h-fit">
           <CardHeader>
-            <CardTitle>Zu wenig zugeteilt</CardTitle>
-            <CardDescription>Gebuchte Module ergeben weniger als {year.targetHours} Stunden.</CardDescription>
+            <CardTitle>Zu erledigen</CardTitle>
+            <CardDescription>Aufklappen für Details, jeder Eintrag führt direkt zur richtigen Seite.</CardDescription>
           </CardHeader>
-          {insufficient.length === 0 ? (
-            <CardContent className="text-sm text-muted-foreground">Alle Schüler haben genug Stunden gebucht.</CardContent>
+          {todoCount === 0 ? (
+            <CardContent className="flex items-center gap-2 text-sm text-success">
+              <CheckCircle2 className="size-4" /> Nichts offen.
+            </CardContent>
           ) : (
-            <div className="max-h-80 divide-y overflow-y-auto border-t">
-              {byClass(insufficient).map(([cls, list]) => (
-                <details key={cls} className="group">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-2.5 text-sm hover:bg-foreground/[0.04] sm:px-6 [&::-webkit-details-marker]:hidden">
-                    <span className="font-medium">Klasse {cls}</span>
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      {list.filter((t) => t.modules === 0).length > 0 && <Badge tone="danger">{list.filter((t) => t.modules === 0).length} ohne Modul</Badge>}
-                      <span className="tabular">{list.length} Schüler</span>
-                    </span>
+            <div className="divide-y border-t">
+              <Todo title="Anwesenheit nicht eingetragen" count={missing.length} tone="danger">
+                {missing.map((m) => (
+                  <TodoItem key={m.moduleId} href={`/module/${m.moduleId}/termin/${m.oldestSessionId}`} right={`${m.sessions} ${m.sessions === 1 ? "Termin" : "Termine"} · seit ${formatDayShort(m.oldestStartsAt)}`}>
+                    {m.title} <span className="text-muted-foreground">· {m.teacherName}</span>
+                  </TodoItem>
+                ))}
+              </Todo>
+              <Todo title="Schüler ohne Modul" count={withoutModule.length} tone="danger">
+                {withoutModule.map((t) => (
+                  <TodoItem key={t.id} href={`/benutzer/${t.id}`} right={t.className ?? "ohne Klasse"}>
+                    {t.lastName}, {t.firstName}
+                  </TodoItem>
+                ))}
+              </Todo>
+              <Todo title={`Unter ${year.targetHours} h gebucht`} count={insufficient.length}>
+                {byClass(insufficient).map(([cls, list]) => (
+                  <TodoItem key={cls} href={href({ klasse: cls })} right={`${list.length} Schüler`}>
+                    Klasse {cls}
+                  </TodoItem>
+                ))}
+              </Todo>
+              <Todo title="Module unter der Mindestzahl" count={underMin.length}>
+                {underMin.map((m) => (
+                  <TodoItem key={m.id} href={`/module/${m.id}`} right={`${m.enrolled} / min. ${m.minParticipants}`}>
+                    {m.title} <span className="text-muted-foreground">· ab {formatDate(m.startDate)}</span>
+                  </TodoItem>
+                ))}
+              </Todo>
+              <Todo title="Module ohne Termine" count={noSessions.length}>
+                {noSessions.map((m) => (
+                  <TodoItem key={m.id} href={`/module/${m.id}`} right={m.teacherName}>
+                    {m.title}
+                  </TodoItem>
+                ))}
+              </Todo>
+              <Todo title="Klassen ohne Klassenvorstand" count={classesWithoutHead.length}>
+                {classesWithoutHead.map((c) => (
+                  <TodoItem key={c} href={`/schuljahre/${year.id}#klassenvorstaende`}>
+                    Klasse {c}
+                  </TodoItem>
+                ))}
+              </Todo>
+              <Todo title="Schüler ohne Klasse" count={withoutClass.length}>
+                {withoutClass.map((t) => (
+                  <TodoItem key={t.id} href={`/benutzer/${t.id}`}>
+                    {t.lastName}, {t.firstName}
+                  </TodoItem>
+                ))}
+              </Todo>
+            </div>
+          )}
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Heute</CardTitle>
+              <CardDescription>{todaySessions.length ? `${todaySessions.length} Termine` : "Keine Termine."}</CardDescription>
+            </CardHeader>
+            {todaySessions.length > 0 && (
+              <ul className="max-h-80 divide-y overflow-y-auto border-t">
+                {todaySessions.map((s) => {
+                  const live = isLive(s, now);
+                  const over = s.startsAt + s.durationMinutes * 60000 < now;
+                  return (
+                    <li key={s.id}>
+                      <Link href={`/module/${s.moduleId}/termin/${s.id}`} className="block px-5 py-2.5 text-sm hover:bg-foreground/[0.04] sm:px-6">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="tabular text-muted-foreground">{formatTimeRange(s.startsAt, s.durationMinutes)}</span>
+                          {live ? (
+                            <Badge tone="success" dot>
+                              läuft
+                            </Badge>
+                          ) : over && s.recorded < s.enrolled ? (
+                            <Badge tone="danger">Anwesenheit fehlt</Badge>
+                          ) : over ? (
+                            <Badge tone="neutral">erledigt</Badge>
+                          ) : null}
+                        </span>
+                        <span className="block font-medium">{s.title}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {s.teacherName}
+                          {s.location ? ` · ${s.location}` : ""} · {s.enrolled} Teilnehmer
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Verwaltung</CardTitle>
+            </CardHeader>
+            <ul className="border-t py-1 text-sm">
+              {(
+                [
+                  [`/schuljahre/${year.id}`, Settings, "Schuljahr, Klassen & Klassenvorstände"],
+                  ["/kategorien", Tags, "Modulkategorien"],
+                  ["/module/neu", Plus, "Neues Modul"],
+                  ["/benutzer/neu", UserPlus, "Person anlegen oder importieren"],
+                ] as const
+              ).map(([to, Icon, label]) => (
+                <li key={to}>
+                  <Link href={to} className="flex items-center gap-2.5 px-5 py-2 hover:bg-foreground/[0.04] sm:px-6">
+                    <Icon className="size-4 text-primary" /> {label}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <details className="group">
+                  <summary className="flex cursor-pointer list-none items-center gap-2.5 px-5 py-2 hover:bg-foreground/[0.04] sm:px-6 [&::-webkit-details-marker]:hidden">
+                    <Download className="size-4 text-primary" /> CSV-Exporte
+                    <ChevronRight className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-90" />
                   </summary>
                   <ul className="pb-1">
-                    {list.map((t) => (
-                      <li key={t.id}>
-                        <Link href={`/benutzer/${t.id}`} className="flex items-center justify-between gap-3 py-1.5 pl-9 pr-5 text-sm hover:bg-foreground/[0.04] sm:pr-6">
-                          <span>
-                            {t.lastName}, {t.firstName}
-                          </span>
-                          {t.modules === 0 ? (
-                            <Badge tone="danger">kein Modul</Badge>
-                          ) : (
-                            <span className="tabular text-muted-foreground">{formatHours(t.plannedMinutes)}</span>
-                          )}
-                        </Link>
+                    {EXPORTS.map(([key, label]) => (
+                      <li key={key}>
+                        <a href={`/api/export/${key}?jahr=${year.id}`} className="block py-1.5 pl-12 pr-5 hover:bg-foreground/[0.04]">
+                          {label}
+                        </a>
                       </li>
                     ))}
                   </ul>
                 </details>
-              ))}
-            </div>
-          )}
-        </Card>
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Exporte (CSV)</CardTitle>
-          </CardHeader>
-          <ul className="border-t py-1">
-            {EXPORTS.map(([key, label]) => (
-              <li key={key}>
-                <a href={`/api/export/${key}?jahr=${year.id}`} className="flex items-center gap-2.5 px-5 py-2 text-sm hover:bg-foreground/[0.04] sm:px-6">
-                  <Download className="size-4 text-primary" /> {label}
-                </a>
               </li>
-            ))}
-          </ul>
-        </Card>
+            </ul>
+          </Card>
+        </div>
       </div>
 
-      <Card>
+      <Card id="stunden" className="scroll-mt-24">
         <CardHeader>
-          <CardTitle>Stunden je Schüler</CardTitle>
+          <CardTitle>Stunden je Klasse</CardTitle>
           <div className="flex flex-wrap gap-1.5 pt-2">
             <Link href={href({ klasse })} scroll={false} className={buttonVariants({ size: "sm", variant: filter ? "ghost" : "secondary" })}>
               Alle ({totals.length})
@@ -198,14 +351,16 @@ export async function AdminDashboard({
                 <TH className="hidden lg:table-cell">Klassenvorstand</TH>
                 <TH>Schüler</TH>
                 <TH>Ø absolviert</TH>
+                <TH className="hidden md:table-cell">Ø gebucht</TH>
                 <TH className="hidden md:table-cell">Zu wenig gebucht</TH>
                 <TH className="hidden sm:table-cell">Ampel</TH>
               </TR>
             </THead>
             <TBody>
               {classes.map(([cls, list]) => {
-                const avg = list.reduce((sum, t) => sum + t.completedMinutes, 0) / list.length;
+                const avg = (key: "completedMinutes" | "plannedMinutes") => Math.round(list.reduce((sum, t) => sum + t[key], 0) / list.length);
                 const few = list.filter((t) => t.insufficient).length;
+                const none = list.filter((t) => t.modules === 0).length;
                 return (
                   <TR key={cls}>
                     <TD>
@@ -213,10 +368,24 @@ export async function AdminDashboard({
                         {cls}
                       </Link>
                     </TD>
-                    <TD className="hidden text-muted-foreground lg:table-cell">{heads.get(cls)?.teacherName ?? "–"}</TD>
+                    <TD className="hidden lg:table-cell">
+                      {heads.get(cls)?.teacherName ?? (
+                        <Link href={`/schuljahre/${year.id}#klassenvorstaende`} className="text-warning hover:underline">
+                          fehlt
+                        </Link>
+                      )}
+                    </TD>
                     <TD className="tabular">{list.length}</TD>
-                    <TD className="tabular">{formatHours(Math.round(avg))}</TD>
-                    <TD className="tabular hidden md:table-cell">{few > 0 ? <Badge tone="warning">{few}</Badge> : "–"}</TD>
+                    <TD className="tabular">{formatHours(avg("completedMinutes"))}</TD>
+                    <TD className="tabular hidden md:table-cell">{formatHours(avg("plannedMinutes"))}</TD>
+                    <TD className="tabular hidden md:table-cell">
+                      {few > 0 ? <Badge tone="warning">{few}</Badge> : "–"}
+                      {none > 0 && (
+                        <Badge tone="danger" className="ml-1.5">
+                          {none} ohne Modul
+                        </Badge>
+                      )}
+                    </TD>
                     <TD className="hidden sm:table-cell">
                       <span className="flex gap-1.5">
                         {(["green", "yellow", "red"] as Light[]).map((l) => {
@@ -237,7 +406,8 @@ export async function AdminDashboard({
                 <TH>Name</TH>
                 <TH className="hidden sm:table-cell">Klasse</TH>
                 <TH>Absolviert</TH>
-                <TH className="hidden md:table-cell">Offen</TH>
+                <TH className="hidden md:table-cell">Gebucht</TH>
+                <TH className="hidden md:table-cell">Module</TH>
                 <TH>Quote</TH>
               </TR>
             </THead>
@@ -251,7 +421,15 @@ export async function AdminDashboard({
                   </TD>
                   <TD className="hidden sm:table-cell">{t.className ?? "–"}</TD>
                   <TD className="tabular">{formatHours(t.completedMinutes)}</TD>
-                  <TD className="tabular hidden md:table-cell">{formatHours(t.openMinutes)}</TD>
+                  <TD className="tabular hidden md:table-cell">
+                    {formatHours(t.plannedMinutes)}
+                    {t.insufficient && (
+                      <Badge tone="warning" className="ml-1.5">
+                        zu wenig
+                      </Badge>
+                    )}
+                  </TD>
+                  <TD className="tabular hidden md:table-cell">{t.modules || <Badge tone="danger">keins</Badge>}</TD>
                   <TD>
                     <LightBadge light={t.light} quota={t.quota} />
                   </TD>

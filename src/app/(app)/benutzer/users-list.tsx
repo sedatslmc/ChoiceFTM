@@ -21,6 +21,10 @@ export type ListUser = {
   role: Role;
   className: string | null;
   active: boolean;
+  /** Kurzinfo: Stunden (Schüler) bzw. Module und Klassenvorstand (Lehrpersonen) */
+  detail: string | null;
+  /** Schüler ist in keinem Modul */
+  warn: boolean;
 };
 
 /**
@@ -106,7 +110,7 @@ export function UsersList({ users }: { users: ListUser[] }) {
                 <TH>Name</TH>
                 <TH>Rolle</TH>
                 <TH className="hidden sm:table-cell">Klasse</TH>
-                <TH>Status</TH>
+                <TH className="hidden md:table-cell">Stunden bzw. Module</TH>
               </TR>
             </THead>
             <TBody>
@@ -118,6 +122,9 @@ export function UsersList({ users }: { users: ListUser[] }) {
                       <span className="min-w-0">
                         <span className="block font-medium">
                           {u.lastName}, {u.firstName}
+                          {!u.active && (
+                            <Badge className="ml-2 align-middle">deaktiviert</Badge>
+                          )}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">{u.email}</span>
                       </span>
@@ -125,7 +132,7 @@ export function UsersList({ users }: { users: ListUser[] }) {
                   </TD>
                   <TD>{ROLE_LABELS[u.role]}</TD>
                   <TD className="hidden sm:table-cell">{u.className ?? "–"}</TD>
-                  <TD>{u.active ? <Badge tone="success">aktiv</Badge> : <Badge>deaktiviert</Badge>}</TD>
+                  <TD className={u.warn ? "hidden text-warning md:table-cell" : "hidden text-muted-foreground md:table-cell"}>{u.detail ?? "–"}</TD>
                 </TR>
               ))}
             </TBody>

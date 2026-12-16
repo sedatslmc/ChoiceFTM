@@ -4,6 +4,8 @@ import { asc } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
+import { classHeadList, getActiveYear, listModules, studentTotals } from "@/lib/data";
+import { formatHours } from "@/lib/utils";
 import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -31,6 +33,29 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     .orderBy(asc(schema.users.role), asc(schema.users.lastName), asc(schema.users.firstName))
     .limit(LIMIT);
 
+  // Kurzinfo je Person: Schüler mit Stunden, Lehrpersonen mit Modulen und Klassenvorstand
+  const year = await getActiveYear();
+  const [totals, modules, heads] = year ? await Promise.all([studentTotals(year), listModules(year.id), classHeadList()]) : [[], [], new Map()];
+  const hours = new Map(totals.map((t) => [t.id, t]));
+  const teaching = new Map<string, number>();
+  for (const m of modules) for (const t of [m.teacherId, m.coTeacherId]) if (t) teaching.set(t, (teaching.get(t) ?? 0) + 1);
+  const headOf = new Map<string, string[]>();
+  for (const [cls, h] of heads) headOf.set(h.teacherId, [...(headOf.get(h.teacherId) ?? []), cls]);
+  const rows = users.map((u) => {
+    const t = hours.get(u.id);
+    const n = teaching.get(u.id) ?? 0;
+    const kv = headOf.get(u.id);
+    const detail =
+      u.role === "STUDENT"
+        ? t
+          ? t.modules === 0
+            ? "kein Modul"
+            : `${formatHours(t.completedMinutes)} absolviert · ${formatHours(t.plannedMinutes)} gebucht`
+          : null
+        : [n ? `${n} ${n === 1 ? "Modul" : "Module"}` : null, kv ? `KV ${kv.join(", ")}` : null].filter(Boolean).join(" · ") || null;
+    return { ...u, detail, warn: u.role === "STUDENT" && t?.modules === 0 };
+  });
+
   return (
     <>
       <PageHeader
@@ -47,7 +72,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           Benutzer angelegt.
         </Alert>
       )}
-      <UsersList users={users} />
+      <UsersList users={rows} />
     </>
   );
 }

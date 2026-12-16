@@ -38,7 +38,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         />
       </Card>
     );
-  if (user.role === "ADMIN") return <AdminDashboard user={user} year={year} lightFilter={params.ampel} classFilter={params.klasse} />;
+  if (user.role === "ADMIN") return <AdminDashboard year={year} lightFilter={params.ampel} classFilter={params.klasse} />;
   if (user.role === "TEACHER") return <TeacherDashboard user={user} year={year} />;
   return <StudentDashboard user={user} year={year} />;
 }

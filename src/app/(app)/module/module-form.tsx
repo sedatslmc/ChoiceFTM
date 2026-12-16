@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import type { Module, Schedule } from "@/db/schema";
-import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories";
+import { categoryLabel, type CategoryOption } from "@/lib/categories";
 import { createModuleAction, updateModuleAction } from "@/server/module-actions";
 import { FormMessage } from "@/components/app/form-message";
 import { utcToZoned } from "@/lib/time";
@@ -27,7 +27,23 @@ type Teacher = { id: string; name: string };
  * `teachers`: alle möglichen Lehrpersonen. `canChooseTeacher`: nur Admins wählen die zuständige
  * Lehrperson; legt eine Lehrperson ein Modul an, ist sie selbst zuständig.
  */
-export function ModuleForm({ module, teachers, canChooseTeacher, selfId }: { module?: Module; teachers: Teacher[]; canChooseTeacher: boolean; selfId: string }) {
+export function ModuleForm({
+  module,
+  teachers,
+  categories,
+  canChooseTeacher,
+  selfId,
+}: {
+  module?: Module;
+  teachers: Teacher[];
+  categories: CategoryOption[];
+  canChooseTeacher: boolean;
+  selfId: string;
+}) {
+  // Eine inzwischen gelöschte Kategorie bleibt beim Bearbeiten wählbar, bis sie geändert wird.
+  const options = module && !categories.some((c) => c.key === module.category)
+    ? [...categories, { key: module.category, label: categoryLabel(categories, module.category), highlight: false }]
+    : categories;
   const [state, action] = useActionState(module ? updateModuleAction : createModuleAction, {});
   const e = state.errors ?? {};
   const v = state.values ?? {};
@@ -49,10 +65,10 @@ export function ModuleForm({ module, teachers, canChooseTeacher, selfId }: { mod
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Kategorie" htmlFor="category" error={e.category} hint="Hilft Schülern beim Filtern, z. B. nach Nachhilfe.">
-            <Select id="category" name="category" defaultValue={val("category", module?.category ?? "SONSTIGES")}>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {CATEGORY_LABELS[c]}
+            <Select id="category" name="category" defaultValue={val("category", module?.category ?? (options.find((c) => c.key === "SONSTIGES") ?? options[0])?.key)}>
+              {options.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
                 </option>
               ))}
             </Select>

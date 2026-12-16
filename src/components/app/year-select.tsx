@@ -1,7 +1,9 @@
+"use client";
+
 import type { SchoolYear } from "@/db/schema";
 
-/** Auswahl des Schuljahres (auch ältere für die Historie). Funktioniert ohne JavaScript. */
-export function YearSelect({ years, current, path }: { years: SchoolYear[]; current: string; path: string }) {
+/** Auswahl des Schuljahres (auch ältere für die Historie). Wechselt sofort beim Auswählen, ohne extra Knopf. */
+export function YearSelect({ years, current, path }: { years: Pick<SchoolYear, "id" | "name" | "active">[]; current: string; path: string }) {
   if (years.length < 2) return null;
   return (
     <form action={path} className="flex items-center gap-2">
@@ -12,6 +14,7 @@ export function YearSelect({ years, current, path }: { years: SchoolYear[]; curr
         id="jahr"
         name="jahr"
         defaultValue={current}
+        onChange={(e) => e.currentTarget.form?.requestSubmit()}
         className="h-9 rounded-full bg-foreground/[0.06] px-3 text-sm"
       >
         {years.map((y) => (
@@ -21,9 +24,6 @@ export function YearSelect({ years, current, path }: { years: SchoolYear[]; curr
           </option>
         ))}
       </select>
-      <button type="submit" className="h-9 rounded-full bg-foreground/[0.06] px-4 text-sm font-medium hover:bg-foreground/[0.1]">
-        Anzeigen
-      </button>
     </form>
   );
 }

@@ -35,5 +35,8 @@ describe("Migrationen erhalten bestehende Daten", async () => {
     expect(db.prepare("SELECT present FROM attendances").get()).toEqual({ present: 1 });
     db.exec("INSERT INTO class_heads (class_name, teacher_id) VALUES ('3a', 't')");
     expect(db.prepare("SELECT teacher_id FROM class_heads WHERE class_name = '3a'").get()).toEqual({ teacher_id: "t" });
+    // Kategorien sind jetzt eine Tabelle mit den bisherigen sieben Startwerten
+    expect(db.prepare("SELECT count(*) AS n FROM categories").get()).toEqual({ n: 7 });
+    expect(db.prepare("SELECT label FROM categories c JOIN modules m ON m.category = c.key").get()).toEqual({ label: "Sport" });
   });
 });

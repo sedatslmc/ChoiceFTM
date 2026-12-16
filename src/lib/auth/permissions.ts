@@ -3,7 +3,8 @@ import type { Role } from "@/db/schema";
 /**
  * Rollen und Rechte (bewusst einfach):
  *
- *   ADMIN    alles: Schuljahre, Benutzer, alle Module, Anmeldungen jederzeit, Exporte
+ *   ADMIN    alles: Schuljahre, Klassenvorstände, Benutzer, Kategorien, alle Module, Anmeldungen
+ *            jederzeit (auch direkt auf der Seite eines Schülers), Anwesenheit, Exporte
  *   TEACHER  eigene Module (auch als 2. Lehrperson): Termine, Anmeldezeitraum, Teilnehmer eintragen, Anwesenheit
  *            als Klassenvorstand zusätzlich für die eigene Klasse: Stunden und Module aller Schüler sehen,
  *            sie jederzeit in Module ein- und austragen, Passwort zurücksetzen, Klassen-Export

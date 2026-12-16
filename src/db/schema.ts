@@ -12,13 +12,13 @@
  * - enrollments    Anmeldung: welcher Schüler ist in welchem Modul
  * - attendances    Anwesenheit: war ein Schüler bei einem Termin da (ja/nein)
  * - class_heads    Klassenvorstand: welche Lehrperson führt welche Klasse
+ * - categories     Modulkategorien (pflegt die Administration)
  *
  * Zeitpunkte werden als Millisekunden (UTC) gespeichert, Kalendertage als
  * Text "JJJJ-MM-TT", Dauern als ganze Minuten.
  */
 import { relations, sql } from "drizzle-orm";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { CATEGORIES } from "../lib/categories";
 
 export const ROLES = ["ADMIN", "TEACHER", "STUDENT"] as const;
 export type Role = (typeof ROLES)[number];
@@ -117,8 +117,8 @@ export const modules = sqliteTable(
     /** Optionale zweite Lehrperson mit denselben Rechten */
     coTeacherId: text("co_teacher_id").references(() => users.id),
     title: text("title").notNull(),
-    /** Kategorie, z. B. "NACHHILFE" */
-    category: text("category", { enum: CATEGORIES }).notNull().default("SONSTIGES"),
+    /** Kategorie (Schlüssel aus `categories`), z. B. "NACHHILFE" */
+    category: text("category").notNull().default("SONSTIGES"),
     description: text("description").notNull().default(""),
     /** Externer Partner, z. B. "Rotes Kreuz" (leer = schulintern) */
     partner: text("partner"),
@@ -212,6 +212,20 @@ export const classHeads = sqliteTable(
   (t) => [index("class_heads_teacher_idx").on(t.teacherId)],
 );
 
+// 8. Kategorien ─────────────────────────────────────────────────────────────
+
+/**
+ * Kategorien der Wahlmodule (Filter in der Modulwahl). Die Administration legt sie an,
+ * benennt sie um, sortiert und löscht sie. Module speichern den Schlüssel.
+ */
+export const categories = sqliteTable("categories", {
+  key: text("key").primaryKey(),
+  label: text("label").notNull(),
+  sort: integer("sort").notNull().default(0),
+  /** Hervorgehoben (blaues Etikett), z. B. Nachhilfe */
+  highlight: integer("highlight", { mode: "boolean" }).notNull().default(false),
+});
+
 // Beziehungen (für bequeme Abfragen mit `with`) ──────────────────────────────
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -244,3 +258,4 @@ export type User = typeof users.$inferSelect;
 export type SchoolYear = typeof schoolYears.$inferSelect;
 export type Module = typeof modules.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
+export type CategoryRow = typeof categories.$inferSelect;

@@ -6,17 +6,13 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { canManageStudent } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { enrollmentStats, getActiveYear, headedClasses, listModules } from "@/lib/data";
-import { formatDate, formatHours } from "@/lib/utils";
-import { schoolToday } from "@/lib/clock";
-import { classUnenrollAction } from "@/server/class-actions";
-import { ActionButton } from "@/components/app/action-button";
-import { LightBadge } from "@/components/app/badges";
+import { enrollmentStats, getActiveYear, headedClasses } from "@/lib/data";
+import { formatHours } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { ClassEnrollForm, ClassPasswordForm } from "../forms";
+import { ClassPasswordForm } from "../forms";
+import { StudentModules } from "../student-modules";
 
 export const metadata: Metadata = { title: "Schüler" };
 
@@ -28,14 +24,9 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
   const headed = user.role === "TEACHER" ? await headedClasses(user.id) : [];
   if (!student || !canManageStudent(user, student, headed)) notFound();
   const year = await getActiveYear();
-  const [stats, modules] = year ? await Promise.all([enrollmentStats(year.id, { studentId: student.id }), listModules(year.id)]) : [[], []];
-  const booked = new Set(stats.map((s) => s.moduleId));
+  const stats = year ? await enrollmentStats(year.id, { studentId: student.id }) : [];
   const present = stats.reduce((s, x) => s + x.presentMinutes, 0);
   const planned = stats.reduce((s, x) => s + x.plannedMinutes, 0);
-  const today = await schoolToday();
-  const options = modules
-    .filter((m) => !booked.has(m.id) && m.endDate >= today)
-    .map((m) => ({ id: m.id, label: `#${m.number} ${m.title} (${formatDate(m.startDate)} – ${formatDate(m.endDate)})`, full: m.enrolled >= m.maxParticipants }));
 
   return (
     <>
@@ -47,66 +38,10 @@ export default async function ClassStudentPage({ params }: { params: Promise<{ i
         description={`${student.email} · ${formatHours(present)} absolviert, ${formatHours(planned)} gebucht${year ? ` von ${year.targetHours} h` : ""}`}
       />
       <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Module {year?.name}</CardTitle>
-          </CardHeader>
-          {stats.length === 0 ? (
-            <CardContent className="text-sm text-muted-foreground">Noch keinem Modul zugeteilt.</CardContent>
-          ) : (
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Modul</TH>
-                  <TH className="hidden sm:table-cell">Lehrperson</TH>
-                  <TH>Besucht</TH>
-                  <TH>Quote</TH>
-                  <TH className="text-right">
-                    <span className="sr-only">Aktion</span>
-                  </TH>
-                </TR>
-              </THead>
-              <TBody>
-                {stats.map((s) => (
-                  <TR key={s.moduleId}>
-                    <TD>
-                      <span className="font-medium">{s.title}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {formatDate(s.startDate)} – {formatDate(s.endDate)}
-                      </span>
-                    </TD>
-                    <TD className="hidden sm:table-cell">{s.teacherName}</TD>
-                    <TD className="tabular">
-                      {formatHours(s.presentMinutes)} / {formatHours(s.plannedMinutes)}
-                    </TD>
-                    <TD>
-                      <LightBadge light={s.light} quota={s.quota} />
-                    </TD>
-                    <TD className="text-right">
-                      {!s.finished && (
-                        <ActionButton size="sm" variant="ghost" confirm="Wirklich austragen?" action={classUnenrollAction.bind(null, student.id, s.moduleId)}>
-                          Austragen
-                        </ActionButton>
-                      )}
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </Card>
         <div className="space-y-6">
-          {year && (
-            <Card>
-              <CardHeader>
-                <CardTitle>In ein Modul eintragen</CardTitle>
-                <CardDescription>Als Klassenvorstand jederzeit möglich, auch außerhalb des Anmeldezeitraums.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ClassEnrollForm studentId={student.id} modules={options} />
-              </CardContent>
-            </Card>
-          )}
+          {year && <StudentModules studentId={student.id} year={year} hint="Als Klassenvorstand jederzeit möglich, auch außerhalb des Anmeldezeitraums." />}
+        </div>
+        <div className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle>Passwort vergessen?</CardTitle>

@@ -39,5 +39,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0009_demo_anwesenheit.sql",
     "sql": "ALTER TABLE `attendances` ADD `simulated` integer DEFAULT false NOT NULL;"
+  },
+  {
+    "name": "0010_kategorien.sql",
+    "sql": "CREATE TABLE `categories` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`label` text NOT NULL,\n\t`sort` integer DEFAULT 0 NOT NULL,\n\t`highlight` integer DEFAULT false NOT NULL\n);\n--> statement-breakpoint\nINSERT OR IGNORE INTO `categories` (`key`, `label`, `sort`, `highlight`) VALUES\n\t('NACHHILFE', 'Nachhilfe', 1, 1),\n\t('GESUNDHEIT', 'Erste Hilfe & Gesundheit', 2, 0),\n\t('SPORT', 'Sport', 3, 0),\n\t('KREATIV', 'Kunst, Musik & Theater', 4, 0),\n\t('TECHNIK', 'Technik & Informatik', 5, 0),\n\t('SPRACHEN', 'Sprachen', 6, 0),\n\t('SONSTIGES', 'Sonstiges', 7, 0);\n"
   }
 ];

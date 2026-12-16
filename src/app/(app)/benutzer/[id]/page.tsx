@@ -4,14 +4,14 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
-import { enrollmentStats, getActiveYear, headedClasses } from "@/lib/data";
+import { enrollmentStats, getActiveYear, headedClasses, listModules } from "@/lib/data";
 import { parseClasses } from "@/lib/classes";
 import { formatHours } from "@/lib/utils";
-import { LightBadge } from "@/components/app/badges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { UserForm } from "../user-form";
+import { StudentModules } from "../../klasse/student-modules";
 
 export const metadata: Metadata = { title: "Benutzer bearbeiten" };
 
@@ -22,13 +22,24 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   if (!user) notFound();
   const year = await getActiveYear();
   const stats = user.role === "STUDENT" && year ? await enrollmentStats(year.id, { studentId: user.id }) : [];
+  const teaching = user.role !== "STUDENT" && year ? await listModules(year.id, { teacherId: user.id }) : [];
+  const present = stats.reduce((sum, x) => sum + x.presentMinutes, 0);
+  const planned = stats.reduce((sum, x) => sum + x.plannedMinutes, 0);
   const headOf = user.role === "TEACHER" ? await headedClasses(user.id) : [];
   const editable = { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, className: user.className, active: user.active };
   return (
     <>
       <PageHeader
         title={`${user.firstName} ${user.lastName}`}
-        description={`${user.email}${headOf.length ? ` · Klassenvorstand ${headOf.join(", ")} (änderbar beim Schuljahr)` : ""}`}
+        description={[
+          user.email,
+          user.role === "STUDENT" && user.className ? `Klasse ${user.className}` : null,
+          user.role === "STUDENT" && year ? `${formatHours(present)} absolviert, ${formatHours(planned)} gebucht von ${year.targetHours} h` : null,
+          headOf.length ? `Klassenvorstand ${headOf.join(", ")} (änderbar beim Schuljahr)` : null,
+          user.active ? null : "deaktiviert",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
@@ -36,43 +47,49 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
             <UserForm user={editable} classes={parseClasses(year?.classes)} />
           </CardContent>
         </Card>
-        {user.role === "STUDENT" && year && (
-          <Card className="h-fit">
-            <CardHeader>
-              <CardTitle>Module {year.name}</CardTitle>
-            </CardHeader>
-            {stats.length === 0 ? (
-              <CardContent className="text-sm text-muted-foreground">Noch keinem Modul zugeteilt.</CardContent>
-            ) : (
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Modul</TH>
-                    <TH>Besucht</TH>
-                    <TH>Quote</TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {stats.map((s) => (
-                    <TR key={s.moduleId}>
-                      <TD>
-                        <Link href={`/module/${s.moduleId}`} className="font-medium hover:text-primary">
-                          {s.title}
-                        </Link>
-                      </TD>
-                      <TD className="tabular">
-                        {formatHours(s.presentMinutes)} / {formatHours(s.plannedMinutes)}
-                      </TD>
-                      <TD>
-                        <LightBadge light={s.light} quota={s.quota} />
-                      </TD>
+        <div className="space-y-6">
+          {user.role === "STUDENT" && year && (
+            <StudentModules studentId={user.id} year={year} linkModules hint="Als Administration jederzeit möglich, auch außerhalb des Anmeldezeitraums und über die Höchstzahl hinaus." />
+          )}
+          {user.role !== "STUDENT" && year && (
+            <Card className="h-fit">
+              <CardHeader>
+                <CardTitle>Module {year.name}</CardTitle>
+              </CardHeader>
+              {teaching.length === 0 ? (
+                <CardContent className="text-sm text-muted-foreground">Betreut in diesem Schuljahr kein Modul.</CardContent>
+              ) : (
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH>Modul</TH>
+                      <TH>Plätze</TH>
+                      <TH className="hidden sm:table-cell">Umfang</TH>
                     </TR>
-                  ))}
-                </TBody>
-              </Table>
-            )}
-          </Card>
-        )}
+                  </THead>
+                  <TBody>
+                    {teaching.map((m) => (
+                      <TR key={m.id}>
+                        <TD>
+                          <Link href={`/module/${m.id}`} className="font-medium hover:text-primary">
+                            {m.title}
+                          </Link>
+                          <span className="block text-xs text-muted-foreground">
+                            {m.teacherId === user.id ? (m.coTeacherName ? `mit ${m.coTeacherName}` : "allein") : `2. Lehrperson, zuständig: ${m.primaryTeacherName}`}
+                          </span>
+                        </TD>
+                        <TD className="tabular">
+                          {m.enrolled} / {m.maxParticipants}
+                        </TD>
+                        <TD className="tabular hidden sm:table-cell">{formatHours(m.plannedMinutes)}</TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              )}
+            </Card>
+          )}
+        </div>
       </div>
     </>
   );

@@ -43,8 +43,11 @@ export type FilterableModule = {
   endDate: string;
 };
 
-/** Liest die Filter aus den Suchparametern; Ungültiges wird ignoriert. */
-export function parseModuleFilter(params: Record<string, string | string[] | undefined>): ModuleFilter {
+/** Liest die Filter aus den Suchparametern; Ungültiges (auch unbekannte Kategorien) wird ignoriert. */
+export function parseModuleFilter(
+  params: Record<string, string | string[] | undefined>,
+  categories: readonly string[] = CATEGORIES,
+): ModuleFilter {
   const one = (k: string) => {
     const v = params[k];
     return (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
@@ -54,7 +57,7 @@ export function parseModuleFilter(params: Record<string, string | string[] | und
   const dauer = one("dauer");
   return {
     q: one("q")?.slice(0, 100),
-    kategorie: CATEGORIES.includes(kategorie as Category) ? (kategorie as Category) : undefined,
+    kategorie: kategorie && categories.includes(kategorie) ? (kategorie as Category) : undefined,
     lehrkraft: one("lehrkraft"),
     datum: datum && /^\d{4}-\d{2}-\d{2}$/.test(datum) ? datum : undefined,
     dauer: dauer && dauer in DURATIONS ? (dauer as Duration) : undefined,
