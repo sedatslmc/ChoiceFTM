@@ -49,6 +49,8 @@ async function main() {
   user("teacher", "lehrer@choiceftm.local", "Thomas", "Lehrer", "TEACHER");
   user("teacher2", "k.berger@choiceftm.local", "Katharina", "Berger", "TEACHER");
   user("teacher3", "s.winkler@choiceftm.local", "Sabine", "Winkler", "TEACHER");
+  // Thomas Lehrer ist Klassenvorstand der 3a (Reiter „Meine Klasse“)
+  out.push(insert("class_heads", { class_name: "3a", teacher_id: sid("teacher") }));
   const students: string[] = [];
   for (let i = 0; i < 20; i++) {
     const key = `student-${i}`;

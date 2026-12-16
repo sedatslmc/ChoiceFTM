@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, ChevronDown, FlaskConical, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
+import { Award, ChevronDown, FlaskConical, GraduationCap, House, LayoutGrid, LogOut, Radio, UserCircle, Users, type LucideIcon } from "lucide-react";
 import type { Role } from "@/db/schema";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
-import { activeHref, NAVIGATION } from "@/lib/navigation";
+import { activeHref, navigationFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
@@ -18,7 +18,7 @@ import { HelpButton, Tutorial } from "./tutorial";
 type ShellUser = { firstName: string; lastName: string; email: string; role: Role };
 
 /** Konto-Menü oben rechts: Profil und Abmelden. */
-function AccountMenu({ user, guest }: { user: ShellUser; guest: boolean }) {
+function AccountMenu({ user, guest, headOf }: { user: ShellUser; guest: boolean; headOf: string[] }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
   useEffect(() => {
@@ -45,7 +45,7 @@ function AccountMenu({ user, guest }: { user: ShellUser; guest: boolean }) {
             {user.firstName} {user.lastName}
           </p>
           <p className="truncate text-xs text-muted-foreground">
-            {ROLE_LABELS[user.role]} · {user.email}
+            {headOf.length ? `Klassenvorstand ${headOf.join(", ")}` : ROLE_LABELS[user.role]} · {user.email}
           </p>
         </div>
         <Link href="/profil" className="flex items-center gap-2 rounded-[12px] px-3 py-2 text-sm hover:bg-foreground/[0.06]">
@@ -61,11 +61,11 @@ function AccountMenu({ user, guest }: { user: ShellUser; guest: boolean }) {
   );
 }
 
-const ICONS: Record<string, LucideIcon> = { "/dashboard": House, "/module": LayoutGrid, "/benutzer": Users, "/zertifikate": Award };
+const ICONS: Record<string, LucideIcon> = { "/dashboard": House, "/module": LayoutGrid, "/benutzer": Users, "/zertifikate": Award, "/klasse": GraduationCap };
 
 /** Markiert den angeklickten Reiter sofort, nicht erst wenn die neue Seite geladen ist. */
-function useOptimisticActive(role: Role) {
-  const items = NAVIGATION[role];
+function useOptimisticActive(role: Role, classHead: boolean) {
+  const items = navigationFor(role, classHead);
   const pathname = usePathname();
   const [pending, setPending] = useState<string | null>(null);
   useEffect(() => setPending(null), [pathname]);
@@ -73,8 +73,8 @@ function useOptimisticActive(role: Role) {
 }
 
 /** Desktop: Reiter als Segment-Pille in der Kopfzeile. */
-function Tabs({ role, className }: { role: Role; className?: string }) {
-  const { items, active, select } = useOptimisticActive(role);
+function Tabs({ role, classHead, className }: { role: Role; classHead: boolean; className?: string }) {
+  const { items, active, select } = useOptimisticActive(role, classHead);
   if (items.length < 2) return null;
   return (
     <nav aria-label="Hauptnavigation" className={className}>
@@ -102,8 +102,8 @@ function Tabs({ role, className }: { role: Role; className?: string }) {
 }
 
 /** Mobil: schwebende Glas-Leiste unten mit Symbolen (wie SDT OS). */
-function BottomBar({ role }: { role: Role }) {
-  const { items, active, select } = useOptimisticActive(role);
+function BottomBar({ role, classHead }: { role: Role; classHead: boolean }) {
+  const { items, active, select } = useOptimisticActive(role, classHead);
   if (items.length < 2) return null;
   return (
     <nav
@@ -142,6 +142,7 @@ export function AppShell({
   live,
   guest = false,
   tutorialRequired = false,
+  headOf = [],
   children,
 }: {
   user: ShellUser;
@@ -150,10 +151,13 @@ export function AppShell({
   guest?: boolean;
   /** Einführung noch nie abgeschlossen: öffnet sich sofort und lässt sich erst am Ende schließen. */
   tutorialRequired?: boolean;
+  /** Klassen, deren Klassenvorstand die Person ist (eigener Reiter „Meine Klasse“) */
+  headOf?: string[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const hasTabs = NAVIGATION[user.role].length > 1;
+  const classHead = headOf.length > 0;
+  const hasTabs = navigationFor(user.role, classHead).length > 1;
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 pt-3">
@@ -162,11 +166,11 @@ export function AppShell({
             <Link href="/dashboard" aria-label="Zur Übersicht">
               <Logo />
             </Link>
-            <Tabs role={user.role} className="ml-2 hidden sm:block" />
+            <Tabs role={user.role} classHead={classHead} className="ml-2 hidden sm:block" />
             <div className="ml-auto flex items-center gap-1">
               <HelpButton />
               <ThemeToggle />
-              <AccountMenu user={user} guest={guest} />
+              <AccountMenu user={user} guest={guest} headOf={headOf} />
             </div>
           </div>
           {guest && (
@@ -197,7 +201,7 @@ export function AppShell({
       <main className={cn("mx-auto w-full max-w-[90rem] px-3 py-6 sm:px-6 sm:py-8 lg:px-8", hasTabs && "pb-28 sm:pb-8")}>{children}
         <SiteFooter className="mt-12 border-t border-foreground/[0.06] pt-5" />
       </main>
-      <BottomBar role={user.role} />
+      <BottomBar role={user.role} classHead={classHead} />
       <Tutorial role={user.role} firstName={user.firstName} lastName={user.lastName} required={tutorialRequired} />
     </div>
   );

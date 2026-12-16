@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Download, Settings } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
-import { countUsers, getYears, listModules, studentTotals } from "@/lib/data";
+import { classHeadList, countUsers, getYears, listModules, studentTotals } from "@/lib/data";
 import { LIGHT_LABELS, semester2Start, semesterOf, type Light } from "@/lib/rules";
 import { formatDate, formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
@@ -55,7 +55,7 @@ export async function AdminDashboard({
   lightFilter?: string;
   classFilter?: string;
 }) {
-  const [counts, modules, totals, years] = await Promise.all([countUsers(), listModules(year.id), studentTotals(year), getYears()]);
+  const [counts, modules, totals, years, heads] = await Promise.all([countUsers(), listModules(year.id), studentTotals(year), getYears(), classHeadList()]);
   const n = (role: string) => counts.find((c) => c.role === role)?.n ?? 0;
   const enrollments = modules.reduce((s, m) => s + m.enrolled, 0);
   const completed = totals.reduce((s, t) => s + t.completedMinutes, 0);
@@ -195,6 +195,7 @@ export async function AdminDashboard({
             <THead>
               <TR>
                 <TH>Klasse</TH>
+                <TH className="hidden lg:table-cell">Klassenvorstand</TH>
                 <TH>Schüler</TH>
                 <TH>Ø absolviert</TH>
                 <TH className="hidden md:table-cell">Zu wenig gebucht</TH>
@@ -212,6 +213,7 @@ export async function AdminDashboard({
                         {cls}
                       </Link>
                     </TD>
+                    <TD className="hidden text-muted-foreground lg:table-cell">{heads.get(cls)?.teacherName ?? "–"}</TD>
                     <TD className="tabular">{list.length}</TD>
                     <TD className="tabular">{formatHours(Math.round(avg))}</TD>
                     <TD className="tabular hidden md:table-cell">{few > 0 ? <Badge tone="warning">{few}</Badge> : "–"}</TD>
