@@ -53,6 +53,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
           ) : (
             <AttendanceForm
               sessionId={session.id}
+              returnTo={user.role === "TEACHER" ? "/dashboard" : `/module/${mod.id}`}
               rows={participants.map((p) => ({
                 id: p.id,
                 name: `${p.lastName}, ${p.firstName}`,
