@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth/session";
 import { getRooms } from "@/lib/data";
-import { PLACE_LABELS, ROOM_PLACES } from "@/lib/locations";
+import { FLOOR_LABELS, PLACE_LABELS, ROOM_PLACES, roomsByFloor } from "@/lib/locations";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { AddRoomsForm, RoomChip } from "./forms";
@@ -33,11 +33,25 @@ export default async function RoomsPage() {
                 </CardHeader>
                 <CardContent>
                   {list.length ? (
-                    <ul className="flex flex-wrap gap-2">
-                      {list.map((r) => (
-                        <RoomChip key={r.id} room={r} />
+                    <div className="space-y-4">
+                      {(place === "HTL"
+                        ? roomsByFloor(list.map((r) => r.name)).map((g) => ({ label: FLOOR_LABELS[g.floor], rooms: list.filter((r) => g.rooms.includes(r.name)) }))
+                        : [{ label: null, rooms: list }]
+                      ).map((g) => (
+                        <div key={g.label ?? "all"} className="space-y-2">
+                          {g.label && (
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              {g.label} · {g.rooms.length}
+                            </p>
+                          )}
+                          <ul className="flex flex-wrap gap-2">
+                            {g.rooms.map((r) => (
+                              <RoomChip key={r.id} room={r} />
+                            ))}
+                          </ul>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   ) : (
                     <p className="text-sm text-muted-foreground">Noch keine Räume.</p>
                   )}
