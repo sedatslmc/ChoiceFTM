@@ -37,7 +37,7 @@ export function activeHref(items: NavItem[], pathname: string): string | undefin
   const hit = items.filter((i) => match(i.href)).sort((a, b) => b.href.length - a.href.length)[0];
   if (hit) return hit.href;
   // Unterseiten ohne eigenen Reiter (Schuljahre, Modul einer Lehrperson) zählen zur Übersicht bzw. zu Module.
-  if (pathname.startsWith("/module") || pathname.startsWith("/kategorien")) return items.find((i) => i.href === "/module")?.href ?? items[0]?.href;
+  if (pathname.startsWith("/module") || pathname.startsWith("/kategorien") || pathname.startsWith("/raeume")) return items.find((i) => i.href === "/module")?.href ?? items[0]?.href;
   if (pathname.startsWith("/schuljahre")) return "/dashboard";
   return undefined;
 }
@@ -64,6 +64,7 @@ export function backLinkFor(role: Role, pathname: string, classHead = false): Ba
     case "schuljahre":
       return second ? { href: "/schuljahre", label: "Schuljahre" } : tab("/dashboard", "Übersicht");
     case "kategorien":
+    case "raeume":
       return tab("/module", "Module");
     case "klasse":
       return null; // eigene Zurück-Links mit der gewählten Klasse

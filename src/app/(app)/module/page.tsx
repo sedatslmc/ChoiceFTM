@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, Download, Plus, SearchX, Tags } from "lucide-react";
+import { BookOpen, DoorOpen, Download, Plus, SearchX, Tags } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
@@ -117,14 +117,14 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
   const [sessionDays, categories] = await Promise.all([moduleSessionDays(year.id), getCategories()]);
   const filterData = offered.map((m) => ({
     id: m.id, number: m.number, title: m.title, category: m.category, description: m.description, partner: m.partner,
-    location: m.location, teacherId: m.teacherId, coTeacherId: m.coTeacherId, teacherName: m.teacherName,
+    location: m.location, teacherId: m.teacherId, coTeacherIds: m.coTeacherIds, teacherName: m.teacherName,
     plannedMinutes: m.plannedMinutes, startDate: m.startDate, endDate: m.endDate, kind: m.kind,
     days: [...(sessionDays.get(m.id) ?? [])],
   }));
   const teachers = new Map<string, string>();
   for (const m of offered) {
     teachers.set(m.teacherId, m.primaryTeacherName);
-    if (m.coTeacherId && m.coTeacherName) teachers.set(m.coTeacherId, m.coTeacherName);
+    for (const t of m.coTeachers) teachers.set(t.id, t.name);
   }
   const teacherOptions = [...teachers].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const current = semesterOf(today, year);
@@ -148,6 +148,11 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
             {user.role === "ADMIN" && (
               <Link href="/kategorien" className={buttonVariants({ variant: "secondary" })}>
                 <Tags /> Kategorien
+              </Link>
+            )}
+            {user.role === "ADMIN" && (
+              <Link href="/raeume" className={buttonVariants({ variant: "secondary" })}>
+                <DoorOpen /> Räume
               </Link>
             )}
             {user.role === "ADMIN" && (

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
-import { getActiveYear, getCategories } from "@/lib/data";
+import { getActiveYear, getCategories, getRooms } from "@/lib/data";
 import { schoolToday } from "@/lib/clock";
 import { nextModuleDay } from "@/lib/rhythm";
 import { Alert } from "@/components/ui/alert";
@@ -27,6 +27,7 @@ export default async function NewModulePage() {
         <Card className="max-w-4xl">
           <CardContent className="pt-6 sm:pt-6">
             <ModuleForm teachers={await teacherOptions()} categories={await getCategories()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} defaultStart={nextModuleDay(await schoolToday())} />
+            <ModuleForm teachers={await teacherOptions()} rooms={await getRooms()} categories={await getCategories()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} defaultStart={nextFriday(await schoolToday())} />
           </CardContent>
         </Card>
       )}

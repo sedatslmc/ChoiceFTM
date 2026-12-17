@@ -12,11 +12,13 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { listName } from "@/lib/utils";
 
 export type ListUser = {
   id: string;
   firstName: string;
   lastName: string;
+  shortCode: string | null;
   email: string;
   role: Role;
   className: string | null;
@@ -69,7 +71,7 @@ export function UsersList({ users }: { users: ListUser[] }) {
     return users.filter((u) => {
       if (role && u.role !== role) return false;
       if (!words.length) return true;
-      const hay = `${u.firstName} ${u.lastName} ${u.email} ${u.className ?? ""}`.toLowerCase();
+      const hay = `${u.firstName} ${u.lastName} ${u.shortCode ?? ""} ${u.email} ${u.className ?? ""}`.toLowerCase();
       return words.every((w) => hay.includes(w));
     });
   }, [users, q, role]);
@@ -83,7 +85,7 @@ export function UsersList({ users }: { users: ListUser[] }) {
             type="search"
             value={q}
             onChange={(e) => onSearch(e.target.value)}
-            placeholder="Name, E-Mail oder Klasse suchen"
+            placeholder="Name, Kürzel, E-Mail oder Klasse suchen"
             aria-label="Personen durchsuchen"
             className="pl-10"
           />
@@ -121,7 +123,7 @@ export function UsersList({ users }: { users: ListUser[] }) {
                       <Avatar user={u} />
                       <span className="min-w-0">
                         <span className="block font-medium">
-                          {u.lastName}, {u.firstName}
+                          {listName(u)}
                           {!u.active && (
                             <Badge className="ml-2 align-middle">deaktiviert</Badge>
                           )}

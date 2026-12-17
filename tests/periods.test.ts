@@ -19,7 +19,7 @@ describe("Schulstunden", () => {
 
 describe("Modulart", () => {
   it("lässt sich in der Modulwahl filtern", () => {
-    const base = { number: 1, category: "SPORT", description: "", partner: null, location: "", teacherId: "t", coTeacherId: null, teacherName: "T", plannedMinutes: 60, startDate: "2026-10-01", endDate: "2026-12-01" };
+    const base = { number: 1, category: "SPORT", description: "", partner: null, location: "", teacherId: "t", coTeacherIds: [], teacherName: "T", plannedMinutes: 60, startDate: "2026-10-01", endDate: "2026-12-01" };
     const mods = [{ ...base, id: "a", title: "A", kind: "SOZIAL" as const }, { ...base, id: "b", title: "B", kind: "FACH" as const }];
     const f = parseModuleFilter({ art: "SOZIAL" });
     expect(filterModules(mods, f, new Map(), () => 1).map((m) => m.id)).toEqual(["a"]);

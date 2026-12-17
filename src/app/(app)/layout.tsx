@@ -6,6 +6,7 @@ import { semester2Start } from "@/lib/rules";
 import { addDays, zonedToUtc } from "@/lib/time";
 import { AppShell } from "@/components/layout/app-shell";
 import { PresenterRail, type PresenterData } from "@/components/layout/presenter-rail";
+import { fullName } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +68,7 @@ async function presenterData(viewing: SessionUser): Promise<PresenterData | null
 
   return {
     adminName: presenter.admin.firstName,
-    viewing: { id: viewing.id, role: viewing.role, name: `${viewing.firstName} ${viewing.lastName}`, className: viewing.className },
+    viewing: { id: viewing.id, role: viewing.role, name: fullName(viewing), className: viewing.className },
     people: people.map((p) => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, role: p.role, className: p.className })),
     preferred: { TEACHER: preferred("TEACHER"), STUDENT: preferred("STUDENT") },
     clockOffset: presenter.clockOffset,

@@ -8,7 +8,7 @@ import type { Role } from "@/db/schema";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { activeHref, navigationFor } from "@/lib/navigation";
 import { NavContext } from "./back-link";
-import { cn } from "@/lib/utils";
+import { callName, cn, fullName } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Toaster } from "@/components/app/toast";
@@ -37,14 +37,14 @@ function AccountMenu({ user, guest, headOf }: { user: ShellUser; guest: boolean;
     <details ref={ref} className="relative">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full p-1 pr-1.5 hover:bg-foreground/[0.06] [&::-webkit-details-marker]:hidden">
         <Avatar user={user} className="size-8" />
-        <span className="hidden text-sm font-medium sm:block">{user.firstName}</span>
+        <span className="hidden text-sm font-medium sm:block">{callName(user)}</span>
         <ChevronDown className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
         <span className="sr-only">Konto-Menü</span>
       </summary>
       <div className="glass-thick absolute right-0 z-40 mt-2 w-64 rounded-[18px] p-1.5 animate-fade-in">
         <div className="px-3 py-2">
           <p className="truncate text-sm font-medium">
-            {user.firstName} {user.lastName}
+            {fullName(user)}
           </p>
           <p className="truncate text-xs text-muted-foreground">
             {headOf.length ? `Klassenvorstand ${headOf.join(", ")}` : ROLE_LABELS[user.role]} · {user.email}
@@ -206,7 +206,7 @@ export function AppShell({
       </main>
       <BottomBar role={user.role} classHead={classHead} />
       <Toaster />
-      <Tutorial role={user.role} firstName={user.firstName} lastName={user.lastName} required={tutorialRequired} />
+      <Tutorial role={user.role} firstName={callName(user)} lastName={user.lastName} required={tutorialRequired} />
     </div>
   );
 }

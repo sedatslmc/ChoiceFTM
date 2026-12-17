@@ -120,7 +120,9 @@ test.describe("Administrator", () => {
     await login(page, ADMIN);
     await page.goto("/module/neu");
     await page.getByLabel("Titel").fill("E2E Kochkurs");
-    await page.getByLabel("Verantwortliche Lehrperson").selectOption({ label: "Lehrer, Thomas" });
+    await page.getByRole("checkbox", { name: "Lehrer, Thomas" }).check();
+    await page.getByRole("button", { name: "116a", exact: true }).click();
+    await page.getByRole("button", { name: "AULA", exact: true }).click();
     await page.getByLabel("Beginn").fill("2027-01-10");
     await page.getByLabel("Ende").fill("2027-01-31");
     await page.getByLabel("Rhythmus").selectOption("CUSTOM");
@@ -183,9 +185,14 @@ test.describe("Lehrperson", () => {
   test("legt ein Modul an, ist selbst zuständig, setzt Anmeldezeitraum und trägt Schüler ein", async ({ page }) => {
     await login(page, TEACHER);
     await page.goto("/module/neu");
-    await expect(page.getByLabel("Verantwortliche Lehrperson")).toHaveCount(0);
+    // Die Lehrperson ist selbst immer dabei und wählt eine weitere dazu
+    await expect(page.getByRole("checkbox", { name: "Lehrer, Thomas" })).toBeDisabled();
+    await expect(page.getByRole("checkbox", { name: "Lehrer, Thomas" })).toBeChecked();
     await page.getByLabel("Titel").fill("E2E Schach");
-    await page.getByLabel("2. Lehrperson (optional)").selectOption({ label: "Berger, Katharina" });
+    await page.getByRole("checkbox", { name: "Berger, Katharina" }).check();
+    // Ort: WIFI, Raum freiwillig
+    await page.getByRole("radio", { name: "WIFI" }).check();
+    await page.getByRole("button", { name: "ba1", exact: true }).click();
     await page.getByLabel("Beginn").fill("2027-03-01");
     await page.getByLabel("Ende").fill("2027-03-22");
     // Vorschlag folgt dem Beginn: 2 Wochen davor bis zum Vortag
@@ -202,7 +209,8 @@ test.describe("Lehrperson", () => {
     await expect(page.getByText("Modul angelegt mit 4 Terminen.")).toBeVisible();
     await page.getByRole("link", { name: "E2E Schach", exact: true }).click();
     await expect(page.getByText("12:00–14:15").first()).toBeVisible();
-    await expect(page.getByText("Thomas Lehrer & Katharina Berger")).toBeVisible();
+    await expect(page.getByText("Thomas Lehrer, Katharina Berger")).toBeVisible();
+    await expect(page.getByText("WIFI – ba1").first()).toBeVisible();
     await expect(page.getByText("Anmeldung beginnt bald")).toBeVisible();
     await openEnrollForm(page);
     await page.getByLabel("Schüler", { exact: true }).selectOption({ index: 1 });
@@ -218,7 +226,8 @@ test.describe("Schüler", () => {
     await login(admin, ADMIN);
     await admin.goto("/module/neu");
     await admin.getByLabel("Titel").fill("E2E Maturavorbereitung");
-    await admin.getByLabel("Verantwortliche Lehrperson").selectOption({ label: "Lehrer, Thomas" });
+    await admin.getByRole("checkbox", { name: "Lehrer, Thomas" }).check();
+    await admin.getByRole("button", { name: "102", exact: true }).click();
     await admin.getByLabel("Beginn").fill("2027-02-01");
     await admin.getByLabel("Ende").fill("2027-02-01");
     await admin.getByLabel("Rhythmus").selectOption("ONCE");
@@ -707,6 +716,10 @@ test.describe("Schulstunden", () => {
     await page.getByLabel("Beginn").fill("2027-03-05");
     await page.getByLabel("Ende").fill("2027-03-26");
     await page.getByRole("radio", { name: "Soziales" }).check();
+    // Ohne Raum geht es in der HTL Dornbirn nicht
+    await page.getByRole("button", { name: "Modul anlegen" }).click();
+    await expect(page.getByText("Bitte mindestens einen Raum der HTL Dornbirn wählen.")).toBeVisible();
+    await page.getByRole("button", { name: "102", exact: true }).click();
     // Vorgabe: 3. bis 7. Stunde
     await page.getByLabel("Von", { exact: true }).selectOption({ label: "4. Stunde (10:40)" });
     await page.getByLabel("Bis", { exact: true }).selectOption({ label: "8. Stunde (bis 14:50)" });

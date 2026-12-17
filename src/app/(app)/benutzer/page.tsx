@@ -10,6 +10,8 @@ import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { UsersList } from "./users-list";
+import { FirstNamesForm } from "./user-form";
+import { Card, CardContent } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Personen" };
 
@@ -24,6 +26,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       id: schema.users.id,
       firstName: schema.users.firstName,
       lastName: schema.users.lastName,
+      shortCode: schema.users.shortCode,
       email: schema.users.email,
       role: schema.users.role,
       className: schema.users.className,
@@ -38,7 +41,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const [totals, modules, heads] = year ? await Promise.all([studentTotals(year), listModules(year.id), classHeadList()]) : [[], [], new Map()];
   const hours = new Map(totals.map((t) => [t.id, t]));
   const teaching = new Map<string, number>();
-  for (const m of modules) for (const t of [m.teacherId, m.coTeacherId]) if (t) teaching.set(t, (teaching.get(t) ?? 0) + 1);
+  for (const m of modules) for (const t of [m.teacherId, ...m.coTeacherIds]) teaching.set(t, (teaching.get(t) ?? 0) + 1);
   const headOf = new Map<string, string[]>();
   for (const [cls, h] of heads) headOf.set(h.teacherId, [...(headOf.get(h.teacherId) ?? []), cls]);
   const rows = users.map((u) => {
@@ -56,6 +59,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     return { ...u, detail, warn: u.role === "STUDENT" && t?.modules === 0 };
   });
 
+  // Lehrpersonen mit Kürzel, aber ohne Vornamen (z. B. aus der Lehrerliste der Schule übernommen)
+  const missingFirstNames = users.filter((u) => u.role !== "STUDENT" && u.shortCode && !u.firstName.trim()).map((u) => u.shortCode!);
+
   return (
     <>
       <PageHeader
@@ -71,6 +77,20 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <Alert tone="success" className="mb-4">
           Benutzer angelegt.
         </Alert>
+      )}
+      {missingFirstNames.length > 0 && (
+        <Card className="mb-4">
+          <CardContent className="pt-5">
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">
+                Vornamen von Lehrpersonen eintragen ({missingFirstNames.length} ohne Vornamen)
+              </summary>
+              <div className="mt-4">
+                <FirstNamesForm missing={missingFirstNames} />
+              </div>
+            </details>
+          </CardContent>
+        </Card>
       )}
       <UsersList users={rows} />
     </>
