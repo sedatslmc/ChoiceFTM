@@ -10,6 +10,7 @@ import { FlashToast } from "@/components/app/toast";
 import { AdminDashboard } from "./admin";
 import { StudentDashboard } from "./student";
 import { TeacherDashboard } from "./teacher";
+import { callName } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Übersicht" };
 
@@ -23,7 +24,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <Card>
         <EmptyState
           icon={CalendarDays}
-          title={`Hallo ${user.firstName}`}
+          title={`Hallo ${callName(user)}`}
           description={
             user.role === "ADMIN"
               ? "Lege zuerst ein Schuljahr an. Danach kommen Personen und Module."

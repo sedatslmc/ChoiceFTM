@@ -53,12 +53,35 @@ export function formatCurrency(cents: number | null | undefined): string {
   return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" }).format(cents / 100);
 }
 
-export function fullName(user: { firstName: string; lastName: string }): string {
-  return `${user.firstName} ${user.lastName}`;
+/**
+ * Anrede, wenn nur der Nachname bekannt ist (Lehrpersonen ohne eingetragenen Vornamen).
+ * "Prof." ist an der HTL die übliche Anrede für Lehrpersonen und passt für alle Geschlechter.
+ */
+export const NAME_PREFIX = "Prof.";
+
+type NameParts = { firstName: string; lastName: string };
+
+/** "Vorname Nachname", ohne Vornamen "Prof. Nachname". */
+export function fullName(user: NameParts): string {
+  const first = user.firstName.trim();
+  return first ? `${first} ${user.lastName}` : `${NAME_PREFIX} ${user.lastName}`;
 }
 
-export function initials(user: { firstName: string; lastName: string }): string {
-  return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
+/** Kurze Anrede, z. B. für "Hallo …": der Vorname, ohne Vornamen "Prof. Nachname". */
+export function callName(user: NameParts): string {
+  return user.firstName.trim() || `${NAME_PREFIX} ${user.lastName}`;
+}
+
+/** Für Listen: "Nachname, Vorname", ohne Vornamen nur der Nachname; mit Kürzel z. B. "Schmid (SCHT)". */
+export function listName(user: NameParts & { shortCode?: string | null }): string {
+  const first = user.firstName.trim();
+  const name = first ? `${user.lastName}, ${first}` : user.lastName;
+  return user.shortCode ? `${name} (${user.shortCode})` : name;
+}
+
+export function initials(user: NameParts): string {
+  const first = user.firstName.trim();
+  return (first ? `${first.charAt(0)}${user.lastName.charAt(0)}` : user.lastName.replace(/[^\p{L}]/gu, "").slice(0, 2)).toUpperCase();
 }
 
 /** Fortschritt in Prozent, auf 0–100 begrenzt. */
