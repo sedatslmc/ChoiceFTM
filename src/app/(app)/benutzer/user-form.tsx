@@ -101,31 +101,23 @@ export function ImportForm() {
   );
 }
 
-/** Vornamen von Lehrpersonen per Kürzel nachtragen, z. B. "ANW Andrea" – eine Zeile pro Person. */
-export function FirstNamesForm({ missing }: { missing: string[] }) {
+/** Vornamen von Lehrpersonen nachtragen: eine Zeile pro Person, leere Felder bleiben unverändert. */
+export function FirstNamesForm({ teachers }: { teachers: { id: string; lastName: string; shortCode: string }[] }) {
   const [state, action] = useActionState(teacherFirstNamesAction, {});
-  const e = state.errors ?? {};
   return (
     <form action={action} className="space-y-4" noValidate>
       <FormMessage state={state} />
-      <Field
-        label="Kürzel und Vorname (eine Zeile pro Person)"
-        htmlFor="first-names"
-        error={e.rows}
-        hint="Hinter das Kürzel den Vornamen schreiben. Zeilen ohne Vornamen bleiben unverändert. Ohne Vornamen steht überall „Prof. Nachname“."
-      >
-        <Textarea
-          id="first-names"
-          name="rows"
-          rows={8}
-          className="font-mono text-xs"
-          defaultValue={state.ok ? "" : (state.values?.rows ?? missing.map((c) => `${c} `).join("\n"))}
-          placeholder={"ANW Andrea\nBAT Lukas"}
-        />
-      </Field>
-      <SubmitButton variant="secondary" pendingText="Wird gespeichert …">
-        Vornamen speichern
-      </SubmitButton>
+      <div className="max-h-[60vh] divide-y overflow-y-auto rounded-xl border">
+        {teachers.map((t) => (
+          <label key={t.id} className="grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-2 sm:grid-cols-[14rem_1fr]">
+            <span className="text-sm">
+              <span className="font-medium">{t.lastName}</span> <span className="text-muted-foreground">({t.shortCode})</span>
+            </span>
+            <Input name={`fn_${t.id}`} placeholder="Vorname" autoComplete="off" defaultValue={state.ok ? "" : state.values?.[`fn_${t.id}`]} className="h-9" />
+          </label>
+        ))}
+      </div>
+      <SubmitButton pendingText="Wird gespeichert …">Vornamen speichern</SubmitButton>
     </form>
   );
 }
