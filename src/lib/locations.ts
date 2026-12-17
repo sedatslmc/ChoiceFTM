@@ -63,3 +63,27 @@ export function roomNameError(name: string): string | null {
   if (name.includes(",")) return "Der Name darf kein Komma enthalten.";
   return null;
 }
+
+/** Stockwerke der HTL Dornbirn für die Raumauswahl */
+export const FLOORS = ["EG", "OG1", "OG2", "OTHER"] as const;
+export type Floor = (typeof FLOORS)[number];
+export const FLOOR_LABELS: Record<Floor, string> = { EG: "Erdgeschoss", OG1: "1. Stock", OG2: "2. Stock", OTHER: "Sonstiges" };
+
+/**
+ * Stockwerk eines HTL-Raums aus dem Namen: ein- und zweistellige Nummern (7, 35a, 40_G1) = Erdgeschoss,
+ * 100er = 1. Stock (dazu die Turnsäle TS1, TS2), 200er = 2. Stock, alles andere = Sonstiges.
+ */
+export function floorOf(name: string): Floor {
+  if (/^ts\d/i.test(name)) return "OG1";
+  const digits = /^\d+/.exec(name)?.[0];
+  if (!digits) return "OTHER";
+  if (digits.length <= 2) return "EG";
+  if (digits.length === 3 && digits[0] === "1") return "OG1";
+  if (digits.length === 3 && digits[0] === "2") return "OG2";
+  return "OTHER";
+}
+
+/** HTL-Räume nach Stockwerk gruppiert (leere Gruppen fallen weg). */
+export function roomsByFloor(names: string[]): { floor: Floor; rooms: string[] }[] {
+  return FLOORS.map((floor) => ({ floor, rooms: names.filter((n) => floorOf(n) === floor) })).filter((g) => g.rooms.length);
+}

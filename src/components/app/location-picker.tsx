@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Search, X } from "lucide-react";
-import { compareRooms, formatLocation, parseLocation, PLACE_LABELS, PLACES, type Place, type Room } from "@/lib/locations";
+import { compareRooms, FLOOR_LABELS, formatLocation, parseLocation, PLACE_LABELS, PLACES, roomsByFloor, type Place, type Room } from "@/lib/locations";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -83,25 +83,32 @@ export function LocationPicker({ id, rooms, defaultValue, error }: { id: string;
               ))}
             </ul>
           )}
-          <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto pt-1" role="group" aria-label={`Räume ${PLACE_LABELS[place]}`}>
-            {shown.map((r) => {
-              const on = chosen.includes(r);
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => toggle(r)}
-                  className={
-                    on
-                      ? "rounded-full bg-primary/15 px-3 py-1 text-sm font-medium text-primary"
-                      : "rounded-full bg-foreground/[0.06] px-3 py-1 text-sm hover:bg-foreground/[0.1]"
-                  }
-                >
-                  {r}
-                </button>
-              );
-            })}
+          <div className="max-h-72 space-y-3 overflow-y-auto pt-1" role="group" aria-label={`Räume ${PLACE_LABELS[place]}`}>
+            {(place === "HTL" ? roomsByFloor(shown) : [{ floor: null, rooms: shown }]).map((g) => (
+              <div key={g.floor ?? "all"} className="space-y-1.5">
+                {g.floor && <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{FLOOR_LABELS[g.floor]}</p>}
+                <div className="flex flex-wrap gap-1.5">
+                  {g.rooms.map((r) => {
+                    const on = chosen.includes(r);
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggle(r)}
+                        className={
+                          on
+                            ? "rounded-full bg-primary/15 px-3 py-1 text-sm font-medium text-primary"
+                            : "rounded-full bg-foreground/[0.06] px-3 py-1 text-sm hover:bg-foreground/[0.1]"
+                        }
+                      >
+                        {r}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
             {!shown.length && <p className="text-sm text-muted-foreground">{all.length ? "Kein Raum gefunden." : "Noch keine Räume hinterlegt."}</p>}
           </div>
         </div>

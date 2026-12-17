@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareRooms, formatLocation, parseLocation } from "@/lib/locations";
+import { compareRooms, floorOf, formatLocation, parseLocation } from "@/lib/locations";
 
 describe("Ort eines Moduls", () => {
   it("speichert HTL-Räume natürlich sortiert", () => {
@@ -19,5 +19,11 @@ describe("Ort eines Moduls", () => {
   });
   it("sortiert Nummern vor Namen", () => {
     expect(["TS1", "7", "106a", "18", "AULA", "106"].sort(compareRooms)).toEqual(["7", "18", "106", "106a", "AULA", "TS1"]);
+  });
+  it("teilt HTL-Räume in Stockwerke", () => {
+    expect(["7", "35a", "40_G1", "66e"].map(floorOf)).toEqual(["EG", "EG", "EG", "EG"]);
+    expect(["102", "116a", "188", "TS1", "TS2"].map(floorOf)).toEqual(["OG1", "OG1", "OG1", "OG1", "OG1"]);
+    expect(["202", "226b", "261"].map(floorOf)).toEqual(["OG2", "OG2", "OG2"]);
+    expect(["AULA", "Direktion", "HTL_BR", "MMLLZ_HS"].map(floorOf)).toEqual(["OTHER", "OTHER", "OTHER", "OTHER"]);
   });
 });
