@@ -318,11 +318,10 @@ test.describe.serial("Simulation Schuljahr", () => {
         await page.getByLabel("Höchstens").fill(String(m.max));
         if (m.cost) await page.getByLabel("Kosten in € (optional)").fill(m.cost);
         await page.getByLabel("Rhythmus").selectOption(m.schedule);
-        if (m.regStart || m.regEnd) {
-          await page.getByText("Anmeldezeitraum festlegen (optional)").click();
-          if (m.regStart) await page.getByLabel("Anmeldung ab").fill(m.regStart);
-          if (m.regEnd) await page.getByLabel("Anmeldung bis").fill(m.regEnd);
-        }
+        // Jedes Modul hat einen Anmeldezeitraum; ohne eigenen ist er in der Simulation bis zum Ende offen,
+        // damit auch schon laufende Module gebucht werden können.
+        await page.getByLabel("Anmeldung ab").fill(m.regStart ?? dtLocal(-90, "00:00"));
+        await page.getByLabel("Anmeldung bis").fill(m.regEnd ?? dtLocal(m.end, "23:59"));
         await page.getByRole("radio", { name: "Eigene Uhrzeit (extern)" }).click();
         await page.getByLabel("Von", { exact: true }).fill(m.from);
         await page.getByLabel("Bis", { exact: true }).fill(m.to);
@@ -425,7 +424,9 @@ test.describe.serial("Simulation Schuljahr", () => {
       .all(Date.now());
     expect(clashes, "Schüler mit Zeitüberschneidung").toEqual([]);
     // Zeitraum-Module: niemand angemeldet
-    const windowed = d.prepare(`SELECT m.title, count(e.id) AS n FROM modules m LEFT JOIN enrollments e ON e.module_id = m.id WHERE m.registration_start IS NOT NULL GROUP BY m.id`).all() as { n: number }[];
+    const windowed = d
+      .prepare(`SELECT m.title, count(e.id) AS n FROM modules m LEFT JOIN enrollments e ON e.module_id = m.id WHERE m.title IN ('Skikurs (Anmeldung bald)', 'Sprachreise (Anmeldung vorbei)') GROUP BY m.id`)
+      .all() as { n: number }[];
     expect(windowed.every((w) => w.n === 0)).toBe(true);
     const big = d.prepare(`SELECT count(*) AS n FROM enrollments e JOIN modules m ON m.id = e.module_id WHERE m.title = 'Schulsporttag'`).get() as { n: number };
     expect(big.n).toBeGreaterThan(200);
@@ -578,17 +579,17 @@ test.describe.serial("Simulation Schuljahr", () => {
       if ((res.status() === 200) !== g.q >= 80) issue(`${g.email}: Zertifikat bei Quote ${Math.round(g.q)} % → ${res.status()}`);
       await ctx.close();
     }
-    // Schüler meldet sich ab (Modul in der Zukunft, keine Anwesenheit) und wieder an
+    // Die Anmeldung ist verbindlich: auch vor dem ersten Termin kein Abmelden
     const s = students[3]!;
     const enrolledFuture = d.prepare(
       `SELECT m.id, m.title FROM enrollments e JOIN users u ON u.id = e.student_id JOIN modules m ON m.id = e.module_id
-       WHERE u.email = ? AND m.start_date > ? AND m.registration_start IS NULL LIMIT 1`,
+       WHERE u.email = ? AND m.start_date > ? LIMIT 1`,
     ).get(s.email, TODAY) as { id: string; title: string } | undefined;
     if (enrolledFuture) {
       const { ctx, page } = await newSession(browser, s.email);
       await visit(page, `/module/${enrolledFuture.id}`, s.email);
-      await page.getByRole("button", { name: "Abmelden" }).click();
-      await expect(page.getByText(/abgemeldet/)).toBeVisible();
+      await expect(page.getByText("Verbindlich angemeldet")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
       await ctx.close();
     }
     // Schüler mit Anwesenheit kann sich nicht selbst abmelden

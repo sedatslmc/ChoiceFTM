@@ -19,8 +19,8 @@ describe("Klassenvorstand", () => {
     expect(canManageStudent({ id: "s", role: "STUDENT" }, student("3a"), ["3a"])).toBe(false);
   });
   it("bekommt den Reiter „Meine Klasse“", () => {
-    expect(navigationFor("TEACHER").map((i) => i.href)).toEqual(["/dashboard", "/module", "/stundenplan"]);
-    expect(navigationFor("TEACHER", true).map((i) => i.href)).toEqual(["/dashboard", "/module", "/stundenplan", "/klasse"]);
+    expect(navigationFor("TEACHER").map((i) => i.href)).toEqual(["/dashboard", "/module"]);
+    expect(navigationFor("TEACHER", true).map((i) => i.href)).toEqual(["/dashboard", "/module", "/klasse"]);
     expect(navigationFor("STUDENT", true).map((i) => i.href)).not.toContain("/klasse");
   });
 });

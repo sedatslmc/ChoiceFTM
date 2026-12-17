@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   minutesBetween,
-  canEnroll, canWithdraw, checkSeat, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
+  canEnroll, checkSeat, defaultRegistrationWindow, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
   planSessions, quota, registrationStatus, semester2Start, semesterOf, sessionsOverlap, trafficLight,
   isOneDay, maxParallel, withinParallelLimit,
 } from "@/lib/rules";
@@ -54,9 +54,9 @@ describe("Anmeldung", () => {
     expect(canEnroll(window, "2026-10-01", 1500)).toBe(true);
     expect(canEnroll(window, "2026-10-01", 2500)).toBe(false);
   });
-  it("Abmelden nur, solange keine Anwesenheit erfasst ist", () => {
-    expect(canWithdraw(free, "2026-10-01", false)).toBe(true);
-    expect(canWithdraw(free, "2026-10-01", true)).toBe(false);
+  it("schlägt 2 Wochen vor dem Beginn bis zum Vortag als Anmeldezeitraum vor", () => {
+    expect(defaultRegistrationWindow("2027-02-12")).toEqual({ from: "2027-01-29", until: "2027-02-11" });
+    expect(defaultRegistrationWindow("2026-09-01")).toEqual({ from: "2026-08-18", until: "2026-08-31" });
   });
   it("prüft freie Plätze", () => {
     expect(checkSeat(35, 36).ok).toBe(true);
@@ -156,5 +156,26 @@ describe("Anmeldelimit (gleichzeitige Module)", () => {
     const booked = [sem("2026-09-01", "2026-09-30"), sem("2026-09-01", "2026-12-31"), sem("2026-09-15", "2026-09-29")];
     expect(withinParallelLimit(booked, sem("2026-10-01", "2026-12-01"), 2)).toBe(true);
     expect(withinParallelLimit(booked, sem("2026-09-20", "2026-12-01"), 2)).toBe(false);
+  });
+});
+
+describe("Anmelde-Semester", () => {
+  it("wechselt 4 Wochen vor dem 2. Semester auf das 2. Semester", async () => {
+    const { enrollmentSemester } = await import("@/lib/rules");
+    const year = { startDate: "2026-09-07", endDate: "2027-07-02", semester2Start: "2027-02-15" };
+    expect(enrollmentSemester("2026-09-01", year)).toBe(1);
+    expect(enrollmentSemester("2027-01-17", year)).toBe(1);
+    expect(enrollmentSemester("2027-01-18", year)).toBe(2);
+    expect(enrollmentSemester("2027-03-01", year)).toBe(2);
+  });
+});
+
+describe("Module je Semester", () => {
+  it("ganzjährige Module zählen für beide Semester", async () => {
+    const { runsInSemester } = await import("@/lib/rules");
+    const year = { startDate: "2026-09-07", endDate: "2027-07-02", semester2Start: "2027-02-15" };
+    expect(runsInSemester({ startDate: "2026-10-01", endDate: "2027-04-01" }, 2, year)).toBe(true);
+    expect(runsInSemester({ startDate: "2026-10-01", endDate: "2027-01-30" }, 2, year)).toBe(false);
+    expect(runsInSemester({ startDate: "2027-02-19", endDate: "2027-06-01" }, 1, year)).toBe(false);
   });
 });

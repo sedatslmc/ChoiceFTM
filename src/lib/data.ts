@@ -572,67 +572,23 @@ export async function sessionsOnDay(yearId: string, day: string): Promise<TodayS
     ORDER BY s.starts_at, m.title`);
 }
 
-// Stundenplan ─────────────────────────────────────────────────────────────────
-
-export type TimetableScope = { studentId: string } | { teacherId: string } | { className: string } | { all: true };
-
-export type TimetableSession = {
-  id: string;
-  moduleId: string;
-  title: string;
-  category: string;
-  location: string;
-  teacherName: string;
-  teacherId: string;
-  coTeacherId: string | null;
-  startsAt: number;
-  durationMinutes: number;
-  /** Nur im Stundenplan eines Schülers: 1 = anwesend, 0 = abwesend, null = (noch) nicht erfasst */
-  present: number | null;
-  kind: ModuleKind;
-  /** Für das Icon des Moduls (siehe moduleIcon in src/lib/icons.tsx) */
-  icon: string | null;
-  categoryIcon: string | null;
-  color: string | null;
-};
-
-function timetableFilter(scope: TimetableScope) {
-  if ("studentId" in scope) return sql`AND m.id IN (SELECT module_id FROM enrollments WHERE student_id = ${scope.studentId})`;
-  if ("teacherId" in scope) return sql`AND (m.teacher_id = ${scope.teacherId} OR m.co_teacher_id = ${scope.teacherId})`;
-  if ("className" in scope)
-    return sql`AND m.id IN (SELECT e.module_id FROM enrollments e JOIN users st ON st.id = e.student_id WHERE st.class_name = ${scope.className})`;
-  return sql``;
+/** Anmeldungen (Schüler → Modulbeginn) eines Schuljahres, z. B. um Schüler ohne Modul in einem Semester zu finden. */
+export async function enrollmentStarts(yearId: string): Promise<{ studentId: string; moduleId: string; startDate: string; endDate: string }[]> {
+  return (await getDb()).all(sql`
+    SELECT e.student_id AS studentId, e.module_id AS moduleId, m.start_date AS startDate, m.end_date AS endDate
+    FROM enrollments e JOIN modules m ON m.id = e.module_id
+    WHERE m.school_year_id = ${yearId}`);
 }
 
-/** Alle Termine im Zeitraum [from, to) für den Stundenplan (eigene, einer Klasse oder alle). */
-export async function timetableSessions(scope: TimetableScope, from: number, to: number): Promise<TimetableSession[]> {
-  const present =
-    "studentId" in scope
-      ? sql`(SELECT a.present FROM attendances a WHERE a.session_id = s.id AND a.student_id = ${scope.studentId} AND ${await attendanceVisible()})`
-      : sql`NULL`;
-  return (await getDb()).all<TimetableSession>(sql`
-    SELECT s.id, m.id AS moduleId, m.title, m.category, m.location, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
-           u.first_name || ' ' || u.last_name || coalesce(' & ' || c.first_name || ' ' || c.last_name, '') AS teacherName,
-           s.starts_at AS startsAt, s.duration_minutes AS durationMinutes, ${present} AS present, m.kind,
-           m.icon, k.icon AS categoryIcon, k.color
-    FROM sessions s JOIN modules m ON m.id = s.module_id JOIN users u ON u.id = m.teacher_id LEFT JOIN users c ON c.id = m.co_teacher_id
-    LEFT JOIN categories k ON k.key = m.category
-    WHERE s.starts_at >= ${from} AND s.starts_at < ${to} ${timetableFilter(scope)}
-    ORDER BY s.starts_at, m.title`);
+/** Alle Termine (Beginn, Dauer) mehrerer Module, z. B. um zu zeigen, wann die eigenen Module stattfinden. */
+export async function sessionsOfModules(moduleIds: string[]): Promise<Map<string, { startsAt: number; durationMinutes: number }[]>> {
+  const out = new Map<string, { startsAt: number; durationMinutes: number }[]>();
+  if (!moduleIds.length) return out;
+  // D1 erlaubt höchstens 100 Parameter pro Abfrage
+  const rows = await (await getDb()).all<{ moduleId: string; startsAt: number; durationMinutes: number }>(sql`
+    SELECT module_id AS moduleId, starts_at AS startsAt, duration_minutes AS durationMinutes
+    FROM sessions WHERE module_id IN (${sql.join(moduleIds.slice(0, 90).map((id) => sql`${id}`), sql`, `)})
+    ORDER BY starts_at`);
+  for (const r of rows) out.set(r.moduleId, [...(out.get(r.moduleId) ?? []), { startsAt: r.startsAt, durationMinutes: r.durationMinutes }]);
+  return out;
 }
-
-/** Erster Termin ab `after` (für „Nächster Termin am …“, wenn eine Woche leer ist). */
-export async function nextTimetableSession(scope: TimetableScope, after: number): Promise<number | null> {
-  const [row] = await (await getDb()).all<{ startsAt: number }>(sql`
-    SELECT s.starts_at AS startsAt FROM sessions s JOIN modules m ON m.id = s.module_id
-    WHERE s.starts_at >= ${after} ${timetableFilter(scope)} ORDER BY s.starts_at LIMIT 1`);
-  return row?.startsAt ?? null;
-}
-
-/** Klassen, für die es im Stundenplan eine Auswahl gibt (Administration: alle mit Schülern). */
-export async function classesWithStudents(): Promise<string[]> {
-  const rows = await (await getDb()).all<{ className: string }>(sql`
-    SELECT DISTINCT class_name AS className FROM users WHERE role = 'STUDENT' AND active = 1 AND class_name IS NOT NULL ORDER BY class_name`);
-  return rows.map((r) => r.className);
-}
-

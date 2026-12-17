@@ -11,21 +11,28 @@ import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, isGuest, type SessionUser } from "@/lib/auth/session";
 import { GRADES, gradeAllowed, gradesLabel, serializeGrades } from "@/lib/classes";
 import { getActiveYear, moduleHasAttendance, studentClashes, studentLimitBlocks } from "@/lib/data";
-import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
+import { canEnroll, checkSeat, defaultRegistrationWindow, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
 import { formatDayShort, formatTimeRange } from "@/lib/utils";
 import { sendMails } from "@/lib/mail";
 import { daySchema, formValues, intSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
-import { attendanceVisibleWhere, getNow, schoolToday } from "@/lib/clock";
+import { getNow, schoolToday } from "@/lib/clock";
 
 const text = (max: number) => z.string().trim().max(max, `Höchstens ${max} Zeichen.`);
 const optionalText = (max: number) => text(max).optional().transform((v) => v || null);
 const timeSchema = z.string().regex(/^\d{2}:\d{2}$/, "Bitte eine Uhrzeit angeben.");
 /** <input type="datetime-local"> in Schulzeit → Zeitpunkt (ms), leer → null */
-const optionalDateTime = z
-  .string()
-  .optional()
-  .transform((v) => (v && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? zonedToUtc(v.slice(0, 10), v.slice(11)).getTime() : null));
+/** Pflichtfeld Datum + Uhrzeit (datetime-local, Ortszeit) → Zeitpunkt in ms. */
+const requiredDateTime = (message: string) =>
+  z
+    .string({ message })
+    .transform((v, ctx) => {
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) {
+        ctx.addIssue({ code: "custom", message });
+        return z.NEVER;
+      }
+      return zonedToUtc(v.slice(0, 10), v.slice(11)).getTime();
+    });
 
 const moduleSchema = z
   .object({
@@ -60,8 +67,8 @@ const moduleSchema = z
       }),
     teacherId: z.string().optional(),
     coTeacherId: z.string().optional(),
-    registrationStart: optionalDateTime,
-    registrationEnd: optionalDateTime,
+    registrationStart: requiredDateTime("Bitte angeben, ab wann die Anmeldung offen ist."),
+    registrationEnd: requiredDateTime("Bitte angeben, bis wann die Anmeldung offen ist."),
     /** Klassenstufen als "3,4,5" (verstecktes Feld im Formular); fehlt es, gilt das Modul für alle. */
     grades: z
       .string()
@@ -80,7 +87,7 @@ const moduleSchema = z
     path: ["maxParticipants"],
     message: "Höchstens muss mindestens so groß sein wie Mindestens.",
   })
-  .refine((d) => d.registrationStart === null || d.registrationEnd === null || d.registrationEnd > d.registrationStart, {
+  .refine((d) => d.registrationEnd > d.registrationStart, {
     path: ["registrationEnd"],
     message: "Das Ende der Anmeldung muss nach dem Beginn liegen.",
   });
@@ -307,7 +314,7 @@ export async function enrollAction(moduleId: string): Promise<EnrollResult> {
     return { ok: false, message: seat.ok ? "Du bist bereits angemeldet." : seat.reason };
   }
   revalidatePath("/", "layout");
-  return { ok: true, message: `Du bist für „${mod.title}“ angemeldet.` };
+  return { ok: true, message: `Du bist für „${mod.title}“ verbindlich angemeldet.` };
 }
 
 function limitMessage(limit: number): string {
@@ -318,30 +325,6 @@ function sqlInsertIfSeat(id: string, studentId: string, moduleId: string, max: n
   return sql`INSERT OR IGNORE INTO enrollments (id, student_id, module_id)
     SELECT ${id}, ${studentId}, ${moduleId}
     WHERE (SELECT count(*) FROM enrollments WHERE module_id = ${moduleId}) < ${max}`;
-}
-
-/** Schüler meldet sich selbst ab (nur im Anmeldezeitraum). */
-export async function withdrawAction(moduleId: string): Promise<EnrollResult> {
-  const user = await assertUser("STUDENT");
-  const db = await getDb();
-  const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId), with: { schoolYear: true } });
-  if (!mod) return { ok: false, message: "Modul nicht gefunden." };
-  const attended = await db
-    .select({ id: schema.attendances.sessionId })
-    .from(schema.attendances)
-    .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
-    .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id), await attendanceVisibleWhere()))
-    .limit(1);
-  if (!canWithdraw(mod, await schoolToday(), attended.length > 0, await getNow()))
-    return {
-      ok: false,
-      message: attended.length
-        ? "Du hast schon an Terminen teilgenommen. Abmelden kann dich nur die Lehrperson."
-        : "Die Anmeldung ist geschlossen. Abmelden kann dich nur die Lehrperson.",
-    };
-  await db.delete(schema.enrollments).where(and(eq(schema.enrollments.moduleId, mod.id), eq(schema.enrollments.studentId, user.id)));
-  revalidatePath("/", "layout");
-  return { ok: true, message: `Du bist von „${mod.title}“ abgemeldet.` };
 }
 
 /** Lehrperson (eigenes Modul) oder Admin trägt Schüler ein: jederzeit, auch über die Höchstzahl hinaus (mit Hinweis). */
@@ -419,10 +402,21 @@ export async function copyToNextSemesterAction(moduleId: string): Promise<void> 
       return { moduleId: id, startsAt: zonedToUtc(addDays(day, shift), time), durationMinutes: s.durationMinutes };
     })
     .filter((s) => utcToZoned(s.startsAt).day <= year.endDate);
-  const { id: _old, number: _n, createdAt: _c, registrationStart: _rs, registrationEnd: _re, ...rest } = mod;
-  void _old; void _n; void _c; void _rs; void _re;
+  const { id: _old, number: _n, createdAt: _c, ...rest } = mod;
+  void _old; void _n; void _c;
+  // Anmeldung fürs 2. Semester: wieder 2 Wochen vor dem (neuen) Beginn bis zum Vortag
+  const startDate = addDays(mod.startDate, shift);
+  const reg = defaultRegistrationWindow(startDate);
   await db.batch([
-    db.insert(schema.modules).values({ ...rest, id, number: NEXT_NUMBER, startDate: addDays(mod.startDate, shift), endDate }),
+    db.insert(schema.modules).values({
+      ...rest,
+      id,
+      number: NEXT_NUMBER,
+      startDate,
+      endDate,
+      registrationStart: zonedToUtc(reg.from, "00:00").getTime(),
+      registrationEnd: zonedToUtc(reg.until, "23:59").getTime(),
+    }),
     ...chunk(rows, 20).map((r) => db.insert(schema.sessions).values(r)),
   ] as [never, ...never[]]);
   revalidatePath("/", "layout");

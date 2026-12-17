@@ -133,7 +133,7 @@ export function iconLabel(name: string | null | undefined): string {
 /**
  * Farben der Kategorien. Ein Modul trägt die Farbe seiner Kategorie, das Icon kann es selbst wählen.
  * Klassen stehen ausgeschrieben da, damit Tailwind sie findet. `hsl` ist dieselbe Farbe als
- * HSL-Tripel (wie in src/lib/category-colors.ts) für Stellen mit CSS-Variablen, z. B. den Stundenplan.
+ * HSL-Tripel (wie in src/lib/category-colors.ts) für Stellen mit CSS-Variablen, z. B. die Schulstunden-Leiste.
  */
 export const ICON_COLORS = {
   blue: { label: "Blau", hsl: "211 100% 50%", tile: "bg-blue-500/[0.14] text-blue-600 dark:text-blue-300", text: "text-blue-600 dark:text-blue-300", swatch: "bg-blue-500" },

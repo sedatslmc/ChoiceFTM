@@ -89,6 +89,24 @@ export function semester2Start(year: { startDate: string; endDate: string; semes
   return new Date(a + Math.round((b - a) / 2 / 86400000) * 86400000).toISOString().slice(0, 10);
 }
 
+/**
+ * Für welches Semester wird gerade angemeldet? Ab 4 Wochen vor dem 2. Semester bieten die
+ * Lehrpersonen die Module neu an und die Schüler melden sich wieder an: dann zählt schon das 2. Semester.
+ */
+export function enrollmentSemester(today: string, year: { startDate: string; endDate: string; semester2Start: string | null }): Semester {
+  return today >= addDays(semester2Start(year), -28) ? 2 : 1;
+}
+
+/** Läuft ein Modul (Beginn–Ende) im angegebenen Semester? Ganzjährige Module zählen für beide. */
+export function runsInSemester(
+  m: { startDate: string; endDate: string },
+  semester: Semester,
+  year: { startDate: string; endDate: string; semester2Start: string | null },
+): boolean {
+  const s2 = semester2Start(year);
+  return semester === 1 ? m.startDate < s2 : m.endDate >= s2;
+}
+
 /** Semester eines Moduls (nach seinem Beginn) bzw. eines Tages. */
 export function semesterOf(day: string, year: { startDate: string; endDate: string; semester2Start: string | null }): Semester {
   return day >= semester2Start(year) ? 2 : 1;
@@ -98,10 +116,10 @@ export function semesterOf(day: string, year: { startDate: string; endDate: stri
 
 /**
  * Anmeldung zu einem Modul:
- *  - Ohne Zeitraum der Lehrperson jederzeit möglich, solange das Modul nicht vorbei ist.
- *  - Mit Zeitraum nur innerhalb dieses Zeitraums.
- *  - Abmelden geht ebenso, aber nur, solange für den Schüler noch keine Anwesenheit erfasst ist.
- * Lehrpersonen und Administratoren dürfen immer ein- und austragen (prüft der Aufrufer).
+ *  - Jedes Modul hat einen Anmeldezeitraum, üblicherweise 1–2 Wochen vor dem Beginn
+ *    (Vorschlag: defaultRegistrationWindow). Ältere Module ohne Zeitraum: jederzeit, bis das Modul vorbei ist.
+ *  - Die Anmeldung ist verbindlich für das Semester: Schüler können sich nicht selbst abmelden.
+ * Lehrpersonen, Klassenvorstände und Administratoren dürfen immer ein- und austragen (prüft der Aufrufer).
  */
 export type RegistrationRule = {
   /** Letzter Tag des Moduls (JJJJ-MM-TT) */
@@ -129,9 +147,16 @@ export function canEnroll(m: RegistrationRule, today: string, now = Date.now()):
   return registrationStatus(m, today, now) === "open";
 }
 
-/** Abmelden: Anmeldung offen und noch keine Anwesenheit erfasst. */
-export function canWithdraw(m: RegistrationRule, today: string, hasAttendance: boolean, now = Date.now()): boolean {
-  return canEnroll(m, today, now) && !hasAttendance;
+/** Vorgeschlagene Anmeldewochen vor dem Beginn eines Moduls. */
+export const REGISTRATION_WEEKS = 2;
+
+/**
+ * Vorschlag für den Anmeldezeitraum (Tage, JJJJ-MM-TT): ab 2 Wochen vor dem Beginn
+ * bis zum Tag davor.
+ */
+export function defaultRegistrationWindow(startDate: string): { from: string; until: string } {
+  const day = (offset: number) => new Date(Date.parse(startDate) + offset * 86400000).toISOString().slice(0, 10);
+  return { from: day(-7 * REGISTRATION_WEEKS), until: day(-1) };
 }
 
 export type SeatCheck = { ok: true } | { ok: false; reason: string };

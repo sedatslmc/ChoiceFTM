@@ -12,6 +12,7 @@ import { PeriodTimeFields } from "@/components/app/period-time-fields";
 import { FormMessage } from "@/components/app/form-message";
 import { utcToZoned } from "@/lib/time";
 import { GRADES, parseGrades } from "@/lib/classes";
+import { defaultRegistrationWindow } from "@/lib/rules";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
@@ -20,6 +21,13 @@ function toLocalInput(ms: number | null | undefined): string {
   if (ms == null) return "";
   const { day, time } = utcToZoned(new Date(ms));
   return `${day}T${time}`;
+}
+
+/** Vorschlag für den Anmeldezeitraum als Werte für datetime-local. */
+function suggestedWindow(startDate: string): { from: string; until: string } {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return { from: "", until: "" };
+  const w = defaultRegistrationWindow(startDate);
+  return { from: `${w.from}T00:00`, until: `${w.until}T23:59` };
 }
 
 const SCHEDULE_LABELS: Record<Schedule, string> = {
@@ -43,7 +51,7 @@ export function ModuleForm({
   defaultStart,
 }: {
   module?: Module;
-  /** Vorschlag für den Beginn eines neuen Moduls (nächster Freitag, der übliche Wahlmodul-Tag) */
+  /** Vorschlag für den Beginn eines neuen Moduls (nächster Dienstag oder Freitag) */
   defaultStart?: string;
   teachers: Teacher[];
   categories: CategoryOption[];
@@ -68,6 +76,17 @@ export function ModuleForm({
     const saved = v.grades !== undefined ? v.grades.split(",").map(Number) : parseGrades(module?.grades);
     return v.grades !== undefined ? saved : saved.length ? saved : [...GRADES];
   });
+  // Beginn und Anmeldezeitraum: Solange der Zeitraum nicht von Hand geändert wurde, folgt er dem Beginn.
+  const [startDate, setStartDate] = useState(val("startDate", module?.startDate ?? defaultStart));
+  const [reg, setReg] = useState(() => {
+    const from = val("registrationStart", toLocalInput(module?.registrationStart));
+    const until = val("registrationEnd", toLocalInput(module?.registrationEnd));
+    return from || until ? { from, until, touched: true } : { ...suggestedWindow(startDate), touched: false };
+  });
+  const changeStart = (day: string) => {
+    setStartDate(day);
+    if (!reg.touched && /^\d{4}-\d{2}-\d{2}$/.test(day)) setReg({ ...suggestedWindow(day), touched: false });
+  };
   const toggleGrade = (g: number, on: boolean) => setGrades((list) => (on ? [...list, g].sort() : list.filter((x) => x !== g)));
 
   return (
@@ -140,8 +159,8 @@ export function ModuleForm({
       <section className="space-y-4">
         <h2 className="text-sm font-semibold">Zeitraum</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Beginn" htmlFor="startDate" error={e.startDate} hint="Datum des ersten Termins, meist ein Freitag">
-            <Input id="startDate" name="startDate" type="date" defaultValue={val("startDate", module?.startDate ?? defaultStart)} required />
+          <Field label="Beginn" htmlFor="startDate" error={e.startDate} hint="Datum des ersten Termins, meist ein Dienstag oder Freitag">
+            <Input id="startDate" name="startDate" type="date" value={startDate} onChange={(ev) => changeStart(ev.target.value)} required />
           </Field>
           <Field label="Ende" htmlFor="endDate" error={e.endDate} hint="Spätestens an diesem Tag ist der letzte Termin">
             <Input id="endDate" name="endDate" type="date" defaultValue={val("endDate", module?.endDate)} required />
@@ -162,7 +181,7 @@ export function ModuleForm({
         <div>
           <h2 className="text-sm font-semibold">Art des Moduls</h2>
           <p className="text-xs text-muted-foreground">
-            Am Wahlmodul-Tag hat jeder Schüler 1 Einheit Soziales und 4 Einheiten Fachspezifisches (ein Modul mit 4 oder zwei mit je 2 Einheiten).
+            Jeder Schüler hat pro Woche 1 Einheit Soziales und 4 Einheiten Fachspezifisches (ein Modul mit 4 oder zwei mit je 2 Einheiten).
           </p>
         </div>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Art des Moduls">
@@ -232,20 +251,37 @@ export function ModuleForm({
         </div>
       </section>
 
-      <details className="rounded-[18px] bg-foreground/[0.04] p-4" open={Boolean(module?.registrationStart || module?.registrationEnd || v.registrationStart || e.registrationEnd)}>
-        <summary className="cursor-pointer text-sm font-semibold">Anmeldezeitraum festlegen (optional)</summary>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Ohne Angabe können sich Schüler jederzeit anmelden, bis das Modul vorbei ist. Mit Zeitraum nur in diesem Zeitraum.
-        </p>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold">Anmeldezeitraum</h2>
+          <p className="text-xs text-muted-foreground">
+            Schüler melden sich in diesem Zeitraum verbindlich für das ganze Semester an, meist 1–2 Wochen vor dem Beginn. Vorschlag: 2 Wochen
+            vor dem Beginn bis zum Vortag.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Anmeldung ab" htmlFor="registrationStart" error={e.registrationStart}>
-            <Input id="registrationStart" name="registrationStart" type="datetime-local" defaultValue={val("registrationStart", toLocalInput(module?.registrationStart))} />
+            <Input
+              id="registrationStart"
+              name="registrationStart"
+              type="datetime-local"
+              value={reg.from}
+              onChange={(ev) => setReg({ ...reg, from: ev.target.value, touched: true })}
+              required
+            />
           </Field>
           <Field label="Anmeldung bis" htmlFor="registrationEnd" error={e.registrationEnd}>
-            <Input id="registrationEnd" name="registrationEnd" type="datetime-local" defaultValue={val("registrationEnd", toLocalInput(module?.registrationEnd))} />
+            <Input
+              id="registrationEnd"
+              name="registrationEnd"
+              type="datetime-local"
+              value={reg.until}
+              onChange={(ev) => setReg({ ...reg, until: ev.target.value, touched: true })}
+              required
+            />
           </Field>
         </div>
-      </details>
+      </section>
 
       {!module && (
         <section className="space-y-4 rounded-[18px] bg-foreground/[0.04] p-4">

@@ -127,7 +127,7 @@ function PageTitle({ title, description, actions }: { title: string; description
 
 /** Kopfzeile und Handy-Leiste wie in der echten App, mit Hinweis „Einführung“. */
 export function DemoShell({ user, s, set, onExit, children }: PageProps & { onExit?: () => void; children: React.ReactNode }) {
-  // Nur Reiter, die die Einführung nachbildet (z. B. ohne Stundenplan).
+  // Nur Reiter, die die Einführung nachbildet.
   const items = NAVIGATION[user.role].filter((i) => PAGE_OF[i.href]);
   const active = s.page === "detail" ? "modules" : s.page;
   const tabs = items.length > 1;
@@ -434,18 +434,25 @@ function ModuleDetail({ s, set }: PageProps) {
         title={m.title}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            Nr. {m.nr} · <Badge>{CATEGORY_LABELS[m.category]}</Badge> {s.enrolled && <Badge tone="success">angemeldet</Badge>}
+            Nr. {m.nr} · <Badge>{CATEGORY_LABELS[m.category]}</Badge> 
           </span>
         }
         actions={
-          <Button data-tour="enroll" variant={s.enrolled ? "secondary" : "primary"} onClick={() => set({ enrolled: !s.enrolled })}>
-            {s.enrolled ? "Abmelden" : "Anmelden"}
-          </Button>
+          s.enrolled ? (
+            <Badge data-tour="enroll" tone="success">Verbindlich angemeldet</Badge>
+          ) : (
+            <span className="flex flex-col items-start gap-1">
+              <Button data-tour="enroll" onClick={() => set({ enrolled: true })}>
+                Anmelden
+              </Button>
+              <span className="text-xs text-muted-foreground">Verbindlich für das ganze Semester</span>
+            </span>
+          )
         }
       />
       {s.enrolled && (
         <Alert tone="success" className="mb-6">
-          Du bist angemeldet.
+          Du bist verbindlich angemeldet und besuchst das Modul das ganze Semester.
         </Alert>
       )}
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">

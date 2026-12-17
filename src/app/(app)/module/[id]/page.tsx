@@ -11,7 +11,7 @@ import { categoryLabel } from "@/lib/categories";
 import { KIND_HINTS, KIND_LABELS } from "@/lib/module-kinds";
 import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
 import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
-import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
+import { canEnroll, registrationStatus, semesterOf } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
@@ -28,6 +28,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "../enroll-button";
 import { AddSessionForm, StaffEnrollForm } from "./forms";
+import { ModuleWhen } from "@/components/app/module-when";
+import { rhythmOf } from "@/lib/rhythm";
+import { colorClasses, moduleIcon } from "@/lib/icons";
 import { attendanceVisibleWhere, getNow } from "@/lib/clock";
 
 export const metadata: Metadata = { title: "Modul" };
@@ -99,6 +102,7 @@ export default async function ModulePage({
 
   const categories = await getCategories();
   const cat = categories.find((c) => c.key === mod.category);
+  const rhythm = rhythmOf(sessions, now);
   const facts: [string, React.ReactNode][] = [
     [
       "Kategorie",
@@ -149,12 +153,9 @@ export default async function ModulePage({
                 <Pencil /> Bearbeiten
               </Link>
             )}
-            {isStudent && !clash && !limited && (myStats || !wrongGrade) && (myStats ? canWithdraw(mod, today, myStats.heldMinutes > 0, now) : canEnroll(mod, today, now)) && (
-              <EnrollButton
-                moduleId={mod.id}
-                enrolled={Boolean(myStats)}
-                disabled={!myStats && participants.length >= mod.maxParticipants}
-              />
+            {isStudent && myStats && <Badge tone="success">Verbindlich angemeldet</Badge>}
+            {isStudent && !myStats && !clash && !limited && !wrongGrade && canEnroll(mod, today, now) && (
+              <EnrollButton moduleId={mod.id} disabled={participants.length >= mod.maxParticipants} hint />
             )}
           </>
         }
@@ -186,6 +187,7 @@ export default async function ModulePage({
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
+          {rhythm && <ModuleWhen rhythm={rhythm} hsl={colorClasses(moduleIcon({ title: mod.title, icon: mod.icon, categoryIcon: cat?.icon, color: cat?.color }).color).hsl} location={mod.location} today={today} />}
           {mod.description && (
             <Card>
               <CardContent className="whitespace-pre-line pt-5 text-sm leading-relaxed sm:pt-6">{mod.description}</CardContent>

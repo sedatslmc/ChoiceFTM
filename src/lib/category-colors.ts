@@ -1,5 +1,5 @@
 /**
- * Farbe je Modulkategorie (z. B. für die Blöcke im Stundenplan). Die Startkategorien haben
+ * Farbe je Modulkategorie. Die Startkategorien haben
  * feste Farben; selbst angelegte Kategorien bekommen eine aus ihrem Schlüssel abgeleitete,
  * damit dieselbe Kategorie überall gleich aussieht.
  *

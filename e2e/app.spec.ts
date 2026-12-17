@@ -188,7 +188,9 @@ test.describe("Lehrperson", () => {
     await page.getByLabel("2. Lehrperson (optional)").selectOption({ label: "Berger, Katharina" });
     await page.getByLabel("Beginn").fill("2027-03-01");
     await page.getByLabel("Ende").fill("2027-03-22");
-    await page.getByText("Anmeldezeitraum festlegen (optional)").click();
+    // Vorschlag folgt dem Beginn: 2 Wochen davor bis zum Vortag
+    await expect(page.getByLabel("Anmeldung ab")).toHaveValue("2027-02-15T00:00");
+    await expect(page.getByLabel("Anmeldung bis")).toHaveValue("2027-02-28T23:59");
     await page.getByLabel("Anmeldung ab").fill("2027-02-01T08:00");
     await page.getByLabel("Anmeldung bis").fill("2027-02-20T18:00");
     await page.getByRole("radio", { name: "Eigene Uhrzeit (extern)" }).click();
@@ -237,17 +239,27 @@ test.describe("Schüler", () => {
     await expect(page.getByRole("button", { name: "Anmelden" })).toHaveCount(0);
   });
 
-  test("meldet sich an und wieder ab; volle Module sind gesperrt @mobile", async ({ page }) => {
+  test("meldet sich verbindlich an; volle Module sind gesperrt @mobile", async ({ page, browser }) => {
     await login(page, STUDENT);
     await expect(page.getByText(/Besuchte Stunden im Schuljahr/)).toBeVisible();
     await page.goto("/module");
     const row = page.getByRole("row", { name: /Robotik/ });
     await row.getByRole("button", { name: "Anmelden" }).click();
-    await expect(row.getByText(/angemeldet/).first()).toBeVisible();
-    // Abmelden auf der Modulseite (noch keine Anwesenheit erfasst)
+    await expect(page.getByText(/verbindlich angemeldet/).first()).toBeVisible();
+    // Verbindlich: auf der Modulseite gibt es kein Abmelden
     await page.getByRole("link", { name: "Robotik und Programmieren" }).click();
-    await page.getByRole("button", { name: "Abmelden" }).click();
-    await expect(page.getByText(/abgemeldet/)).toBeVisible();
+    await expect(page.getByText("Verbindlich angemeldet")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
+    // Austragen kann nur der Klassenvorstand (bzw. Lehrperson); danach ist Sam wieder ohne Robotik
+    const kv = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await login(kv, TEACHER);
+    await kv.goto("/klasse");
+    await kv.getByRole("link", { name: "Schüler, Sam" }).first().click();
+    const robotik = kv.getByRole("row", { name: /Robotik/ });
+    await robotik.getByRole("button", { name: "Austragen" }).click();
+    await robotik.getByRole("button", { name: "Wirklich austragen?" }).click();
+    await expect(kv.getByRole("row", { name: /Robotik/ })).toHaveCount(0);
+    await kv.close();
     await page.goto("/module");
     await expect(page.getByRole("row", { name: /Schultheater/ }).getByRole("button", { name: "Anmelden" })).toBeDisabled();
     // Schulchor überschneidet sich mit der gebuchten Fußball-AG → keine Selbstanmeldung
@@ -588,7 +600,7 @@ test.describe("Einführung beim ersten Login", () => {
     await tour.locator('[data-tour="module-klettern"]').click();
     await bubble.getByRole("button", { name: "Weiter" }).click();
     await tour.locator('[data-tour="enroll"]').click();
-    await expect(tour.getByText(/Du bist angemeldet/)).toBeVisible();
+    await expect(tour.getByText(/Du bist verbindlich angemeldet/)).toBeVisible();
     await tour.locator('[data-tour="nav-dash"]:visible').click();
     await expect(tour.locator('[data-tour="my-modules"]')).toContainText("Klettern & Bouldern");
     await bubble.getByRole("button", { name: "Weiter" }).click();
@@ -675,24 +687,14 @@ test.describe("Klassen einteilen", () => {
   });
 });
 
-test.describe("Stundenplan", () => {
-  test("Schüler sieht seine Termine als Wochenplan, Administration filtert nach Klasse", async ({ page }) => {
+test.describe("Wann sind die Module?", () => {
+  test("Schüler sieht seine Module je Wochentag nach Schulstunden; kein Stundenplan-Reiter", async ({ page }) => {
     await login(page, STUDENT);
-    await page.getByRole("link", { name: "Stundenplan" }).first().click();
-    await expect(page.getByRole("heading", { name: "Stundenplan" })).toBeVisible();
-    if (await page.getByText("In dieser Woche keine Termine").isVisible()) await page.getByRole("link", { name: "Zum nächsten Termin" }).click();
-    await expect(page.getByRole("link", { name: /Fußball-AG/ }).filter({ visible: true }).first()).toBeVisible();
-    await expect(page.getByText(/Fachspezifisch: \d+ von 4 Einheiten diese Woche/)).toBeVisible();
-    // Woche vor und zurück
-    await page.getByRole("link", { name: "Nächste Woche" }).click();
-    await expect(page).toHaveURL(/woche=/);
-    await page.getByRole("link", { name: "Diese Woche" }).click();
-
-    await login(page, ADMIN);
-    await page.goto("/stundenplan");
-    await expect(page.getByText(/Alle Module · KW/)).toBeVisible();
-    await page.getByLabel("Stundenplan anzeigen für").selectOption({ label: "Klasse 3a" });
-    await expect(page.getByText(/Klasse 3a · KW/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Stundenplan" })).toHaveCount(0);
+    const week = page.getByTestId("meine-woche");
+    await expect(week.getByRole("heading", { name: "Wann sind meine Module?" })).toBeVisible();
+    await expect(week.getByRole("link", { name: /Fußball-AG/ }).first()).toBeVisible();
+    expect((await page.request.get("/stundenplan")).status()).toBe(404);
   });
 });
 
@@ -713,7 +715,12 @@ test.describe("Schulstunden", () => {
     await expect(page.getByText("Modul angelegt mit 4 Terminen.")).toBeVisible();
     await page.getByRole("link", { name: title, exact: true }).click();
     await expect(page.getByText("10:40–14:50").first()).toBeVisible();
-    await expect(page.getByText(/^Soziales \(1 Einheit am Wahlmodul-Tag\)$/)).toBeVisible();
+    await expect(page.getByText(/^Soziales \(1 Einheit pro Woche\)$/)).toBeVisible();
+    // Auf einen Blick: Wochentag und Schulstunden
+    const when = page.getByTestId("module-when");
+    await expect(when.getByText("Jeden Freitag")).toBeVisible();
+    await expect(when.getByText(/4\.–8\. Stunde · 10:40–14:50/)).toBeVisible();
+    await expect(when.getByText(/Nächster Termin:/)).toBeVisible();
     // Zusätzlicher Termin extern mit eigener Uhrzeit
     await page.getByText("+ Termin hinzufügen").click();
     await page.getByLabel("Datum").fill("2027-04-02");

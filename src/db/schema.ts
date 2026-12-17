@@ -7,7 +7,7 @@
  *
  * - users          Benutzer (Administrator, Lehrperson, Schüler)
  * - school_years   Schuljahre mit Stundenziel, zwei Semestern und Klassenliste
- * - modules        Wahlmodule eines Semesters, mit Lehrperson und optionalem Anmeldezeitraum
+ * - modules        Wahlmodule eines Semesters, mit Lehrperson und Anmeldezeitraum
  * - sessions       Termine eines Moduls (Datum, Uhrzeit, Dauer)
  * - enrollments    Anmeldung: welcher Schüler ist in welchem Modul
  * - attendances    Anwesenheit: war ein Schüler bei einem Termin da (ja/nein)
@@ -25,7 +25,7 @@ export const ROLES = ["ADMIN", "TEACHER", "STUDENT"] as const;
 export type Role = (typeof ROLES)[number];
 
 /**
- * Modulart: Am Wahlmodul-Tag besucht jeder Schüler 1 Einheit Soziales und 4 Einheiten
+ * Modulart: Pro Woche besucht jeder Schüler 1 Einheit Soziales und 4 Einheiten
  * Fachspezifisches (ein 4-stündiges Modul oder zwei 2-stündige).
  */
 export { MODULE_KINDS, type ModuleKind } from "../lib/module-kinds";
@@ -143,7 +143,7 @@ export const modules = sqliteTable(
     /** Optionaler Kostenbeitrag in Cent */
     costCents: integer("cost_cents"),
     /**
-     * Optionaler Anmeldezeitraum der Lehrperson (ms). Leer = Anmeldung jederzeit,
+     * Anmeldezeitraum (ms), beim Anlegen Pflicht (meist 1–2 Wochen vor dem Beginn). Leer (ältere Module) = jederzeit,
      * solange das Modul nicht vorbei ist.
      */
     registrationStart: integer("registration_start"),

@@ -11,19 +11,16 @@ export const NAVIGATION: Record<Role, NavItem[]> = {
   ADMIN: [
     { label: "Übersicht", href: "/dashboard" },
     { label: "Module", href: "/module" },
-    { label: "Stundenplan", href: "/stundenplan" },
     { label: "Personen", href: "/benutzer" },
   ],
   // Auch Lehrpersonen haben immer sichtbare Reiter, damit der Weg zurück zur Startseite klar ist.
   TEACHER: [
     { label: "Übersicht", href: "/dashboard" },
     { label: "Meine Module", href: "/module", short: "Module" },
-    { label: "Stundenplan", href: "/stundenplan" },
   ],
   STUDENT: [
     { label: "Übersicht", href: "/dashboard" },
     { label: "Module wählen", href: "/module" },
-    { label: "Stundenplan", href: "/stundenplan" },
     { label: "Zertifikate & Kurzbestätigung", href: "/zertifikate", short: "Zertifikate" },
   ],
 };
