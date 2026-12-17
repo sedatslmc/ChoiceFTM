@@ -13,6 +13,9 @@ import { FormMessage } from "@/components/app/form-message";
 import { utcToZoned } from "@/lib/time";
 import { GRADES, parseGrades } from "@/lib/classes";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { TeacherPicker } from "@/components/app/teacher-picker";
+import { LocationPicker } from "@/components/app/location-picker";
+import type { Room } from "@/lib/locations";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -31,11 +34,13 @@ const SCHEDULE_LABELS: Record<Schedule, string> = {
 type Teacher = { id: string; name: string };
 
 /**
- * `teachers`: alle möglichen Lehrpersonen. `canChooseTeacher`: nur Admins wählen die zuständige
- * Lehrperson; legt eine Lehrperson ein Modul an, ist sie selbst zuständig.
+ * `teachers`: alle möglichen Lehrpersonen. `canChooseTeacher`: Admins wählen frei; eine Lehrperson
+ * ist bei ihren Modulen immer selbst dabei und kann weitere dazuwählen.
  */
 export function ModuleForm({
   module,
+  coTeacherIds = [],
+  rooms,
   teachers,
   categories,
   canChooseTeacher,
@@ -43,6 +48,9 @@ export function ModuleForm({
   defaultStart,
 }: {
   module?: Module;
+  /** Weitere verantwortliche Lehrpersonen des Moduls (beim Bearbeiten) */
+  coTeacherIds?: string[];
+  rooms: Room[];
   /** Vorschlag für den Beginn eines neuen Moduls (nächster Freitag, der übliche Wahlmodul-Tag) */
   defaultStart?: string;
   teachers: Teacher[];
@@ -101,35 +109,28 @@ export function ModuleForm({
               auto={suggestIcon(title) ?? cat?.icon ?? "sparkles"}
             />
           </Field>
-          {canChooseTeacher && (
-            <Field label="Verantwortliche Lehrperson" htmlFor="teacherId" error={e.teacherId}>
-              <Select id="teacherId" name="teacherId" defaultValue={val("teacherId", module?.teacherId)}>
-                <option value="">Bitte wählen</option>
-                {teachers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </Select>
+          <div className="sm:col-span-2">
+            <Field
+              label="Verantwortliche Lehrpersonen"
+              htmlFor="teacherIds"
+              error={e.teacherIds}
+              hint="Eine oder mehrere. Alle Gewählten haben dieselben Rechte für dieses Modul."
+            >
+              <TeacherPicker
+                id="teacherIds"
+                teachers={teachers}
+                defaultIds={v.teacherIds !== undefined ? v.teacherIds.split(",").filter(Boolean) : module ? [module.teacherId, ...coTeacherIds] : []}
+                locked={canChooseTeacher ? undefined : selfId}
+              />
             </Field>
-          )}
-          <Field label="2. Lehrperson (optional)" htmlFor="coTeacherId" error={e.coTeacherId} hint="Hat dieselben Rechte für dieses Modul.">
-            <Select id="coTeacherId" name="coTeacherId" defaultValue={val("coTeacherId", module?.coTeacherId)}>
-              <option value="">Keine</option>
-              {teachers
-                .filter((t) => canChooseTeacher || t.id !== (module?.teacherId ?? selfId))
-                .map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-            </Select>
-          </Field>
+          </div>
+          <div className="sm:col-span-2">
+            <Field label="Ort" htmlFor="location">
+              <LocationPicker id="location" rooms={rooms} defaultValue={v.location ?? module?.location} error={e.location} />
+            </Field>
+          </div>
           <Field label="Externer Partner (optional)" htmlFor="partner" error={e.partner} hint="z. B. Rotes Kreuz. Leer = schulintern.">
             <Input id="partner" name="partner" defaultValue={val("partner", module?.partner)} />
-          </Field>
-          <Field label="Ort" htmlFor="location" error={e.location}>
-            <Input id="location" name="location" defaultValue={val("location", module?.location)} />
           </Field>
           <Field label="Kontakt" htmlFor="contact" error={e.contact} hint="E-Mail oder Telefon für Rückfragen">
             <Input id="contact" name="contact" defaultValue={val("contact", module?.contact)} />

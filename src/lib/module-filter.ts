@@ -39,7 +39,7 @@ export type FilterableModule = {
   partner: string | null;
   location: string;
   teacherId: string;
-  coTeacherId: string | null;
+  coTeacherIds: string[];
   teacherName: string;
   plannedMinutes: number;
   startDate: string;
@@ -112,7 +112,7 @@ export function filterModules<T extends FilterableModule>(
   const words = f.q ? normalize(f.q).split(/\s+/).filter(Boolean) : [];
   return modules.filter((m) => {
     if (f.kategorie && m.category !== f.kategorie) return false;
-    if (f.lehrkraft && m.teacherId !== f.lehrkraft && m.coTeacherId !== f.lehrkraft) return false;
+    if (f.lehrkraft && m.teacherId !== f.lehrkraft && !m.coTeacherIds.includes(f.lehrkraft)) return false;
     if (f.datum && !sessionDays.get(m.id)?.has(f.datum)) return false;
     if (f.dauer && !matchesDuration(m, f.dauer, semesterOf)) return false;
     if (f.art && (m.kind ?? "FACH") !== f.art) return false;

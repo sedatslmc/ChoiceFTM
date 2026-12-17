@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { getModule, moduleHasAttendance, getCategories } from "@/lib/data";
+import { getModule, moduleHasAttendance, getCategories, getRooms } from "@/lib/data";
 import { copyToNextSemesterAction, deleteModuleAction } from "@/server/module-actions";
 import { semesterOf } from "@/lib/rules";
 import { Alert } from "@/components/ui/alert";
@@ -20,10 +20,10 @@ export default async function EditModulePage({ params, searchParams }: { params:
   const mod = await getModule(id);
   if (!mod) notFound();
   if (!canManageModule(user, mod)) redirect(`/module/${id}`);
-  const { teacher, coTeacher, schoolYear, ...module } = mod;
+  const { teacher, coTeachers, coTeacherIds, schoolYear, ...module } = mod;
   const locked = await moduleHasAttendance(mod.id);
   void teacher;
-  void coTeacher;
+  void coTeachers;
   void schoolYear;
   return (
     <>
@@ -34,7 +34,7 @@ export default async function EditModulePage({ params, searchParams }: { params:
         )}
         <Card>
           <CardContent className="pt-6 sm:pt-6">
-            <ModuleForm module={module} teachers={await teacherOptions()} categories={await getCategories()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} />
+            <ModuleForm module={module} coTeacherIds={coTeacherIds} teachers={await teacherOptions()} rooms={await getRooms()} categories={await getCategories()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} />
           </CardContent>
         </Card>
         {semesterOf(mod.startDate, mod.schoolYear) === 1 && (
