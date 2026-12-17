@@ -3,10 +3,10 @@ import { CheckCircle2, ChevronRight, Download, Plus, Settings, Tags, UserPlus } 
 import type { SchoolYear } from "@/db/schema";
 import { classHeadList, countUsers, getYears, listModules, missingAttendanceByModule, sessionsOnDay, studentTotals } from "@/lib/data";
 import { parseClasses } from "@/lib/classes";
-import { isLive, LIGHT_LABELS, LIGHT_RANGES, semester2Start, semesterOf, type Light } from "@/lib/rules";
+import { isLive, LIGHT_RANGES, lightCount, semester2Start, semesterOf, type Light } from "@/lib/rules";
 import { formatDate, formatDayShort, formatHours, formatTimeRange } from "@/lib/utils";
 import { getNow, schoolToday } from "@/lib/clock";
-import { LightBadge } from "@/components/app/badges";
+import { LightBadge, LightDot } from "@/components/app/badges";
 import { YearSelect } from "@/components/app/year-select";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -117,7 +117,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
   const todoCount = missing.length + underMin.length + withoutModule.length + insufficient.length + classesWithoutHead.length + withoutClass.length + noSessions.length;
 
   const semester = semesterOf(today, year);
-  const lights = (["green", "yellow", "red", "neutral"] as Light[]).map((l) => ({ l, n: totals.filter((t) => t.light === l).length }));
+  const lights = (["green", "yellow", "red"] as Light[]).map((l) => ({ l, n: totals.filter((t) => t.light === l).length }));
   const filter = lights.some((x) => x.l === lightFilter) ? (lightFilter as Light) : undefined;
   const shown = filter ? totals.filter((t) => t.light === filter) : totals;
   const yearParam = year.active ? "" : `jahr=${year.id}&`;
@@ -316,9 +316,10 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                 key={l}
                 href={href({ ampel: l, klasse })}
                 scroll={false}
+                title={lightCount(l, n)}
                 className={buttonVariants({ size: "sm", variant: filter === l ? "secondary" : "ghost" })}
               >
-                {LIGHT_LABELS[l]} · {LIGHT_RANGES[l]} ({n})
+                <LightDot light={l} /> {LIGHT_RANGES[l]} anwesend ({n})
               </Link>
             ))}
           </div>
@@ -353,7 +354,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                 <TH>Ø absolviert</TH>
                 <TH className="hidden md:table-cell">Ø gebucht</TH>
                 <TH className="hidden md:table-cell">Zu wenig gebucht</TH>
-                <TH className="hidden sm:table-cell" title="Schüler je Ampelfarbe der Anwesenheitsquote">Anwesenheit (Ampel)</TH>
+                <TH className="hidden sm:table-cell" title="Wie viele Schüler der Klasse welche Anwesenheitsquote haben">Schüler nach Anwesenheit</TH>
               </TR>
             </THead>
             <TBody>
@@ -387,10 +388,10 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                       )}
                     </TD>
                     <TD className="hidden sm:table-cell">
-                      <span className="flex gap-1.5">
+                      <span className="flex flex-wrap gap-1.5">
                         {(["green", "yellow", "red"] as Light[]).map((l) => {
                           const n = list.filter((t) => t.light === l).length;
-                          return n > 0 ? <LightBadge key={l} light={l} quota={null} label={String(n)} /> : null;
+                          return n > 0 ? <LightBadge key={l} light={l} quota={null} label={lightCount(l, n)} /> : null;
                         })}
                       </span>
                     </TD>

@@ -4,7 +4,7 @@ import { canManageModule } from "@/lib/auth/permissions";
 import { AuthorizationError, getCurrentUser } from "@/lib/auth/session";
 import { csvResponse, toCsv, type CsvValue } from "@/lib/csv";
 import { enrollmentStats, getModule, headedClasses, listModules, studentTotals, yearFromParam } from "@/lib/data";
-import { LIGHT_LABELS } from "@/lib/rules";
+import { LIGHT_RANGES } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { minutesToHours } from "@/lib/utils";
 import { attendanceVisible, getNow } from "@/lib/clock";
@@ -51,12 +51,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
         break;
       }
       case "teilnehmer": {
-        headers = ["Modul-Nr.", "Modul", "Nachname", "Vorname", "Klasse", "E-Mail", "Besucht (h)", "Stattgefunden (h)", "Quote (%)", "Ampel"];
+        headers = ["Modul-Nr.", "Modul", "Nachname", "Vorname", "Klasse", "E-Mail", "Besucht (h)", "Stattgefunden (h)", "Quote (%)", "Bereich"];
         const stats = await enrollmentStats(year.id, mod ? { moduleId: mod.id } : {});
         const people = await studentMap();
         rows = stats.map((s) => {
           const p = people.get(s.studentId);
-          return [s.number, s.title, p?.lastName, p?.firstName, p?.className, p?.email, h(s.presentMinutes), h(s.heldMinutes), pct(s.quota), LIGHT_LABELS[s.light]];
+          return [s.number, s.title, p?.lastName, p?.firstName, p?.className, p?.email, h(s.presentMinutes), h(s.heldMinutes), pct(s.quota), LIGHT_RANGES[s.light]];
         });
         rows.sort((a, b) => Number(a[0]) - Number(b[0]) || String(a[2]).localeCompare(String(b[2]), "de"));
         break;
@@ -65,10 +65,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
       case "nicht-zugeteilt": {
         const totals = (await studentTotals(year)).filter((t) => !klasse || t.className === klasse);
         const list = art === "stunden" ? totals : totals.filter((t) => t.insufficient);
-        headers = ["Nachname", "Vorname", "Klasse", "E-Mail", "Module", "Gebucht (h)", "Absolviert (h)", "Offen (h)", "Quote (%)", "Ampel"];
+        headers = ["Nachname", "Vorname", "Klasse", "E-Mail", "Module", "Gebucht (h)", "Absolviert (h)", "Offen (h)", "Quote (%)", "Bereich"];
         if (art === "nicht-zugeteilt") headers.push("Status");
         rows = list.map((t) => {
-          const row: CsvValue[] = [t.lastName, t.firstName, t.className, t.email, t.modules, h(t.plannedMinutes), h(t.completedMinutes), h(t.openMinutes), pct(t.quota), LIGHT_LABELS[t.light]];
+          const row: CsvValue[] = [t.lastName, t.firstName, t.className, t.email, t.modules, h(t.plannedMinutes), h(t.completedMinutes), h(t.openMinutes), pct(t.quota), LIGHT_RANGES[t.light]];
           if (art === "nicht-zugeteilt") row.push(t.modules === 0 ? "keinem Modul zugeteilt" : `fehlen ${h(year.targetHours * 60 - t.plannedMinutes)} h`);
           return row;
         });

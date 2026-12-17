@@ -24,14 +24,10 @@ export const SUCCESS_QUOTA = GREEN_FROM;
 
 export type Light = "green" | "yellow" | "red" | "neutral";
 
-export const LIGHT_LABELS: Record<Light, string> = {
-  green: "Grün",
-  yellow: "Gelb",
-  red: "Rot",
-  neutral: "Noch nicht begonnen",
-};
-
-/** Was die Ampelfarbe bedeutet, kurz für Filter und Legenden, z. B. "Rot · unter 60 %". */
+/**
+ * Was die Farbe bedeutet, kurz für Filter und Legenden, z. B. "unter 60 %".
+ * In der Oberfläche steht nur die Farbe plus dieser Bereich, keine Farbnamen und nicht das Wort "Ampel".
+ */
 export const LIGHT_RANGES: Record<Light, string> = {
   green: `ab ${GREEN_FROM} %`,
   yellow: `${YELLOW_FROM}–${GREEN_FROM - 1} %`,
@@ -39,13 +35,15 @@ export const LIGHT_RANGES: Record<Light, string> = {
   neutral: "noch kein Termin",
 };
 
-/** Ampel mit Bedeutung in Worten, z. B. "Rot: Anwesenheitsquote unter 60 %". */
+/** Bedeutung der Farbe in Worten, z. B. "Anwesenheitsquote unter 60 %". */
 export function lightDescription(l: Light): string {
-  return l === "neutral" ? "Noch kein Termin erfasst, daher keine Anwesenheitsquote" : `${LIGHT_LABELS[l]}: Anwesenheitsquote ${LIGHT_RANGES[l]}`;
+  return l === "neutral" ? "Noch kein Termin erfasst, daher keine Anwesenheitsquote" : `Anwesenheitsquote ${LIGHT_RANGES[l]}`;
 }
 
-/** Eine Zeile Legende für Tabellen mit Ampel. */
-export const LIGHT_LEGEND = `Ampel = Anwesenheitsquote (besuchte ÷ stattgefundene Stunden): grün ${LIGHT_RANGES.green}, gelb ${LIGHT_RANGES.yellow}, rot ${LIGHT_RANGES.red}.`;
+/** Anzahl Schüler in einem Bereich, z. B. "18 Schüler ab 80 % anwesend". */
+export function lightCount(l: Light, n: number): string {
+  return `${n} Schüler ${LIGHT_RANGES[l]} anwesend`;
+}
 
 /** Anwesenheitsquote in Prozent (ganzzahlig) oder null, solange kein Termin stattgefunden hat. */
 export function quota(presentMinutes: number, heldMinutes: number): number | null {

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { Download, GraduationCap } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { getActiveYear, headedClasses, studentTotals } from "@/lib/data";
-import { LIGHT_LABELS, LIGHT_RANGES, type Light } from "@/lib/rules";
+import { lightCount, type Light } from "@/lib/rules";
 import { formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +27,7 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
   );
 }
 
-/** Klassenvorstand: Stunden, Ampel und Zuteilung aller Schüler der eigenen Klasse auf einer Seite. */
+/** Klassenvorstand: Stunden, Anwesenheit und Zuteilung aller Schüler der eigenen Klasse auf einer Seite. */
 export default async function ClassPage({ searchParams }: { searchParams: Promise<{ klasse?: string }> }) {
   const user = await requireUser("TEACHER");
   const headed = await headedClasses(user.id);
@@ -81,7 +81,12 @@ export default async function ClassPage({ searchParams }: { searchParams: Promis
         <CardHeader>
           <CardTitle>Schüler</CardTitle>
           <CardDescription>
-            {lights.map(({ l, n }) => `${LIGHT_LABELS[l]} (${LIGHT_RANGES[l]}): ${n}`).join(" · ")}. Klick auf einen Namen zeigt Module und Anwesenheit; dort kannst du eintragen und ein neues Passwort setzen.
+            <span className="mb-1 flex flex-wrap gap-1.5">
+              {lights.map(({ l, n }) => (
+                <LightBadge key={l} light={l} quota={null} label={lightCount(l, n)} />
+              ))}
+            </span>
+            Klick auf einen Namen zeigt Module und Anwesenheit; dort kannst du eintragen und ein neues Passwort setzen.
           </CardDescription>
         </CardHeader>
         {students.length === 0 ? (

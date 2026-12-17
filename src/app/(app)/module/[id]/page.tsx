@@ -10,14 +10,14 @@ import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
 import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
 import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
-import { canEnroll, canWithdraw, LIGHT_LEGEND, registrationStatus, semesterOf } from "@/lib/rules";
+import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
 import { deleteSessionAction, staffUnenrollAction } from "@/server/module-actions";
 import { ActionButton } from "@/components/app/action-button";
 import { FlashToast } from "@/components/app/toast";
-import { LightBadge, RegistrationBadge } from "@/components/app/badges";
+import { LightBadge, LightLegend, RegistrationBadge } from "@/components/app/badges";
 import { Alert } from "@/components/ui/alert";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Badge } from "@/components/ui/badge";
@@ -289,7 +289,9 @@ export default async function ModulePage({
             <Card>
               <CardHeader>
                 <CardTitle>Teilnehmer ({participants.length})</CardTitle>
-                <CardDescription>{LIGHT_LEGEND}</CardDescription>
+                <CardDescription>
+                  <LightLegend />
+                </CardDescription>
               </CardHeader>
               {participants.length === 0 ? (
                 <CardContent className="text-sm text-muted-foreground">Noch keine Anmeldungen.</CardContent>
