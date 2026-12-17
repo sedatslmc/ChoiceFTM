@@ -98,13 +98,15 @@ export type ModuleRow = ModuleIconCols & {
 /** SQL für den Anzeigenamen wie fullName(): ohne Vornamen "Prof. Nachname". */
 function nameSql(alias: "u" | "c") {
   return sql.raw(`CASE WHEN trim(${alias}.first_name) = '' THEN '${NAME_PREFIX} ' || ${alias}.last_name ELSE ${alias}.first_name || ' ' || ${alias}.last_name END`);
+}
+
 /** Unterrichtet `teacherId` das Modul `m` (verantwortlich oder als weitere Lehrperson)? */
 function teaches(teacherId: string) {
   return sql`(m.teacher_id = ${teacherId} OR EXISTS (SELECT 1 FROM module_teachers mt WHERE mt.module_id = m.id AND mt.user_id = ${teacherId}))`;
 }
 /** Weitere Lehrpersonen des Moduls `m` als "id\tName" je Zeile (null = keine) bzw. ihre Namen mit Komma. */
-const CO_RAW = sql`(SELECT group_concat(mt.user_id || char(9) || c.first_name || ' ' || c.last_name, char(10)) FROM module_teachers mt JOIN users c ON c.id = mt.user_id WHERE mt.module_id = m.id)`;
-const CO_NAMES = sql`(SELECT group_concat(c.first_name || ' ' || c.last_name, ', ') FROM module_teachers mt JOIN users c ON c.id = mt.user_id WHERE mt.module_id = m.id)`;
+const CO_RAW = sql`(SELECT group_concat(mt.user_id || char(9) || ${nameSql("c")}, char(10)) FROM module_teachers mt JOIN users c ON c.id = mt.user_id WHERE mt.module_id = m.id)`;
+const CO_NAMES = sql`(SELECT group_concat(${nameSql("c")}, ', ') FROM module_teachers mt JOIN users c ON c.id = mt.user_id WHERE mt.module_id = m.id)`;
 function parseCoTeachers(raw: string | null) {
   const coTeachers = (raw ? raw.split("\n") : []).map((line) => {
     const [id = "", name = ""] = line.split("\t");
@@ -129,13 +131,9 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
     SELECT m.id, m.number, m.title, m.category, m.icon, k.icon AS categoryIcon, k.color, m.description, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
            m.schedule, m.min_participants AS minParticipants, m.max_participants AS maxParticipants,
            m.cost_cents AS costCents, m.registration_start AS registrationStart, m.registration_end AS registrationEnd,
-           m.grades, m.kind, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
-           ${nameSql("u")} AS primaryTeacherName,
-           ${nameSql("c")} AS coTeacherName,
-           ${nameSql("u")} || coalesce(' & ' || ${nameSql("c")}, '') AS teacherName,
            m.grades, m.kind, m.teacher_id AS teacherId, ${CO_RAW} AS coRaw,
-           u.first_name || ' ' || u.last_name AS primaryTeacherName,
-           u.first_name || ' ' || u.last_name || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,
+           ${nameSql("u")} AS primaryTeacherName,
+           ${nameSql("u")} || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM sessions s WHERE s.module_id = m.id) AS sessionCount,
            (SELECT coalesce(sum(s.duration_minutes), 0) FROM sessions s WHERE s.module_id = m.id) AS plannedMinutes,
@@ -608,8 +606,7 @@ export async function sessionsOnDay(yearId: string, day: string): Promise<TodayS
   const to = zonedToUtc(addDays(day, 1), "00:00").getTime();
   return (await getDb()).all<TodaySession>(sql`
     SELECT s.id, m.id AS moduleId, m.title, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes,
-           ${nameSql("u")} || coalesce(' & ' || ${nameSql("c")}, '') AS teacherName,
-           u.first_name || ' ' || u.last_name || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,
+           ${nameSql("u")} || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM attendances a WHERE a.session_id = s.id AND ${await attendanceVisible()}) AS recorded
     FROM sessions s JOIN modules m ON m.id = s.module_id JOIN users u ON u.id = m.teacher_id
@@ -623,65 +620,6 @@ export async function enrollmentStarts(yearId: string): Promise<{ studentId: str
     SELECT e.student_id AS studentId, e.module_id AS moduleId, m.start_date AS startDate, m.end_date AS endDate
     FROM enrollments e JOIN modules m ON m.id = e.module_id
     WHERE m.school_year_id = ${yearId}`);
-// Stundenplan ─────────────────────────────────────────────────────────────────
-
-export type TimetableScope = { studentId: string } | { teacherId: string } | { className: string } | { all: true };
-
-export type TimetableSession = {
-  id: string;
-  moduleId: string;
-  title: string;
-  category: string;
-  location: string;
-  teacherName: string;
-  teacherId: string;
-  coTeacherIds: string[];
-  startsAt: number;
-  durationMinutes: number;
-  /** Nur im Stundenplan eines Schülers: 1 = anwesend, 0 = abwesend, null = (noch) nicht erfasst */
-  present: number | null;
-  kind: ModuleKind;
-  /** Für das Icon des Moduls (siehe moduleIcon in src/lib/icons.tsx) */
-  icon: string | null;
-  categoryIcon: string | null;
-  color: string | null;
-};
-
-function timetableFilter(scope: TimetableScope) {
-  if ("studentId" in scope) return sql`AND m.id IN (SELECT module_id FROM enrollments WHERE student_id = ${scope.studentId})`;
-  if ("teacherId" in scope) return sql`AND ${teaches(scope.teacherId)}`;
-  if ("className" in scope)
-    return sql`AND m.id IN (SELECT e.module_id FROM enrollments e JOIN users st ON st.id = e.student_id WHERE st.class_name = ${scope.className})`;
-  return sql``;
-}
-
-/** Alle Termine im Zeitraum [from, to) für den Stundenplan (eigene, einer Klasse oder alle). */
-export async function timetableSessions(scope: TimetableScope, from: number, to: number): Promise<TimetableSession[]> {
-  const present =
-    "studentId" in scope
-      ? sql`(SELECT a.present FROM attendances a WHERE a.session_id = s.id AND a.student_id = ${scope.studentId} AND ${await attendanceVisible()})`
-      : sql`NULL`;
-  return (await getDb()).all<TimetableSession>(sql`
-    SELECT s.id, m.id AS moduleId, m.title, m.category, m.location, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
-           ${nameSql("u")} || coalesce(' & ' || ${nameSql("c")}, '') AS teacherName,
-  const rows = await (await getDb()).all<Omit<TimetableSession, "coTeacherIds"> & { coRaw: string | null }>(sql`
-    SELECT s.id, m.id AS moduleId, m.title, m.category, m.location, m.teacher_id AS teacherId, ${CO_RAW} AS coRaw,
-           u.first_name || ' ' || u.last_name || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,
-           s.starts_at AS startsAt, s.duration_minutes AS durationMinutes, ${present} AS present, m.kind,
-           m.icon, k.icon AS categoryIcon, k.color
-    FROM sessions s JOIN modules m ON m.id = s.module_id JOIN users u ON u.id = m.teacher_id
-    LEFT JOIN categories k ON k.key = m.category
-    WHERE s.starts_at >= ${from} AND s.starts_at < ${to} ${timetableFilter(scope)}
-    ORDER BY s.starts_at, m.title`);
-  return rows.map(({ coRaw, ...r }) => ({ ...r, coTeacherIds: parseCoTeachers(coRaw).coTeacherIds }));
-}
-
-/** Erster Termin ab `after` (für „Nächster Termin am …“, wenn eine Woche leer ist). */
-export async function nextTimetableSession(scope: TimetableScope, after: number): Promise<number | null> {
-  const [row] = await (await getDb()).all<{ startsAt: number }>(sql`
-    SELECT s.starts_at AS startsAt FROM sessions s JOIN modules m ON m.id = s.module_id
-    WHERE s.starts_at >= ${after} ${timetableFilter(scope)} ORDER BY s.starts_at LIMIT 1`);
-  return row?.startsAt ?? null;
 }
 
 /** Alle Termine (Beginn, Dauer) mehrerer Module, z. B. um zu zeigen, wann die eigenen Module stattfinden. */

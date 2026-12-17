@@ -26,8 +26,7 @@ export default async function NewModulePage() {
       ) : (
         <Card className="max-w-4xl">
           <CardContent className="pt-6 sm:pt-6">
-            <ModuleForm teachers={await teacherOptions()} categories={await getCategories()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} defaultStart={nextModuleDay(await schoolToday())} />
-            <ModuleForm teachers={await teacherOptions()} rooms={await getRooms()} categories={await getCategories()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} defaultStart={nextFriday(await schoolToday())} />
+            <ModuleForm teachers={await teacherOptions()} rooms={await getRooms()} categories={await getCategories()} canChooseTeacher={user.role === "ADMIN"} selfId={user.id} defaultStart={nextModuleDay(await schoolToday())} />
           </CardContent>
         </Card>
       )}

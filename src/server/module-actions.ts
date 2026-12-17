@@ -67,8 +67,6 @@ const moduleSchema = z
         }
         return Math.round(n * 100);
       }),
-    teacherId: z.string().optional(),
-    coTeacherId: z.string().optional(),
     registrationStart: requiredDateTime("Bitte angeben, ab wann die Anmeldung offen ist."),
     registrationEnd: requiredDateTime("Bitte angeben, bis wann die Anmeldung offen ist."),
     /** Verantwortliche Lehrpersonen als "id1,id2" (verstecktes Feld der Mehrfachauswahl) */
@@ -76,8 +74,6 @@ const moduleSchema = z
       .string()
       .optional()
       .transform((v) => [...new Set((v ?? "").split(",").map((s) => s.trim()).filter(Boolean))]),
-    registrationStart: optionalDateTime,
-    registrationEnd: optionalDateTime,
     /** Klassenstufen als "3,4,5" (verstecktes Feld im Formular); fehlt es, gilt das Modul für alle. */
     grades: z
       .string()
@@ -444,8 +440,8 @@ export async function copyToNextSemesterAction(moduleId: string): Promise<void> 
       return { moduleId: id, startsAt: zonedToUtc(addDays(day, shift), time), durationMinutes: s.durationMinutes };
     })
     .filter((s) => utcToZoned(s.startsAt).day <= year.endDate);
-  const { id: _old, number: _n, createdAt: _c, ...rest } = mod;
-  void _old; void _n; void _c;
+  const { id: _old, number: _n, createdAt: _c, registrationStart: _rs, registrationEnd: _re, coTeacherIds, ...rest } = mod;
+  void _old; void _n; void _c; void _rs; void _re;
   // Anmeldung fürs 2. Semester: wieder 2 Wochen vor dem (neuen) Beginn bis zum Vortag
   const startDate = addDays(mod.startDate, shift);
   const reg = defaultRegistrationWindow(startDate);
@@ -459,10 +455,6 @@ export async function copyToNextSemesterAction(moduleId: string): Promise<void> 
       registrationStart: zonedToUtc(reg.from, "00:00").getTime(),
       registrationEnd: zonedToUtc(reg.until, "23:59").getTime(),
     }),
-  const { id: _old, number: _n, createdAt: _c, registrationStart: _rs, registrationEnd: _re, coTeacherIds, ...rest } = mod;
-  void _old; void _n; void _c; void _rs; void _re;
-  await db.batch([
-    db.insert(schema.modules).values({ ...rest, id, number: NEXT_NUMBER, startDate: addDays(mod.startDate, shift), endDate }),
     ...(await coTeacherStatements(id, coTeacherIds)),
     ...chunk(rows, 20).map((r) => db.insert(schema.sessions).values(r)),
   ] as [never, ...never[]]);
