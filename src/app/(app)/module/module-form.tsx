@@ -56,11 +56,10 @@ export function ModuleForm({
   defaultStart,
 }: {
   module?: Module;
-  /** Vorschlag für den Beginn eines neuen Moduls (nächster Dienstag oder Freitag) */
   /** Weitere verantwortliche Lehrpersonen des Moduls (beim Bearbeiten) */
   coTeacherIds?: string[];
   rooms: Room[];
-  /** Vorschlag für den Beginn eines neuen Moduls (nächster Freitag, der übliche Wahlmodul-Tag) */
+  /** Vorschlag für den Beginn eines neuen Moduls (nächster Dienstag oder Freitag) */
   defaultStart?: string;
   teachers: Teacher[];
   categories: CategoryOption[];
