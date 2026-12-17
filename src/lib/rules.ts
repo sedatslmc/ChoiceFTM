@@ -16,6 +16,7 @@
  * "Stattgefunden" heißt: Für den Termin ist die Anwesenheit des Schülers erfasst.
  */
 import { addDays, zonedToUtc } from "./time";
+import { officialSchoolYear, schoolYearOf } from "./school-calendar";
 import type { Schedule } from "@/db/schema";
 
 export const GREEN_FROM = 80;
@@ -81,9 +82,14 @@ export function insufficientlyAssigned(plannedMinutes: number, targetHours: numb
 
 export type Semester = 1 | 2;
 
-/** Beginn des 2. Semesters: eingestellt oder die Mitte des Schuljahres. */
+/**
+ * Beginn des 2. Semesters: von der Administration eingestellt, sonst laut Bildungsministerium
+ * (Montag nach den Semesterferien in Vorarlberg, siehe src/lib/school-calendar.ts).
+ */
 export function semester2Start(year: { startDate: string; endDate: string; semester2Start: string | null }): string {
   if (year.semester2Start) return year.semester2Start;
+  const official = officialSchoolYear(schoolYearOf(year.startDate)).sem2Start;
+  if (official > year.startDate && official < year.endDate) return official;
   const a = Date.parse(year.startDate);
   const b = Date.parse(year.endDate);
   return new Date(a + Math.round((b - a) / 2 / 86400000) * 86400000).toISOString().slice(0, 10);

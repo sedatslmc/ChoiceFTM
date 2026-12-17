@@ -104,6 +104,11 @@ export const schoolYears = sqliteTable("school_years", {
   maxParallelModules: integer("max_parallel_modules").notNull().default(4),
   /** Beginn des 2. Semesters (JJJJ-MM-TT). Leer = Mitte des Schuljahres. */
   semester2Start: text("semester2_start"),
+  /**
+   * Weitere schulfreie Tage der Schule (z. B. schulautonome Tage), eine Zeile pro Tag oder Zeitraum.
+   * Ferien und Feiertage in Vorarlberg kennt die App selbst (src/lib/school-calendar.ts).
+   */
+  freeDays: text("free_days"),
   /** Klassen zur Auswahl für Schüler, eine pro Zeile (pflegt die Administration). */
   classes: text("classes"),
   /** Zeitpunkt (ms) des ersten Schuljahreswechsels in dieses Jahr: Klassenvorstände sind dann schon mitgewandert. */

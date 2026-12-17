@@ -15,6 +15,8 @@ import {
   type ActionState,
 } from "@/lib/validation/common";
 
+import { parseFreeDays } from "@/lib/school-calendar";
+
 // Schuljahre ──────────────────────────────────────────────────────────────────
 
 const yearSchema = z
@@ -29,9 +31,17 @@ const yearSchema = z
       .optional()
       .transform((v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)),
     classes: z.string().max(4000).optional().transform(serializeClasses),
+    freeDays: z
+      .string()
+      .max(4000)
+      .optional()
+      .transform((v) => v?.trim() || null),
     active: checkboxSchema,
   })
   .superRefine((d, ctx) => {
+    const { invalid } = parseFreeDays(d.freeDays);
+    if (invalid.length)
+      ctx.addIssue({ code: "custom", path: ["freeDays"], message: `Nicht verstanden: ${invalid.slice(0, 3).join(", ")}. Bitte z. B. „30.11.2026 Schulautonom“.` });
     const error = classListError(parseClasses(d.classes));
     if (error) ctx.addIssue({ code: "custom", path: ["classes"], message: error });
   })

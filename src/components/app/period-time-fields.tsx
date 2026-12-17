@@ -95,7 +95,7 @@ export function PeriodTimeFields({
           </Field>
           {range && !compact && (
             <p className="col-span-2 text-xs text-muted-foreground">
-              {periodLabel(first, Math.max(first, last))}: {range.time} bis {range.endTime} Uhr, {Math.max(first, last) - first + 1} Einheiten à 50 Minuten.
+              {periodLabel(first, Math.max(first, last))}: {range.time} bis {range.endTime} Uhr, {Math.max(first, last) - first + 1 === 1 ? "1 Einheit" : `${Math.max(first, last) - first + 1} Einheiten`} à 50 Minuten.
             </p>
           )}
         </div>

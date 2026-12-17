@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useCallback, useState } from "react";
 import Link from "next/link";
 import type { Module, Schedule } from "@/db/schema";
 import { categoryLabel, type CategoryOption } from "@/lib/categories";
@@ -8,7 +8,6 @@ import { createModuleAction, updateModuleAction } from "@/server/module-actions"
 import { suggestIcon } from "@/lib/icons";
 import { IconPicker } from "@/components/app/icon-picker";
 import { KIND_LABELS, MODULE_KINDS } from "@/lib/module-kinds";
-import { PeriodTimeFields } from "@/components/app/period-time-fields";
 import { FormMessage } from "@/components/app/form-message";
 import { utcToZoned } from "@/lib/time";
 import { GRADES, parseGrades } from "@/lib/classes";
@@ -18,6 +17,7 @@ import { TeacherPicker } from "@/components/app/teacher-picker";
 import { LocationPicker } from "@/components/app/location-picker";
 import type { Room } from "@/lib/locations";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { PlanFields, weekdaySuggestion, type PlanYear } from "./plan-fields";
 import { buttonVariants } from "@/components/ui/button";
 
 function toLocalInput(ms: number | null | undefined): string {
@@ -54,6 +54,7 @@ export function ModuleForm({
   canChooseTeacher,
   selfId,
   defaultStart,
+  planYear,
 }: {
   module?: Module;
   /** Weitere verantwortliche Lehrpersonen des Moduls (beim Bearbeiten) */
@@ -61,6 +62,8 @@ export function ModuleForm({
   rooms: Room[];
   /** Vorschlag für den Beginn eines neuen Moduls (nächster Dienstag oder Freitag) */
   defaultStart?: string;
+  /** Nur beim Anlegen: Schuljahr für die Planung nach Semester und Wochentag */
+  planYear?: PlanYear;
   teachers: Teacher[];
   categories: CategoryOption[];
   canChooseTeacher: boolean;
@@ -73,6 +76,12 @@ export function ModuleForm({
   const [state, action] = useActionState(module ? updateModuleAction : createModuleAction, {});
   const e = state.errors ?? {};
   const v = state.values ?? {};
+  const [formKey, setFormKey] = useState(0);
+  const [seenState, setSeenState] = useState(state);
+  if (state !== seenState) {
+    setSeenState(state);
+    setFormKey((k) => k + 1);
+  }
   const val = (k: string, fallback?: string | number | null) => v[k] ?? (fallback == null ? "" : String(fallback));
   const [schedule, setSchedule] = useState<Schedule>((v.schedule as Schedule) ?? module?.schedule ?? "WEEKLY");
   // Für die Icon-Vorschau: Titel (passendes Icon) und Kategorie (Farbe, Ersatz-Icon)
@@ -91,14 +100,19 @@ export function ModuleForm({
     const until = val("registrationEnd", toLocalInput(module?.registrationEnd));
     return from || until ? { from, until, touched: true } : { ...suggestedWindow(startDate), touched: false };
   });
-  const changeStart = (day: string) => {
-    setStartDate(day);
-    if (!reg.touched && /^\d{4}-\d{2}-\d{2}$/.test(day)) setReg({ ...suggestedWindow(day), touched: false });
-  };
+  const changeStart = useCallback(
+    (day: string) => {
+      setStartDate(day);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) setReg((r) => (r.touched ? r : { ...suggestedWindow(day), touched: false }));
+    },
+    [],
+  );
   const toggleGrade = (g: number, on: boolean) => setGrades((list) => (on ? [...list, g].sort() : list.filter((x) => x !== g)));
 
   return (
-    <form action={action} className="space-y-6" noValidate>
+    // Nach einer Rückmeldung neu aufbauen: React setzt das Formular nach dem Absenden zurück, gesteuerte
+    // Auswahlfelder zeigten sonst den Startwert statt der eingegebenen Werte.
+    <form key={formKey} action={action} className="space-y-6" noValidate>
       <FormMessage state={state} />
       {module && <input type="hidden" name="id" value={module.id} />}
 
@@ -157,6 +171,9 @@ export function ModuleForm({
         </div>
       </section>
 
+      {!module && planYear ? (
+        <PlanFields year={planYear} defaultWeekday={weekdaySuggestion(defaultStart ?? planYear.today)} values={v} errors={e} onFirstDay={changeStart} />
+      ) : (
       <section className="space-y-4">
         <h2 className="text-sm font-semibold">Zeitraum</h2>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -177,6 +194,7 @@ export function ModuleForm({
           </Field>
         </div>
       </section>
+      )}
 
       <section className="space-y-3">
         <div>
@@ -283,25 +301,6 @@ export function ModuleForm({
           </Field>
         </div>
       </section>
-
-      {!module && (
-        <section className="space-y-4 rounded-[18px] bg-foreground/[0.04] p-4">
-          <div>
-            <h2 className="text-sm font-semibold">Termine erzeugen</h2>
-            <p className="text-xs text-muted-foreground">
-              {schedule === "ONCE" && "Ein Termin am Tag des Beginns."}
-              {schedule === "WEEKLY" && "Jede Woche am Wochentag des Beginns, bis zum Ende (höchstens 60 Termine)."}
-              {schedule === "CUSTOM" && "Ein Termin pro angegebenem Datum."} Einzelne Termine lassen sich danach hinzufügen oder löschen.
-            </p>
-          </div>
-          <PeriodTimeFields defaultFrom={val("time", "09:50")} defaultTo={val("endTime", "14:00")} errors={{ time: e.time, endTime: e.endTime }} />
-          {schedule === "CUSTOM" && (
-            <Field label="Daten" htmlFor="dates" error={e.dates} hint="Ein Datum pro Zeile, z. B. 06.10.2026 oder 2026-10-06">
-              <Textarea id="dates" name="dates" rows={4} defaultValue={val("dates")} className="font-mono text-xs" />
-            </Field>
-          )}
-        </section>
-      )}
 
       <div className="flex flex-wrap gap-2">
         <SubmitButton pendingText="Speichern …">{module ? "Speichern" : "Modul anlegen"}</SubmitButton>

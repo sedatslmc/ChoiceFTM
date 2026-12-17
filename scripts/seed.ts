@@ -35,7 +35,7 @@ async function main() {
   // Schuljahr rund um heute (2. Semester ab Mitte)
   out.push(
     insert("school_years", {
-      id: sid("year"), name: "Demo-Schuljahr", start_date: addDays(today, -60), end_date: addDays(today, 240), target_hours: 175, classes: "3a\n3b\n3c\n3d\n3e\n4a\n4b\n4c\n4d\n4e\n5a\n5b\n5c\n5d\n5e", active: true,
+      id: sid("year"), name: "Demo-Schuljahr", start_date: addDays(today, -60), end_date: addDays(today, 240), semester2_start: addDays(today, 90), target_hours: 175, classes: "3a\n3b\n3c\n3d\n3e\n4a\n4b\n4c\n4d\n4e\n5a\n5b\n5c\n5d\n5e", active: true,
     }),
   );
 

@@ -66,10 +66,12 @@ describe("Anmeldung", () => {
 
 describe("Semester", () => {
   const year = { startDate: "2026-09-01", endDate: "2027-07-01", semester2Start: null };
-  it("2. Semester beginnt ohne Angabe in der Mitte des Schuljahres", () => {
-    expect(semester2Start(year)).toBe("2027-01-31");
+  it("2. Semester beginnt ohne Angabe nach den Semesterferien (laut Bildungsministerium)", () => {
+    expect(semester2Start(year)).toBe("2027-02-22");
     expect(semesterOf("2026-10-01", year)).toBe(1);
-    expect(semesterOf("2027-02-15", year)).toBe(2);
+    expect(semesterOf("2027-02-22", year)).toBe(2);
+    // Schuljahr ganz außerhalb der offiziellen Daten: Mitte
+    expect(semester2Start({ startDate: "2030-03-01", endDate: "2030-05-01", semester2Start: null })).toBe("2030-04-01");
   });
   it("nimmt den eingestellten Beginn", () => {
     expect(semesterOf("2027-02-01", { ...year, semester2Start: "2027-02-08" })).toBe(1);
