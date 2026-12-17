@@ -11,7 +11,6 @@ import { hashPassword } from "../src/lib/auth/password";
 import { planSessions } from "../src/lib/rules";
 import { cohortOf } from "../src/lib/classes";
 import { addDays, utcToZoned } from "../src/lib/time";
-import { DEMO_TEACHER_NAMES, generateTimetables, teachersNeeded } from "../src/lib/demo-timetable";
 
 export const DEMO_PASSWORD = "ChoiceFTM-Demo1";
 const OUT = ".wrangler/seed.sql";
@@ -113,6 +112,8 @@ async function main() {
         description: m.description ?? `${m.title}: Demomodul für ChoiceFTM.`, partner: m.partner, contact: m.partner ? "kurse@rotes-kreuz.example" : null,
         location: m.location, start_date: addDays(today, m.start), end_date: addDays(today, m.end), schedule: m.biweekly ? "CUSTOM" : "WEEKLY",
         min_participants: m.category === "NACHHILFE" ? 3 : 6, max_participants: m.max, cost_cents: m.partner ? 1500 : null, created_at: now,
+        // Erste Hilfe und Theater zählen als Soziales, der Rest als Fachspezifisch
+        kind: m.category === "GESUNDHEIT" || m.key === "theater" ? "SOZIAL" : "FACH",
       }),
     );
     const dates: string[] = [];
@@ -140,24 +141,6 @@ async function main() {
         });
     });
   });
-
-  // Normaler Unterricht: jede Klasse ihr eigener Stundenplan mit Fach und Lehrperson, Freitagnachmittag frei.
-  // Dafür braucht es mehr Lehrpersonen als die drei oben (Kolleginnen und Kollegen ohne Wahlmodul).
-  const ALL_CLASSES = ["3a", "3b", "3c", "3d", "3e", "4a", "4b", "4c", "4d", "4e", "5a", "5b", "5c", "5d", "5e"];
-  const staff = [sid("teacher"), sid("teacher2"), sid("teacher3")];
-  DEMO_TEACHER_NAMES.slice(0, teachersNeeded(ALL_CLASSES.length) - staff.length).forEach(([first, last], i) => {
-    const key = `kollegium-${i}`;
-    user(key, `${first.toLowerCase()}.${last.toLowerCase()}@choiceftm.local`.replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue"), first, last, "TEACHER");
-    staff.push(sid(key));
-  });
-  generateTimetables(ALL_CLASSES, staff).forEach((l, i) =>
-    out.push(
-      insert("class_lessons", {
-        id: `${sid("lesson")}-${i}`, school_year_id: sid("year"), class_name: l.className, weekday: l.weekday,
-        starts_at: l.startsAt, ends_at: l.endsAt, subject: l.subject, teacher_id: l.teacherId,
-      }),
-    ),
-  );
 
   // Ein gerade laufender Termin der Fußball-AG, damit die Live-Ansicht der Lehrperson zu sehen ist
   out.push(insert("sessions", { id: sid("module-fussball-live"), module_id: sid("module-fussball"), starts_at: now - 10 * 60000, duration_minutes: 90 }));

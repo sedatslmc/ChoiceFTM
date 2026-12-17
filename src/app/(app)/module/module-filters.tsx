@@ -7,9 +7,10 @@ import type { CategoryOption } from "@/lib/categories";
 import { colorClasses, iconComponent } from "@/lib/icons";
 import { DURATIONS, filterModules, hasFilter, parseModuleFilter, type Duration, type FilterableModule } from "@/lib/module-filter";
 import { cn } from "@/lib/utils";
+import { KIND_LABELS, MODULE_KINDS } from "@/lib/module-kinds";
 import { Input, Select } from "@/components/ui/input";
 
-const KEYS = ["q", "kategorie", "lehrkraft", "datum", "dauer"] as const;
+const KEYS = ["q", "kategorie", "lehrkraft", "datum", "dauer", "art"] as const;
 type Key = (typeof KEYS)[number];
 
 export type FilterModule = FilterableModule & { days: string[] };
@@ -139,7 +140,15 @@ export function ModuleFilters({
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Select name="art" aria-label="Art" value={values.art ?? ""} onChange={(e) => apply("art", e.target.value)}>
+          <option value="">Soziales und Fachspezifisch</option>
+          {MODULE_KINDS.map((k) => (
+            <option key={k} value={k}>
+              Nur {KIND_LABELS[k]}
+            </option>
+          ))}
+        </Select>
         <Select name="lehrkraft" aria-label="Lehrkraft" value={values.lehrkraft ?? ""} onChange={(e) => apply("lehrkraft", e.target.value)}>
           <option value="">Alle Lehrkräfte</option>
           {teachers.map((t) => (

@@ -63,5 +63,9 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     "name": "0013_unterricht.sql",
     "sql": "CREATE TABLE `class_lessons` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`school_year_id` text NOT NULL,\n\t`class_name` text NOT NULL,\n\t`weekday` integer NOT NULL,\n\t`starts_at` text NOT NULL,\n\t`ends_at` text NOT NULL,\n\t`subject` text DEFAULT 'Unterricht' NOT NULL,\n\t`teacher_id` text,\n\tFOREIGN KEY (`school_year_id`) REFERENCES `school_years`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`teacher_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null\n);\n--> statement-breakpoint\nCREATE INDEX `class_lessons_class_idx` ON `class_lessons` (`school_year_id`,`class_name`);\n--> statement-breakpoint\nCREATE INDEX `class_lessons_teacher_idx` ON `class_lessons` (`teacher_id`);\n"
+  },
+  {
+    "name": "0014_modulart.sql",
+    "sql": "ALTER TABLE `modules` ADD `kind` text DEFAULT 'FACH' NOT NULL;\n--> statement-breakpoint\nDROP TABLE IF EXISTS `class_lessons`;\n"
   }
 ];

@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
+import { KIND_LABELS } from "@/lib/module-kinds";
 import { ModuleIconTile } from "@/components/app/icon-tile";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { getCategories, getYears, listModules, moduleSessionDays, studentClashes, studentLimitBlocks, yearFromParam, type ModuleRow } from "@/lib/data";
@@ -117,7 +118,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
   const filterData = offered.map((m) => ({
     id: m.id, number: m.number, title: m.title, category: m.category, description: m.description, partner: m.partner,
     location: m.location, teacherId: m.teacherId, coTeacherId: m.coTeacherId, teacherName: m.teacherName,
-    plannedMinutes: m.plannedMinutes, startDate: m.startDate, endDate: m.endDate,
+    plannedMinutes: m.plannedMinutes, startDate: m.startDate, endDate: m.endDate, kind: m.kind,
     days: [...(sessionDays.get(m.id) ?? [])],
   }));
   const teachers = new Map<string, string>();
@@ -225,6 +226,9 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                               )}
                               <Badge tone={categories.find((c) => c.key === m.category)?.highlight ? "primary" : "neutral"} className="ml-2 align-middle">
                                 {categoryLabel(categories, m.category)}
+                              </Badge>
+                              <Badge tone={m.kind === "SOZIAL" ? "success" : "outline"} className="ml-2 align-middle">
+                                {KIND_LABELS[m.kind]}
                               </Badge>
                               {gradesLabel(m.grades) && (
                                 <Badge tone="outline" className="ml-2 align-middle">

@@ -5,6 +5,7 @@ import { addSessionAction, staffEnrollAction } from "@/server/module-actions";
 import { FormMessage } from "@/components/app/form-message";
 import { toast } from "@/components/app/toast";
 import { Field, Input, Select } from "@/components/ui/input";
+import { PeriodTimeFields } from "@/components/app/period-time-fields";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 export function AddSessionForm({ moduleId, defaultFrom, defaultTo }: { moduleId: string; defaultFrom: string; defaultTo: string }) {
@@ -17,20 +18,11 @@ export function AddSessionForm({ moduleId, defaultFrom, defaultTo }: { moduleId:
     <form action={action} className="space-y-3">
       {!state.ok && <FormMessage state={state} />}
       <input type="hidden" name="moduleId" value={moduleId} />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_8rem_8rem_auto] sm:items-end">
-        <Field label="Datum" htmlFor="day" error={e.day} className="col-span-2 sm:col-span-1">
-          <Input id="day" name="day" type="date" required />
-        </Field>
-        <Field label="Von" htmlFor="time" error={e.time}>
-          <Input id="time" name="time" type="time" step={300} defaultValue={defaultFrom} required />
-        </Field>
-        <Field label="Bis" htmlFor="endTime" error={e.endTime}>
-          <Input id="endTime" name="endTime" type="time" step={300} defaultValue={defaultTo} required />
-        </Field>
-        <SubmitButton variant="secondary" className="col-span-2 sm:col-span-1">
-          Termin hinzufügen
-        </SubmitButton>
-      </div>
+      <Field label="Datum" htmlFor="day" error={e.day} className="sm:max-w-[14rem]">
+        <Input id="day" name="day" type="date" required />
+      </Field>
+      <PeriodTimeFields defaultFrom={defaultFrom} defaultTo={defaultTo} errors={{ time: e.time, endTime: e.endTime }} compact />
+      <SubmitButton variant="secondary">Termin hinzufügen</SubmitButton>
     </form>
   );
 }

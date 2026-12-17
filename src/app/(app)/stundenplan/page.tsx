@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, MapPin, School, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, MapPin, X } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { canManageModule } from "@/lib/auth/permissions";
 import { categoryLabel } from "@/lib/categories";
@@ -8,11 +8,13 @@ import { categoryColor } from "@/lib/category-colors";
 import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
 import { getNow } from "@/lib/clock";
 import {
-  classesWithStudents, getActiveYear, lessonsOf, getCategories, headedClasses, nextTimetableSession, timetableSessions,
+  classesWithStudents, getCategories, headedClasses, nextTimetableSession, timetableSessions,
   type TimetableScope, type TimetableSession,
 } from "@/lib/data";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
-import { hourRange, isoWeek, mondayOf, placeSessions, visibleDays, weekFromParam, weekLessons, type LessonBlock, type Placed } from "@/lib/timetable";
+import { PERIODS, periodLabel, periodsOf } from "@/lib/periods";
+import { KIND_HINTS, KIND_LABELS, KIND_TARGET_UNITS, MODULE_KINDS, unitsByKind } from "@/lib/module-kinds";
+import { hourRange, isoWeek, toMinutes, mondayOf, placeSessions, visibleDays, weekFromParam, type Placed } from "@/lib/timetable";
 import { cn, formatHours, formatTimeRange, LOCALE } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -60,24 +62,14 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
 
   const from = zonedToUtc(monday, "00:00").getTime();
   const to = zonedToUtc(weekEnd, "00:00").getTime();
-  // Normaler Unterricht: Klasse (Schüler, Klassenansicht) bzw. eigene Stunden einer Lehrperson
-  const lessonClass = klasse ?? (user.role === "STUDENT" ? user.className : null);
-  const lessonOwner = lessonClass ? { className: lessonClass } : user.role === "TEACHER" ? { teacherId: user.id } : null;
-  const [sessions, categories, next, year] = await Promise.all([
+  const [sessions, categories, next] = await Promise.all([
     timetableSessions(scope, from, to),
     getCategories(),
     nextTimetableSession(scope, to),
-    getActiveYear(),
   ]);
-  const lessonRows = year && lessonOwner ? await lessonsOf(year.id, lessonOwner) : [];
-  const lessons = weekLessons(
-    monday,
-    lessonRows.map((l) => ({ ...l, detail: lessonClass ? (l.teacher?.lastName ?? null) : `Klasse ${l.className}` })),
-    year,
-  );
   const placed = placeSessions(monday, sessions);
-  const range = hourRange([...placed, ...lessons]);
-  const dayCount = visibleDays([...placed, ...lessons]);
+  const range = hourRange(placed);
+  const dayCount = visibleDays(placed);
   const days = Array.from({ length: dayCount }, (_, i) => addDays(monday, i));
   const totalMinutes = sessions.reduce((s, x) => s + x.durationMinutes, 0);
   // Kategorien der Woche für die Legende (mit Farbe und Icon der Kategorie)
@@ -132,7 +124,11 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         )}
       </div>
 
-      {sessions.length === 0 && lessons.length === 0 ? (
+      {user.role === "STUDENT" && !klasse && (
+        <WeekGoal sessions={sessions} />
+      )}
+
+      {sessions.length === 0 ? (
         <Card>
           <EmptyState
             icon={CalendarDays}
@@ -177,15 +173,16 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                 </div>
               ))}
 
-              {/* Zeitachse */}
+              {/* Zeitachse: Schulstunden mit Nummer und Beginn */}
               <div className="relative" style={{ height: ((range.to - range.from) / 60) * HOUR_PX }}>
-                {Array.from({ length: (range.to - range.from) / 60 }, (_, h) => (
+                {PERIODS.map((p) => (
                   <span
-                    key={h}
-                    className="tabular absolute right-2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground first:translate-y-0"
-                    style={{ top: h * HOUR_PX }}
+                    key={p.n}
+                    className="tabular absolute inset-x-0 flex flex-col items-end pr-2 pt-0.5 text-[0.6875rem] leading-tight text-muted-foreground"
+                    style={{ top: `${((toMinutes(p.from) - range.from) / (range.to - range.from)) * 100}%` }}
                   >
-                    {String(range.from / 60 + h).padStart(2, "0")}:00
+                    <span className="font-semibold text-foreground/70">{p.n}.</span>
+                    {p.from}
                   </span>
                 ))}
               </div>
@@ -194,15 +191,28 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                 <div
                   key={day}
                   className={cn("relative border-l border-foreground/[0.06]", day === today && "bg-primary/[0.03]")}
-                  style={{
-                    backgroundImage: `repeating-linear-gradient(to bottom, hsl(var(--foreground) / 0.06) 0 1px, transparent 1px ${HOUR_PX}px)`,
-                  }}
                 >
-                  {lessons
-                    .filter((l) => l.dayIndex === i)
-                    .map((l) => (
-                      <LessonBox key={l.key} l={l} range={range} />
-                    ))}
+                  {/* Linien zu Beginn jeder Schulstunde, Pausen leicht schattiert */}
+                  {PERIODS.map((p) => (
+                    <div
+                      key={p.n}
+                      className="pointer-events-none absolute inset-x-0 border-t border-foreground/[0.06]"
+                      style={{ top: `${((toMinutes(p.from) - range.from) / (range.to - range.from)) * 100}%` }}
+                    />
+                  ))}
+                  {PERIODS.slice(1).map((p, i) => {
+                    const gap = toMinutes(p.from) - toMinutes(PERIODS[i]!.to);
+                    return gap > 0 ? (
+                      <div
+                        key={`pause-${p.n}`}
+                        className="pointer-events-none absolute inset-x-0 bg-foreground/[0.035]"
+                        style={{
+                          top: `${((toMinutes(PERIODS[i]!.to) - range.from) / (range.to - range.from)) * 100}%`,
+                          height: `${(gap / (range.to - range.from)) * 100}%`,
+                        }}
+                      />
+                    ) : null;
+                  })}
                   {placed
                     .filter((p) => p.dayIndex === i)
                     .map((p) => (
@@ -223,8 +233,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
           <div className="space-y-4 sm:hidden">
             {days.map((day, i) => {
               const items = placed.filter((p) => p.dayIndex === i);
-              const dayLessons = lessons.filter((l) => l.dayIndex === i);
-              if (items.length === 0 && dayLessons.length === 0) return null;
+              if (items.length === 0) return null;
               return (
                 <section key={day}>
                   <h2 className={cn("mb-2 text-sm font-semibold", day === today && "text-primary")}>
@@ -232,16 +241,6 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                     {day === today && " · Heute"}
                   </h2>
                   <ul className="space-y-2">
-                    {dayLessons.map((l) => (
-                      <li key={l.key} className="flex gap-3 rounded-2xl border border-dashed border-foreground/15 px-3 py-2 text-sm text-muted-foreground">
-                        <School className="mt-0.5 size-4 shrink-0" aria-hidden />
-                        <span className="tabular shrink-0">{l.time}</span>
-                        <span className="truncate">
-                          {l.subject}
-                          {l.detail && ` · ${l.detail}`}
-                        </span>
-                      </li>
-                    ))}
                     {items.map((p) => (
                       <li key={p.id}>
                         <AgendaItem s={p} href={canOpen(p) ? `/module/${p.moduleId}` : null} label={categoryLabel(categories, p.category)} />
@@ -255,12 +254,6 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
 
           {/* Legende */}
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Kategorien">
-            {lessons.length > 0 && (
-              <li className="flex items-center gap-1.5">
-                <span className="size-3.5 rounded border border-dashed border-foreground/25 bg-foreground/[0.06]" />{" "}
-                {lessonClass ? "Normaler Unterricht" : "Dein Unterricht"}
-              </li>
-            )}
             {usedCategories.map((s) => (
               <li key={s.category} className="flex items-center gap-1.5">
                 <IconTile icon={s.categoryIcon} color={s.color} size="xs" />
@@ -284,27 +277,43 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   );
 }
 
+/** Schüler: Ziel pro Woche (1 Einheit Soziales, 4 Einheiten Fachspezifisch) und was gebucht ist. */
+function WeekGoal({ sessions }: { sessions: TimetableSession[] }) {
+  const have = unitsByKind(sessions);
+  return (
+    <div className="mb-4 grid gap-3 sm:grid-cols-2">
+      {MODULE_KINDS.map((k) => {
+        const done = have[k] >= KIND_TARGET_UNITS[k];
+        return (
+          <div key={k} className="glass flex items-center gap-3 rounded-2xl px-4 py-3">
+            <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", done ? "bg-success/15 text-success" : "bg-foreground/[0.06] text-muted-foreground")}>
+              {done ? <Check className="size-4" /> : <span className="tabular text-sm font-semibold">{have[k]}</span>}
+            </span>
+            <span className="min-w-0 text-sm">
+              <span className="font-semibold">{KIND_LABELS[k]}</span>: {have[k]} von {KIND_TARGET_UNITS[k]} {KIND_TARGET_UNITS[k] === 1 ? "Einheit" : "Einheiten"} diese Woche
+              <span className="block text-xs text-muted-foreground">{KIND_HINTS[k]}</span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** "3.–7. Stunde · 09:50–14:00", bei eigener Uhrzeit (extern) nur die Uhrzeit. */
+function sessionTime(s: TimetableSession): string {
+  const range = formatTimeRange(s.startsAt, s.durationMinutes);
+  const [from, to] = range.split("–") as [string, string];
+  const p = periodsOf(from, to);
+  return p ? `${periodLabel(p.first, p.last)} · ${range}` : range;
+}
+
 function Attendance({ present }: { present: number | null }) {
   if (present === null) return null;
   return present ? (
     <Check className="size-3.5 shrink-0 text-success" aria-label="anwesend" />
   ) : (
     <X className="size-3.5 shrink-0 text-danger" aria-label="abwesend" />
-  );
-}
-
-/** Normaler Unterricht im Wochenraster: grau und gestrichelt, hinter den Wahlmodulen. */
-function LessonBox({ l, range }: { l: LessonBlock; range: { from: number; to: number } }) {
-  const span = range.to - range.from;
-  return (
-    <div
-      className="absolute inset-x-0.5 overflow-hidden rounded-lg border border-dashed border-foreground/15 bg-foreground/[0.045] px-1.5 py-1 text-[0.75rem] text-muted-foreground"
-      style={{ top: `calc(${((l.startMin - range.from) / span) * 100}% + 1px)`, height: `calc(${((l.endMin - l.startMin) / span) * 100}% - 2px)` }}
-      title={[l.subject, l.detail, l.time].filter(Boolean).join(" · ")}
-    >
-      <span className="block truncate font-medium">{l.subject}</span>
-      <span className="tabular block truncate">{l.detail ? `${l.detail} · ${l.time}` : l.time}</span>
-    </div>
   );
 }
 
@@ -339,7 +348,7 @@ function Block({
         <span className={cn("min-w-0 flex-1 font-semibold leading-tight", short ? "truncate" : "line-clamp-2")}>{s.title}</span>
         <Attendance present={s.present} />
       </span>
-      {!short && <span className="tabular block truncate opacity-80">{formatTimeRange(s.startsAt, s.durationMinutes)}</span>}
+      {!short && <span className="tabular block truncate opacity-80">{sessionTime(s)}</span>}
       {minutes >= 60 && s.location && <span className="block truncate opacity-70">{s.location}</span>}
     </>
   );
@@ -348,7 +357,7 @@ function Block({
     href && "hover:bg-[hsl(var(--cat)/0.24)]",
     past && "opacity-70",
   );
-  const title = `${s.title} · ${formatTimeRange(s.startsAt, s.durationMinutes)}${s.location ? ` · ${s.location}` : ""} · ${s.teacherName} · ${label}`;
+  const title = `${s.title} · ${sessionTime(s)}${s.location ? ` · ${s.location}` : ""} · ${s.teacherName} · ${label}`;
   return href ? (
     <Link href={href} className={className} style={style} title={title}>
       {content}
@@ -366,7 +375,7 @@ function AgendaItem({ s, href, label }: { s: Placed<TimetableSession>; href: str
     <>
       <ModuleIconTile m={s} size="md" />
       <span className="min-w-0 flex-1">
-        <span className="tabular block text-sm font-medium text-muted-foreground">{formatTimeRange(s.startsAt, s.durationMinutes)}</span>
+        <span className="tabular block text-sm font-medium text-muted-foreground">{sessionTime(s)}</span>
         <span className="flex items-center gap-1.5 font-semibold">
           <span className="truncate">{s.title}</span>
           <Attendance present={s.present} />

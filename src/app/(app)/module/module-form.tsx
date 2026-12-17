@@ -7,6 +7,8 @@ import { categoryLabel, type CategoryOption } from "@/lib/categories";
 import { createModuleAction, updateModuleAction } from "@/server/module-actions";
 import { suggestIcon } from "@/lib/icons";
 import { IconPicker } from "@/components/app/icon-picker";
+import { KIND_LABELS, MODULE_KINDS } from "@/lib/module-kinds";
+import { PeriodTimeFields } from "@/components/app/period-time-fields";
 import { FormMessage } from "@/components/app/form-message";
 import { utcToZoned } from "@/lib/time";
 import { GRADES, parseGrades } from "@/lib/classes";
@@ -158,6 +160,27 @@ export function ModuleForm({
 
       <section className="space-y-3">
         <div>
+          <h2 className="text-sm font-semibold">Art des Moduls</h2>
+          <p className="text-xs text-muted-foreground">
+            Am Wahlmodul-Tag hat jeder Schüler 1 Einheit Soziales und 4 Einheiten Fachspezifisches (ein Modul mit 4 oder zwei mit je 2 Einheiten).
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Art des Moduls">
+          {MODULE_KINDS.map((k) => (
+            <label
+              key={k}
+              className="flex cursor-pointer items-center gap-2 rounded-full bg-foreground/[0.05] px-4 py-2 text-sm has-[:checked]:bg-primary/10 has-[:checked]:text-primary"
+            >
+              <input type="radio" name="kind" value={k} className="size-4 accent-[hsl(var(--primary))]" defaultChecked={val("kind", module?.kind ?? "FACH") === k} />
+              {KIND_LABELS[k]}
+            </label>
+          ))}
+        </div>
+        {e.kind && <p className="text-xs text-danger">{e.kind}</p>}
+      </section>
+
+      <section className="space-y-3">
+        <div>
           <h2 className="text-sm font-semibold">Für welche Klassen?</h2>
           <p className="text-xs text-muted-foreground">
             Nur Schüler der angehakten Klassenstufen sehen das Modul und können sich anmelden, z. B. Maturavorbereitung nur für die 5. Klasse.
@@ -234,14 +257,7 @@ export function ModuleForm({
               {schedule === "CUSTOM" && "Ein Termin pro angegebenem Datum."} Einzelne Termine lassen sich danach hinzufügen oder löschen.
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Von" htmlFor="time" error={e.time} hint="Uhrzeit Beginn">
-              <Input id="time" name="time" type="time" step={300} defaultValue={val("time", "14:00")} required />
-            </Field>
-            <Field label="Bis" htmlFor="endTime" error={e.endTime} hint="Uhrzeit Ende">
-              <Input id="endTime" name="endTime" type="time" step={300} defaultValue={val("endTime", "15:30")} required />
-            </Field>
-          </div>
+          <PeriodTimeFields defaultFrom={val("time", "09:50")} defaultTo={val("endTime", "14:00")} errors={{ time: e.time, endTime: e.endTime }} />
           {schedule === "CUSTOM" && (
             <Field label="Daten" htmlFor="dates" error={e.dates} hint="Ein Datum pro Zeile, z. B. 06.10.2026 oder 2026-10-06">
               <Textarea id="dates" name="dates" rows={4} defaultValue={val("dates")} className="font-mono text-xs" />
