@@ -617,6 +617,12 @@ export async function sessionsOnDay(yearId: string, day: string): Promise<TodayS
     ORDER BY s.starts_at, m.title`);
 }
 
+/** Anmeldungen (Schüler → Modulbeginn) eines Schuljahres, z. B. um Schüler ohne Modul in einem Semester zu finden. */
+export async function enrollmentStarts(yearId: string): Promise<{ studentId: string; moduleId: string; startDate: string; endDate: string }[]> {
+  return (await getDb()).all(sql`
+    SELECT e.student_id AS studentId, e.module_id AS moduleId, m.start_date AS startDate, m.end_date AS endDate
+    FROM enrollments e JOIN modules m ON m.id = e.module_id
+    WHERE m.school_year_id = ${yearId}`);
 // Stundenplan ─────────────────────────────────────────────────────────────────
 
 export type TimetableScope = { studentId: string } | { teacherId: string } | { className: string } | { all: true };
@@ -678,10 +684,15 @@ export async function nextTimetableSession(scope: TimetableScope, after: number)
   return row?.startsAt ?? null;
 }
 
-/** Klassen, für die es im Stundenplan eine Auswahl gibt (Administration: alle mit Schülern). */
-export async function classesWithStudents(): Promise<string[]> {
-  const rows = await (await getDb()).all<{ className: string }>(sql`
-    SELECT DISTINCT class_name AS className FROM users WHERE role = 'STUDENT' AND active = 1 AND class_name IS NOT NULL ORDER BY class_name`);
-  return rows.map((r) => r.className);
+/** Alle Termine (Beginn, Dauer) mehrerer Module, z. B. um zu zeigen, wann die eigenen Module stattfinden. */
+export async function sessionsOfModules(moduleIds: string[]): Promise<Map<string, { startsAt: number; durationMinutes: number }[]>> {
+  const out = new Map<string, { startsAt: number; durationMinutes: number }[]>();
+  if (!moduleIds.length) return out;
+  // D1 erlaubt höchstens 100 Parameter pro Abfrage
+  const rows = await (await getDb()).all<{ moduleId: string; startsAt: number; durationMinutes: number }>(sql`
+    SELECT module_id AS moduleId, starts_at AS startsAt, duration_minutes AS durationMinutes
+    FROM sessions WHERE module_id IN (${sql.join(moduleIds.slice(0, 90).map((id) => sql`${id}`), sql`, `)})
+    ORDER BY starts_at`);
+  for (const r of rows) out.set(r.moduleId, [...(out.get(r.moduleId) ?? []), { startsAt: r.startsAt, durationMinutes: r.durationMinutes }]);
+  return out;
 }
-

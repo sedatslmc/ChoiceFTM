@@ -75,7 +75,7 @@ function StudentAction({
         <span className="text-xs text-muted-foreground">zu viele Module gleichzeitig</span>
       </span>
     );
-  return <EnrollButton moduleId={m.id} enrolled={false} disabled={m.enrolled >= m.maxParticipants} />;
+  return <EnrollButton moduleId={m.id} disabled={m.enrolled >= m.maxParticipants} />;
 }
 
 export default async function ModulesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

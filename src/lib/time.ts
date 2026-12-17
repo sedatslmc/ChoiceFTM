@@ -63,3 +63,9 @@ export function addMonths(day: string, n: number): string {
 export function todayInSchool(): string {
   return utcToZoned(new Date()).day;
 }
+
+/** Ganze Kalendertage (Schulzeit) von `today` (JJJJ-MM-TT) bis zum Tag des Zeitpunkts `ms`. */
+export function schoolDayDiff(today: string, ms: number): number {
+  const day = utcToZoned(new Date(ms)).day;
+  return Math.round((Date.parse(day) - Date.parse(today)) / 86400000);
+}

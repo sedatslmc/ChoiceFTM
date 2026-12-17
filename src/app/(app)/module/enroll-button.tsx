@@ -3,12 +3,15 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { enrollAction, withdrawAction } from "@/server/module-actions";
+import { enrollAction } from "@/server/module-actions";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/app/toast";
 
-/** An- bzw. Abmelden eines Schülers mit Rückmeldung. */
-export function EnrollButton({ moduleId, enrolled, disabled }: { moduleId: string; enrolled: boolean; disabled?: boolean }) {
+/**
+ * Verbindliche Anmeldung eines Schülers mit Rückmeldung. Abmelden können nur Lehrperson,
+ * Klassenvorstand oder Administration.
+ */
+export function EnrollButton({ moduleId, disabled, hint }: { moduleId: string; disabled?: boolean; hint?: boolean }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const router = useRouter();
@@ -16,11 +19,11 @@ export function EnrollButton({ moduleId, enrolled, disabled }: { moduleId: strin
     <div className="flex flex-col items-start gap-1">
       <Button
         size="sm"
-        variant={enrolled ? "secondary" : "primary"}
+        variant="primary"
         disabled={pending || disabled}
         onClick={() =>
           start(async () => {
-            const r = await (enrolled ? withdrawAction(moduleId) : enrollAction(moduleId));
+            const r = await enrollAction(moduleId);
             // Erfolg als Toast: der Knopf verschwindet nach dem Neuladen oft (z. B. in der Liste),
             // die Bestätigung soll trotzdem sichtbar bleiben. Fehler bleiben direkt am Knopf.
             if (r.ok) {
@@ -32,8 +35,9 @@ export function EnrollButton({ moduleId, enrolled, disabled }: { moduleId: strin
         }
       >
         {pending && <Loader2 className="animate-spin" />}
-        {enrolled ? "Abmelden" : "Anmelden"}
+        Anmelden
       </Button>
+      {hint && !msg && <span className="text-xs text-muted-foreground">Verbindlich für das ganze Semester</span>}
       {msg && (
         <span role="status" className={msg.ok ? "text-xs text-success" : "text-xs text-danger"}>
           {msg.message}

@@ -1,11 +1,14 @@
-import { cohortOf } from "@/lib/classes";
+import { cohortOf, gradeAllowed } from "@/lib/classes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Download, GraduationCap } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
-import { getActiveYear, headedClasses, studentTotals } from "@/lib/data";
-import { lightCount, type Light } from "@/lib/rules";
+import { enrollmentStarts, getActiveYear, headedClasses, listModules, studentTotals } from "@/lib/data";
+import { schoolToday } from "@/lib/clock";
+import { formatDate } from "@/lib/utils";
+import { AssignForm } from "./assign-form";
+import { enrollmentSemester, lightCount, runsInSemester, type Light, type Semester } from "@/lib/rules";
 import { formatHours } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +31,7 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 }
 
 /** Klassenvorstand: Stunden, Anwesenheit und Zuteilung aller Schüler der eigenen Klasse auf einer Seite. */
-export default async function ClassPage({ searchParams }: { searchParams: Promise<{ klasse?: string }> }) {
+export default async function ClassPage({ searchParams }: { searchParams: Promise<{ klasse?: string; semester?: string }> }) {
   const user = await requireUser("TEACHER");
   const headed = await headedClasses(user.id);
   if (!headed.length) redirect("/dashboard");
@@ -47,6 +50,18 @@ export default async function ClassPage({ searchParams }: { searchParams: Promis
   const noModule = students.filter((t) => t.modules === 0).length;
   const avg = students.length ? students.reduce((s, t) => s + t.completedMinutes, 0) / students.length : 0;
   const lights = (["green", "yellow", "red"] as Light[]).map((l) => ({ l, n: students.filter((t) => t.light === l).length }));
+
+  // Wer hat sich für das Semester, in dem gerade angemeldet wird, noch nicht angemeldet?
+  // Der Klassenvorstand teilt diese Schüler einem Modul mit freien Plätzen zu.
+  const today = await schoolToday();
+  const semester: Semester = params.semester === "1" || params.semester === "2" ? (Number(params.semester) as Semester) : enrollmentSemester(today, year);
+  const [modules, starts] = await Promise.all([listModules(year.id), enrollmentStarts(year.id)]);
+  const enrolledInSemester = new Set(starts.filter((e) => runsInSemester(e, semester, year)).map((e) => e.studentId));
+  const missing = students.filter((t) => !enrolledInSemester.has(t.id));
+  const freeModules = modules
+    .filter((m) => runsInSemester(m, semester, year) && m.endDate >= today && m.enrolled < m.maxParticipants && gradeAllowed(m.grades, klasse))
+    .map((m) => ({ id: m.id, label: `${m.title} (${formatDate(m.startDate)}, ${m.maxParticipants - m.enrolled} frei)` }));
+  const semesterLink = (n: Semester) => `/klasse?${new URLSearchParams({ klasse, semester: String(n) })}`;
 
   return (
     <>
@@ -76,6 +91,42 @@ export default async function ClassPage({ searchParams }: { searchParams: Promis
         <Stat label="Zu wenig gebucht" value={insufficient.length} hint={`unter ${year.targetHours} h`} />
         <Stat label="Ohne Modul" value={noModule} />
       </div>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle>
+                {missing.length === 0 ? `Alle für das ${semester}. Semester angemeldet` : `Ohne Anmeldung im ${semester}. Semester: ${missing.length}`}
+              </CardTitle>
+              <CardDescription>
+                {missing.length === 0
+                  ? "Jeder Schüler deiner Klasse hat mindestens ein Modul, das in diesem Semester läuft."
+                  : "Diese Schüler haben sich nicht angemeldet. Nach dem Gespräch kannst du sie hier einem Modul mit freien Plätzen zuteilen."}
+              </CardDescription>
+            </div>
+            <div className="flex gap-1.5" role="group" aria-label="Semester">
+              {([1, 2] as Semester[]).map((n) => (
+                <Link key={n} href={semesterLink(n)} className={buttonVariants({ size: "sm", variant: n === semester ? "secondary" : "ghost" })}>
+                  {n}. Semester
+                </Link>
+              ))}
+            </div>
+          </div>
+        </CardHeader>
+        {missing.length > 0 && (
+          <ul className="divide-y divide-foreground/[0.06] border-t border-foreground/[0.06]">
+            {missing.map((t) => (
+              <li key={t.id} className="grid gap-2 px-5 py-3 sm:grid-cols-[14rem_1fr] sm:items-center sm:px-6">
+                <Link href={`/klasse/${t.id}`} className="text-sm font-medium hover:text-primary">
+                  {t.lastName}, {t.firstName}
+                </Link>
+                <AssignForm studentId={t.id} name={`${t.firstName} ${t.lastName}`} modules={freeModules} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card>
         <CardHeader>

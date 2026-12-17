@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { PERIODS, periodLabel, periodRange, periodsOf } from "@/lib/periods";
-import { unitsByKind } from "@/lib/module-kinds";
 import { filterModules, parseModuleFilter } from "@/lib/module-filter";
 
 describe("Schulstunden", () => {
@@ -19,9 +18,6 @@ describe("Schulstunden", () => {
 });
 
 describe("Modulart", () => {
-  it("zählt Einheiten je Art", () => {
-    expect(unitsByKind([{ kind: "SOZIAL", durationMinutes: 50 }, { kind: "FACH", durationMinutes: 100 }, { kind: "FACH", durationMinutes: 100 }])).toEqual({ SOZIAL: 1, FACH: 4 });
-  });
   it("lässt sich in der Modulwahl filtern", () => {
     const base = { number: 1, category: "SPORT", description: "", partner: null, location: "", teacherId: "t", coTeacherIds: [], teacherName: "T", plannedMinutes: 60, startDate: "2026-10-01", endDate: "2026-12-01" };
     const mods = [{ ...base, id: "a", title: "A", kind: "SOZIAL" as const }, { ...base, id: "b", title: "B", kind: "FACH" as const }];

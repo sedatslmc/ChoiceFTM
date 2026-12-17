@@ -2,7 +2,10 @@ import Link from "next/link";
 import { Award } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
-import { enrollmentStats, studentCareer, upcomingSessions } from "@/lib/data";
+import { enrollmentStats, sessionsOfModules, studentCareer, upcomingSessions } from "@/lib/data";
+import { PeriodTrack, type TrackBlock } from "@/components/app/period-track";
+import { coveredPeriods, rhythmOf, WEEKDAY_LONG } from "@/lib/rhythm";
+import { colorClasses, moduleIcon } from "@/lib/icons";
 import { SchoolCareer } from "@/components/app/school-career";
 import { openMinutes, quota, semesterOf, trafficLight } from "@/lib/rules";
 import { formatHours, progressPercent } from "@/lib/utils";
@@ -32,6 +35,22 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
   const now = await getNow();
   const semester = semesterOf(utcToZoned(new Date(now)).day, year);
   const missing = year.targetHours * 60 - planned;
+
+  // Wann sind meine Module? Je Wochentag eine Leiste mit den Schulstunden (statt Stundenplan)
+  const running = stats.filter((s) => !s.finished);
+  const sessionsByModule = await sessionsOfModules(running.map((s) => s.moduleId));
+  const byWeekday = new Map<number, TrackBlock[]>();
+  for (const s of running) {
+    const r = rhythmOf(sessionsByModule.get(s.moduleId) ?? [], now);
+    const covered = r && r.next ? (r.periods ?? coveredPeriods(r.time, r.endTime)) : null;
+    if (!r || !covered) continue;
+    for (const d of r.weekdays)
+      byWeekday.set(d, [
+        ...(byWeekday.get(d) ?? []),
+        { ...covered, label: s.title, hsl: colorClasses(moduleIcon(s).color).hsl, href: `/module/${s.moduleId}` },
+      ]);
+  }
+  const week = [...byWeekday].sort((a, b) => a[0] - b[0]);
 
   return (
     <>
@@ -70,6 +89,22 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
           </div>
         </CardContent>
       </Card>
+
+      {week.length > 0 && (
+        <Card className="mb-6" data-testid="meine-woche">
+          <CardHeader>
+            <CardTitle>Wann sind meine Module?</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {week.map(([d, blocks], i) => (
+              <div key={d} className="grid gap-2 sm:grid-cols-[7rem_1fr] sm:items-start">
+                <p className="pt-2.5 text-sm font-semibold">{WEEKDAY_LONG[d]}</p>
+                <PeriodTrack blocks={blocks} times={i === week.length - 1} />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         <Card>
