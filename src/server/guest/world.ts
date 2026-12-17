@@ -24,7 +24,7 @@ const MAX_GUEST_STUDENTS = 300;
 /** So lange bleibt der Gastzugang nach dem Einblenden des QR-Codes offen. */
 export const OPEN_HOURS = 4;
 /** Bei Änderungen an der Testschule erhöhen: Sie wird dann beim nächsten Öffnen neu aufgesetzt. */
-const WORLD_VERSION = "5";
+const WORLD_VERSION = "6";
 
 type Value = string | number | null;
 type Row = Record<string, Value>;
@@ -262,7 +262,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       time: "13:30",
       minutes: 100,
       max: 400,
-      location: "EDV-Saal 2",
+      location: "HTL Dornbirn – 202",
       students: pick(0, 9),
       description:
         "Neu in diesem Semester! Wir bauen und programmieren kleine Roboter, die Linien folgen, Hindernissen ausweichen und gemeinsam Aufgaben lösen. Keine Vorkenntnisse nötig.",
@@ -276,7 +276,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       time: "14:00",
       minutes: 50,
       max: 20,
-      location: "Raum 1.14",
+      location: "HTL Dornbirn – 114",
       students: pick(1, 7),
       description: "Hausübungen, Schularbeitsvorbereitung und Fragen aus dem Unterricht in kleinen Gruppen.",
     },
@@ -303,7 +303,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       time: "14:00",
       minutes: 100,
       max: 20,
-      location: "Festsaal",
+      location: "HTL Dornbirn – AULA",
       students: pick(3, 10),
       description: "Improvisation, Sprechen vor Publikum und am Ende eine kleine Aufführung für die Schule.",
     },
@@ -316,7 +316,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       time: "13:30",
       minutes: 50,
       max: 400,
-      location: "Raum 2.03",
+      location: "HTL Dornbirn – 204",
       students: pick(4, 8),
       description: "Speaking practice in small groups: everyday situations, presentations and job interviews.",
     },
@@ -329,7 +329,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       time: "13:30",
       minutes: 80,
       max: 14,
-      location: "Raum 0.08",
+      location: "HTL Dornbirn – 17",
       students: pick(5, 9),
       description: "Kamera, Licht und Bildaufbau, mit Fotospaziergängen rund um die Schule.",
     },
@@ -342,7 +342,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       time: "07:00",
       minutes: 45,
       max: 24,
-      location: "Turnsaal",
+      location: "HTL Dornbirn – TS1",
       students: pick(6, 11),
       description: "Bewegung am Morgen, Ernährung und Entspannung: was im Schulalltag wirklich hilft.",
     },
@@ -355,7 +355,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       time: "15:30",
       minutes: 90,
       max: 18,
-      location: "Turnsaal",
+      location: "HTL Dornbirn – TS1",
       students: pick(7, 12),
       description: "Training und kleine Turniere gegen andere Schulen.",
     },
@@ -382,7 +382,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       time: "09:00",
       minutes: 240,
       max: 30,
-      location: "Festsaal",
+      location: "HTL Dornbirn – AULA",
       partner: "AMS Vorarlberg",
       students: pick(9, 6),
       description: "Lebenslauf, Anschreiben und ein echtes Probe-Bewerbungsgespräch an einem Vormittag.",
@@ -475,6 +475,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
   await d1.batch([
     d1.prepare("DELETE FROM attendances"),
     d1.prepare("DELETE FROM enrollments"),
+    d1.prepare("DELETE FROM module_teachers"),
     d1.prepare("DELETE FROM sessions"),
     d1.prepare("DELETE FROM modules"),
     d1.prepare("DELETE FROM school_years"),

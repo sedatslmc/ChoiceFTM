@@ -22,8 +22,8 @@ export const ROLE_LABELS: Record<Role, string> = {
 type Actor = { id: string; role: Role };
 
 /** Darf `actor` das Modul (Termine, Teilnehmer, Anwesenheit) verwalten? */
-export function canManageModule(actor: Actor, module: { teacherId: string; coTeacherId?: string | null }): boolean {
-  return actor.role === "ADMIN" || (actor.role === "TEACHER" && (module.teacherId === actor.id || module.coTeacherId === actor.id));
+export function canManageModule(actor: Actor, module: { teacherId: string; coTeacherIds?: readonly string[] }): boolean {
+  return actor.role === "ADMIN" || (actor.role === "TEACHER" && (module.teacherId === actor.id || Boolean(module.coTeacherIds?.includes(actor.id))));
 }
 
 /**

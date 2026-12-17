@@ -77,7 +77,9 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                             {m.title}
                           </Link>
                           <span className="block text-xs text-muted-foreground">
-                            {m.teacherId === user.id ? (m.coTeacherName ? `mit ${m.coTeacherName}` : "allein") : `2. Lehrperson, zuständig: ${m.primaryTeacherName}`}
+                            {m.teacherId === user.id
+                              ? m.coTeachers.length ? `mit ${m.coTeachers.map((t) => t.name).join(", ")}` : "allein"
+                              : `mit ${[m.primaryTeacherName, ...m.coTeachers.filter((t) => t.id !== user.id).map((t) => t.name)].join(", ")}`}
                           </span>
                         </TD>
                         <TD className="tabular">
