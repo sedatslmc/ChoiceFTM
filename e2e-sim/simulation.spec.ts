@@ -212,6 +212,7 @@ test.describe.serial("Simulation Schuljahr", () => {
     await page.getByLabel("Name").fill("2026/27");
     await page.getByLabel("Beginn", { exact: true }).fill(day(-60));
     await page.getByLabel("Ende").fill(day(240));
+    await page.getByLabel(/Beginn des 2\. Semesters/).fill("");
     await page.getByLabel("Klassen").fill(CLASSES.join("\n"));
     await page.getByRole("button", { name: "Schuljahr anlegen" }).click();
     await expect(page.getByText("Schuljahr angelegt.")).toBeVisible();
@@ -220,12 +221,14 @@ test.describe.serial("Simulation Schuljahr", () => {
     await page.getByLabel("Name").fill("2026/27");
     await page.getByLabel("Beginn", { exact: true }).fill(day(-60));
     await page.getByLabel("Ende").fill(day(240));
+    await page.getByLabel(/Beginn des 2\. Semesters/).fill("");
     await page.getByRole("button", { name: "Schuljahr anlegen" }).click();
     await expect(page.getByText("Ein Schuljahr mit diesem Namen gibt es schon.")).toBeVisible();
     // Altes Schuljahr als Historie (nicht aktiv)
     await page.getByLabel("Name").fill("2025/26");
     await page.getByLabel("Beginn", { exact: true }).fill(day(-425));
     await page.getByLabel("Ende").fill(day(-125));
+    await page.getByLabel(/Beginn des 2\. Semesters/).fill("");
     await page.getByLabel("Aktives Schuljahr").uncheck();
     await page.getByRole("button", { name: "Schuljahr anlegen" }).click();
     await expect(page.getByText("Schuljahr angelegt.")).toBeVisible();
@@ -312,12 +315,13 @@ test.describe.serial("Simulation Schuljahr", () => {
         if (m.co !== undefined) await page.getByLabel("2. Lehrperson (optional)").selectOption({ label: `${teachers[m.co]!.last}, ${teachers[m.co]!.first}` });
         if (m.partner) await page.getByLabel("Externer Partner (optional)").fill(m.partner);
         await page.getByLabel("Ort").fill(`Raum ${100 + modules.indexOf(m)}`);
-        await page.getByLabel("Beginn").fill(day(m.start));
-        await page.getByLabel("Ende").fill(day(m.end));
+        // Die Simulation plant ihre Termine selbst (auch am Wochenende und in Ferien): „Besondere Termine“
+        await page.getByRole("radio", { name: /Besondere Termine/ }).check();
+        const offsets = m.dates ?? (m.schedule === "ONCE" ? [m.start] : Array.from({ length: Math.floor((m.end - m.start) / 7) + 1 }, (_, k) => m.start + 7 * k));
+        await page.getByLabel("Daten").fill(offsets.map((d) => day(d).split("-").reverse().join(".")).join("\n"));
         await page.getByLabel("Mindestens").fill(String(m.min));
         await page.getByLabel("Höchstens").fill(String(m.max));
         if (m.cost) await page.getByLabel("Kosten in € (optional)").fill(m.cost);
-        await page.getByLabel("Rhythmus").selectOption(m.schedule);
         // Jedes Modul hat einen Anmeldezeitraum; ohne eigenen ist er in der Simulation bis zum Ende offen,
         // damit auch schon laufende Module gebucht werden können.
         await page.getByLabel("Anmeldung ab").fill(m.regStart ?? dtLocal(-90, "00:00"));
@@ -325,7 +329,6 @@ test.describe.serial("Simulation Schuljahr", () => {
         await page.getByRole("radio", { name: "Eigene Uhrzeit (extern)" }).click();
         await page.getByLabel("Von", { exact: true }).fill(m.from);
         await page.getByLabel("Bis", { exact: true }).fill(m.to);
-        if (m.dates) await page.getByLabel("Daten").fill(m.dates.map((d) => day(d).split("-").reverse().join(".")).join("\n"));
         await page.getByRole("button", { name: "Modul anlegen" }).click();
         // Lehrpersonen landen nach dem Anlegen in „Meine Module“; danach geht es auf die Modulseite.
         if (await page.waitForURL(/\/module(\?angelegt=\d+)?$/, { timeout: 20_000 }).then(() => true, () => false)) {

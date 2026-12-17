@@ -123,9 +123,7 @@ test.describe("Administrator", () => {
     await page.getByRole("checkbox", { name: "Lehrer, Thomas" }).check();
     await page.getByRole("button", { name: "116a", exact: true }).click();
     await page.getByRole("button", { name: "AULA", exact: true }).click();
-    await page.getByLabel("Beginn").fill("2027-01-10");
-    await page.getByLabel("Ende").fill("2027-01-31");
-    await page.getByLabel("Rhythmus").selectOption("CUSTOM");
+    await page.getByRole("radio", { name: /Besondere Termine/ }).check();
     await page.getByLabel("Daten").fill("10.01.2027\n17.01.2027\n2027-01-31");
     await page.getByRole("button", { name: "Modul anlegen" }).click();
     await expect(page.getByText("Modul angelegt mit 3 Terminen.")).toBeVisible();
@@ -193,11 +191,16 @@ test.describe("Lehrperson", () => {
     // Ort: WIFI, Raum freiwillig
     await page.getByRole("radio", { name: "WIFI" }).check();
     await page.getByRole("button", { name: "ba1", exact: true }).click();
-    await page.getByLabel("Beginn").fill("2027-03-01");
-    await page.getByLabel("Ende").fill("2027-03-22");
-    // Vorschlag folgt dem Beginn: 2 Wochen davor bis zum Vortag
-    await expect(page.getByLabel("Anmeldung ab")).toHaveValue("2027-02-15T00:00");
-    await expect(page.getByLabel("Anmeldung bis")).toHaveValue("2027-02-28T23:59");
+    // Ganzes Semester (Standard): 2. Semester, jeden Montag, hier ausnahmsweise nur bis 22.3.
+    await page.getByLabel("Semester", { exact: true }).selectOption("2");
+    await page.getByRole("radio", { name: "Montag" }).click();
+    await expect(page.getByTestId("plan-preview")).toContainText(/Termine jeden Montag, von Mo\., 22\.02\./);
+    await page.getByLabel("Bis (optional)").fill("2027-03-22");
+    await expect(page.getByTestId("plan-preview")).toContainText("4 Termine");
+    await expect(page.getByTestId("plan-preview")).toContainText("22.03. (Osterferien)");
+    // Vorschlag folgt dem ersten Termin: 2 Wochen davor bis zum Vortag
+    await expect(page.getByLabel("Anmeldung ab")).toHaveValue("2027-02-08T00:00");
+    await expect(page.getByLabel("Anmeldung bis")).toHaveValue("2027-02-21T23:59");
     await page.getByLabel("Anmeldung ab").fill("2027-02-01T08:00");
     await page.getByLabel("Anmeldung bis").fill("2027-02-20T18:00");
     await page.getByRole("radio", { name: "Eigene Uhrzeit (extern)" }).click();
@@ -228,9 +231,8 @@ test.describe("Schüler", () => {
     await admin.getByLabel("Titel").fill("E2E Maturavorbereitung");
     await admin.getByRole("checkbox", { name: "Lehrer, Thomas" }).check();
     await admin.getByRole("button", { name: "102", exact: true }).click();
-    await admin.getByLabel("Beginn").fill("2027-02-01");
-    await admin.getByLabel("Ende").fill("2027-02-01");
-    await admin.getByLabel("Rhythmus").selectOption("ONCE");
+    await admin.getByRole("radio", { name: /Besondere Termine/ }).check();
+    await admin.getByLabel("Daten").fill("01.02.2027");
     await admin.getByLabel("3. Klasse", { exact: true }).uncheck();
     await admin.getByLabel("4. Klasse", { exact: true }).uncheck();
     await expect(admin.getByText("Nur für die 5. Klasse.", { exact: true })).toBeVisible();
@@ -713,8 +715,12 @@ test.describe("Schulstunden", () => {
     await page.goto("/module/neu");
     const title = `Schulstunden-Test ${Date.now()}`;
     await page.getByLabel("Titel").fill(title);
-    await page.getByLabel("Beginn").fill("2027-03-05");
-    await page.getByLabel("Ende").fill("2027-03-26");
+    // Jeden Freitag im 2. Semester: Ferien und Feiertage fallen automatisch weg
+    await page.getByLabel("Semester", { exact: true }).selectOption("2");
+    await page.getByRole("radio", { name: "Freitag" }).click();
+    await expect(page.getByTestId("plan-preview")).toContainText("Hl. Josef");
+    await expect(page.getByTestId("plan-preview")).toContainText("Osterferien");
+    await page.getByLabel("Bis (optional)").fill("2027-03-12");
     await page.getByRole("radio", { name: "Soziales" }).check();
     // Ohne Raum geht es in der HTL Dornbirn nicht
     await page.getByRole("button", { name: "Modul anlegen" }).click();
@@ -725,7 +731,7 @@ test.describe("Schulstunden", () => {
     await page.getByLabel("Bis", { exact: true }).selectOption({ label: "8. Stunde (bis 14:50)" });
     await expect(page.getByText("4.–8. Stunde: 10:40 bis 14:50 Uhr, 5 Einheiten à 50 Minuten.")).toBeVisible();
     await page.getByRole("button", { name: "Modul anlegen" }).click();
-    await expect(page.getByText("Modul angelegt mit 4 Terminen.")).toBeVisible();
+    await expect(page.getByText("Modul angelegt mit 3 Terminen.")).toBeVisible();
     await page.getByRole("link", { name: title, exact: true }).click();
     await expect(page.getByText("10:40–14:50").first()).toBeVisible();
     await expect(page.getByText(/^Soziales \(1 Einheit pro Woche\)$/)).toBeVisible();

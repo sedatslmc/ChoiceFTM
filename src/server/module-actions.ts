@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
-import { MODULE_KINDS, SCHEDULES } from "@/db/schema";
+import { MODULE_KINDS, SCHEDULES, type Schedule, type SchoolYear } from "@/db/schema";
+import { semesterBounds, semesterDates, weekdayOf } from "@/lib/school-calendar";
 import { isIconName } from "@/lib/icons";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, isGuest, type SessionUser } from "@/lib/auth/session";
@@ -14,7 +15,7 @@ import { GRADES, gradeAllowed, gradesLabel, serializeGrades } from "@/lib/classe
 import { getActiveYear, moduleHasAttendance, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, checkSeat, defaultRegistrationWindow, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
-import { formatDayShort, formatTimeRange } from "@/lib/utils";
+import { formatDate, formatDayShort, formatTimeRange } from "@/lib/utils";
 import { sendMails } from "@/lib/mail";
 import { daySchema, formValues, intSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
 import { getNow, schoolToday } from "@/lib/clock";
@@ -158,9 +159,48 @@ async function coTeacherStatements(moduleId: string, coTeacherIds: string[]) {
   ];
 }
 
+/**
+ * Termine eines neuen Moduls aus der Planung im Formular:
+ *  - SEMESTER (Standard): jede Woche am gewählten Wochentag bis Semesterende (oder bis „Bis“),
+ *    ohne Ferien, Feiertage und schulfreie Tage, ab heute.
+ *  - TERMINE: einzelne Daten (z. B. Erste-Hilfe-Wochenende).
+ * Ohne Feld `plan` gelten wie früher Beginn, Ende und Rhythmus.
+ */
+async function plannedDays(
+  raw: Record<string, FormDataEntryValue>,
+  year: SchoolYear,
+): Promise<{ days: string[]; startDate: string; endDate: string; schedule: Schedule } | { errors: Record<string, string> } | null> {
+  if (raw.plan === "SEMESTER") {
+    const semester = raw.semester === "2" ? 2 : 1;
+    const weekday = Number(raw.weekday);
+    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 5) return { errors: { weekday: "Bitte einen Wochentag wählen." } };
+    const bounds = semesterBounds(year, semester);
+    const until = String(raw.until ?? "");
+    if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return { errors: { until: "Bitte ein gültiges Datum angeben." } };
+    if (until && (until < bounds.from || until > bounds.to))
+      return { errors: { until: `„Bis“ muss im ${semester}. Semester liegen (${formatDate(bounds.from)} – ${formatDate(bounds.to)}).` } };
+    const { dates } = semesterDates(until ? { ...bounds, to: until } : bounds, weekday, year.freeDays, await schoolToday());
+    if (!dates.length) return { errors: { weekday: "In diesem Semester gibt es an diesem Wochentag keinen Termin mehr." } };
+    return { days: dates, startDate: dates[0]!, endDate: dates.at(-1)!, schedule: "WEEKLY" };
+  }
+  if (raw.plan === "TERMINE") {
+    const { dates, invalid } = parseDates(String(raw.dates ?? ""));
+    if (invalid.length || !dates.length)
+      return { errors: { dates: invalid.length ? `Ungültige Daten: ${invalid.join(", ")}` : "Bitte mindestens ein Datum angeben." } };
+    const days = [...new Set(dates)].sort();
+    return { days, startDate: days[0]!, endDate: days.at(-1)!, schedule: days.length === 1 ? "ONCE" : "CUSTOM" };
+  }
+  return null;
+}
+
 export async function createModuleAction(_: ActionState, formData: FormData): Promise<ActionState> {
   const user = await assertUser("ADMIN", "TEACHER");
-  const raw = Object.fromEntries(formData);
+  const raw: Record<string, FormDataEntryValue> = Object.fromEntries(formData);
+  const activeYear = await getActiveYear();
+  if (!activeYear) return { message: "Bitte zuerst ein Schuljahr anlegen.", values: formValues(formData) };
+  const planned = await plannedDays(raw, activeYear);
+  if (planned && "errors" in planned) return { errors: planned.errors, values: formValues(formData) };
+  if (planned) Object.assign(raw, { startDate: planned.startDate, endDate: planned.endDate, schedule: planned.schedule });
   const parsed = moduleSchema.safeParse(raw);
   const plan = planSchema.safeParse(raw);
   if (!parsed.success || !plan.success)
@@ -177,15 +217,14 @@ export async function createModuleAction(_: ActionState, formData: FormData): Pr
   const { teacherId, coTeacherIds } = teachers;
 
   const { dates, invalid } = parseDates(plan.data.dates ?? "");
-  if (data.schedule === "CUSTOM" && (invalid.length || !dates.length))
+  if (!planned && data.schedule === "CUSTOM" && (invalid.length || !dates.length))
     return {
       errors: { dates: invalid.length ? `Ungültige Daten: ${invalid.join(", ")}` : "Bitte mindestens ein Datum angeben." },
       values: formValues(formData),
     };
-  const starts = planSessions({ ...data, ...plan.data, dates });
+  const starts = planned ? planned.days.map((d) => zonedToUtc(d, plan.data.time)) : planSessions({ ...data, ...plan.data, dates });
 
-  const year = await getActiveYear();
-  if (!year) return { message: "Bitte zuerst ein Schuljahr anlegen.", values: formValues(formData) };
+  const year = activeYear;
   const db = await getDb();
   const id = crypto.randomUUID();
   const sessionRows = starts.map((d) => ({ moduleId: id, startsAt: d, durationMinutes: plan.data.durationMinutes }));
@@ -426,24 +465,37 @@ export async function copyToNextSemesterAction(moduleId: string): Promise<void> 
   const db = await getDb();
   const year = await db.query.schoolYears.findFirst({ where: eq(schema.schoolYears.id, mod.schoolYearId) });
   if (!year) return;
-  const target = semester2Start(year);
-  // gleicher Wochentag, ganze Wochen später
-  const weeks = Math.max(1, Math.ceil((Date.parse(target) - Date.parse(mod.startDate)) / (7 * 86400000)));
-  const shift = weeks * 7;
-  const sessions = await db.select().from(schema.sessions).where(eq(schema.sessions.moduleId, mod.id));
-  const endDate = addDays(mod.endDate, shift) > year.endDate ? year.endDate : addDays(mod.endDate, shift);
+  const sessions = (await db.select().from(schema.sessions).where(eq(schema.sessions.moduleId, mod.id))).sort((x, y) => +x.startsAt - +y.startsAt);
   const id = crypto.randomUUID();
-  const rows = sessions
-    .map((s) => {
-      // In Ortszeit verschieben, damit die Uhrzeit auch über die Zeitumstellung gleich bleibt
-      const { day, time } = utcToZoned(s.startsAt);
-      return { moduleId: id, startsAt: zonedToUtc(addDays(day, shift), time), durationMinutes: s.durationMinutes };
-    })
-    .filter((s) => utcToZoned(s.startsAt).day <= year.endDate);
+  let rows: { moduleId: string; startsAt: Date; durationMinutes: number }[];
+  let startDate: string;
+  let endDate: string;
+  const first = sessions[0] && utcToZoned(sessions[0].startsAt);
+  if (mod.schedule === "WEEKLY" && first) {
+    // Wöchentlich: im 2. Semester wieder jede Woche am gleichen Tag zur gleichen Zeit, bis Semesterende,
+    // ohne Ferien und Feiertage (laut Bildungsministerium)
+    const { dates } = semesterDates(semesterBounds(year, 2), weekdayOf(first.day), year.freeDays);
+    rows = dates.map((d) => ({ moduleId: id, startsAt: zonedToUtc(d, first.time), durationMinutes: sessions[0]!.durationMinutes }));
+    startDate = dates[0] ?? semester2Start(year);
+    endDate = dates.at(-1) ?? year.endDate;
+  } else {
+    // Sonst: gleicher Wochentag, ganze Wochen später
+    const target = semester2Start(year);
+    const weeks = Math.max(1, Math.ceil((Date.parse(target) - Date.parse(mod.startDate)) / (7 * 86400000)));
+    const shift = weeks * 7;
+    endDate = addDays(mod.endDate, shift) > year.endDate ? year.endDate : addDays(mod.endDate, shift);
+    startDate = addDays(mod.startDate, shift);
+    rows = sessions
+      .map((s) => {
+        // In Ortszeit verschieben, damit die Uhrzeit auch über die Zeitumstellung gleich bleibt
+        const { day, time } = utcToZoned(s.startsAt);
+        return { moduleId: id, startsAt: zonedToUtc(addDays(day, shift), time), durationMinutes: s.durationMinutes };
+      })
+      .filter((s) => utcToZoned(s.startsAt).day <= year.endDate);
+  }
   const { id: _old, number: _n, createdAt: _c, registrationStart: _rs, registrationEnd: _re, coTeacherIds, ...rest } = mod;
   void _old; void _n; void _c; void _rs; void _re;
   // Anmeldung fürs 2. Semester: wieder 2 Wochen vor dem (neuen) Beginn bis zum Vortag
-  const startDate = addDays(mod.startDate, shift);
   const reg = defaultRegistrationWindow(startDate);
   await db.batch([
     db.insert(schema.modules).values({
