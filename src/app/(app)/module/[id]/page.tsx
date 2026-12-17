@@ -8,6 +8,7 @@ import { getDb, schema } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
+import { KIND_HINTS, KIND_LABELS } from "@/lib/module-kinds";
 import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
 import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, canWithdraw, registrationStatus, semesterOf } from "@/lib/rules";
@@ -106,6 +107,7 @@ export default async function ModulePage({
         {categoryLabel(categories, mod.category)}
       </span>,
     ],
+    ["Art", `${KIND_LABELS[mod.kind]} (${KIND_HINTS[mod.kind]})`],
     ["Lehrperson", mod.coTeacher ? `${fullName(mod.teacher)} & ${fullName(mod.coTeacher)}` : fullName(mod.teacher)],
     ...(mod.partner ? ([["Externer Partner", mod.partner]] as [string, string][]) : []),
     ["Zeitraum", `${formatDate(mod.startDate)} – ${formatDate(mod.endDate)}`],
@@ -129,6 +131,7 @@ export default async function ModulePage({
         description={
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone="outline">Modul {mod.number}</Badge>
+            <Badge tone={mod.kind === "SOZIAL" ? "success" : "outline"}>{KIND_LABELS[mod.kind]}</Badge>
             <Badge tone="outline">{semesterOf(mod.startDate, mod.schoolYear)}. Semester</Badge>
             <RegistrationBadge status={registrationStatus(mod, today, now)} />
             {gradesLabel(mod.grades) && <Badge tone="primary">nur {gradesLabel(mod.grades)}</Badge>}
@@ -277,8 +280,8 @@ export default async function ModulePage({
                 <div className="px-5 pb-5 sm:px-6">
                   <AddSessionForm
                     moduleId={mod.id}
-                    defaultFrom={sessions[0] ? formatTime(sessions[0].startsAt) : "14:00"}
-                    defaultTo={sessions[0] ? formatTime(sessions[0].startsAt + sessions[0].durationMinutes * 60000) : "15:30"}
+                    defaultFrom={sessions[0] ? formatTime(sessions[0].startsAt) : "09:50"}
+                    defaultTo={sessions[0] ? formatTime(sessions[0].startsAt + sessions[0].durationMinutes * 60000) : "14:00"}
                   />
                 </div>
               </details>

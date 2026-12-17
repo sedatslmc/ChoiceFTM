@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
-import { SCHEDULES } from "@/db/schema";
+import { MODULE_KINDS, SCHEDULES } from "@/db/schema";
 import { isIconName } from "@/lib/icons";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, isGuest, type SessionUser } from "@/lib/auth/session";
@@ -43,6 +43,7 @@ const moduleSchema = z
     startDate: daySchema("Beginn"),
     endDate: daySchema("Ende"),
     schedule: z.enum(SCHEDULES),
+    kind: z.enum(MODULE_KINDS, { message: "Bitte Soziales oder Fachspezifisch wählen." }),
     minParticipants: intSchema("Mindestteilnehmer", 1, 500),
     maxParticipants: intSchema("Höchstteilnehmer", 1, 500),
     cost: z

@@ -323,6 +323,7 @@ test.describe.serial("Simulation Schuljahr", () => {
           if (m.regStart) await page.getByLabel("Anmeldung ab").fill(m.regStart);
           if (m.regEnd) await page.getByLabel("Anmeldung bis").fill(m.regEnd);
         }
+        await page.getByRole("radio", { name: "Eigene Uhrzeit (extern)" }).click();
         await page.getByLabel("Von", { exact: true }).fill(m.from);
         await page.getByLabel("Bis", { exact: true }).fill(m.to);
         if (m.dates) await page.getByLabel("Daten").fill(m.dates.map((d) => day(d).split("-").reverse().join(".")).join("\n"));

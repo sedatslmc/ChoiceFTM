@@ -10,7 +10,7 @@ import {
 } from "./rules";
 import { cohortOf, gradeOf, LAST_GRADE, parseClasses } from "./classes";
 import type { Category, CategoryOption } from "./categories";
-import type { Lesson } from "./lessons";
+import type { ModuleKind } from "./module-kinds";
 import { addDays, utcToZoned, zonedToUtc } from "./time";
 import { attendanceVisible, getNow } from "./clock";
 
@@ -83,6 +83,7 @@ export type ModuleRow = ModuleIconCols & {
   sessionCount: number;
   plannedMinutes: number;
   nextSession: number | null;
+  kind: ModuleKind;
 };
 
 export async function listModules(yearId: string, opts: { teacherId?: string } = {}): Promise<ModuleRow[]> {
@@ -91,7 +92,7 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
     SELECT m.id, m.number, m.title, m.category, m.icon, k.icon AS categoryIcon, k.color, m.description, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
            m.schedule, m.min_participants AS minParticipants, m.max_participants AS maxParticipants,
            m.cost_cents AS costCents, m.registration_start AS registrationStart, m.registration_end AS registrationEnd,
-           m.grades, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
+           m.grades, m.kind, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
            u.first_name || ' ' || u.last_name AS primaryTeacherName,
            c.first_name || ' ' || c.last_name AS coTeacherName,
            u.first_name || ' ' || u.last_name || coalesce(' & ' || c.first_name || ' ' || c.last_name, '') AS teacherName,
@@ -588,6 +589,7 @@ export type TimetableSession = {
   durationMinutes: number;
   /** Nur im Stundenplan eines Schülers: 1 = anwesend, 0 = abwesend, null = (noch) nicht erfasst */
   present: number | null;
+  kind: ModuleKind;
   /** Für das Icon des Moduls (siehe moduleIcon in src/lib/icons.tsx) */
   icon: string | null;
   categoryIcon: string | null;
@@ -611,7 +613,7 @@ export async function timetableSessions(scope: TimetableScope, from: number, to:
   return (await getDb()).all<TimetableSession>(sql`
     SELECT s.id, m.id AS moduleId, m.title, m.category, m.location, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
            u.first_name || ' ' || u.last_name || coalesce(' & ' || c.first_name || ' ' || c.last_name, '') AS teacherName,
-           s.starts_at AS startsAt, s.duration_minutes AS durationMinutes, ${present} AS present,
+           s.starts_at AS startsAt, s.duration_minutes AS durationMinutes, ${present} AS present, m.kind,
            m.icon, k.icon AS categoryIcon, k.color
     FROM sessions s JOIN modules m ON m.id = s.module_id JOIN users u ON u.id = m.teacher_id LEFT JOIN users c ON c.id = m.co_teacher_id
     LEFT JOIN categories k ON k.key = m.category
@@ -634,32 +636,3 @@ export async function classesWithStudents(): Promise<string[]> {
   return rows.map((r) => r.className);
 }
 
-export type LessonRow = Lesson & { className: string; teacher: { id: string; firstName: string; lastName: string } | null };
-
-/** Normaler Unterricht einer Klasse oder einer Lehrperson im Schuljahr (für Stundenplan und Eingabe). */
-export async function lessonsOf(yearId: string, who: { className: string } | { teacherId: string }): Promise<LessonRow[]> {
-  const rows = await (await getDb())
-    .select({
-      weekday: schema.classLessons.weekday,
-      startsAt: schema.classLessons.startsAt,
-      endsAt: schema.classLessons.endsAt,
-      subject: schema.classLessons.subject,
-      className: schema.classLessons.className,
-      teacherId: schema.users.id,
-      firstName: schema.users.firstName,
-      lastName: schema.users.lastName,
-    })
-    .from(schema.classLessons)
-    .leftJoin(schema.users, eq(schema.users.id, schema.classLessons.teacherId))
-    .where(
-      and(
-        eq(schema.classLessons.schoolYearId, yearId),
-        "className" in who ? eq(schema.classLessons.className, who.className) : eq(schema.classLessons.teacherId, who.teacherId),
-      ),
-    )
-    .orderBy(asc(schema.classLessons.weekday), asc(schema.classLessons.startsAt), asc(schema.classLessons.className));
-  return rows.map(({ teacherId, firstName, lastName, ...l }) => ({
-    ...l,
-    teacher: teacherId ? { id: teacherId, firstName: firstName!, lastName: lastName! } : null,
-  }));
-}

@@ -1,7 +1,6 @@
 import "server-only";
 
 import { standardClasses } from "@/lib/classes";
-import { DEMO_TEACHER_NAMES, generateTimetables, teachersNeeded } from "@/lib/demo-timetable";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
 import { migrateDatabase } from "@/db/migrate";
 
@@ -25,7 +24,7 @@ const MAX_GUEST_STUDENTS = 300;
 /** So lange bleibt der Gastzugang nach dem Einblenden des QR-Codes offen. */
 export const OPEN_HOURS = 4;
 /** Bei Änderungen an der Testschule erhöhen: Sie wird dann beim nächsten Öffnen neu aufgesetzt. */
-const WORLD_VERSION = "4";
+const WORLD_VERSION = "5";
 
 type Value = string | number | null;
 type Row = Record<string, Value>;
@@ -415,34 +414,6 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
     })),
   ];
 
-  // Kollegium ohne Wahlmodul, damit jede Klasse einen vollen Stundenplan hat (Freitagnachmittag frei)
-  const staff = TEACHERS.map((t) => t.id);
-  DEMO_TEACHER_NAMES.slice(0, Math.max(0, teachersNeeded(CLASSES.length) - staff.length)).forEach(([first, last], i) => {
-    const id = `gast-k-${i}`;
-    staff.push(id);
-    users.push({
-      id,
-      email: `kollegium${i}@schule.example`,
-      first_name: first,
-      last_name: last,
-      role: "TEACHER",
-      class_name: null,
-      password_hash: UNUSABLE_HASH,
-      login_key: crypto.randomUUID(),
-      active: 1,
-    });
-  });
-  const lessons: Row[] = generateTimetables(CLASSES, staff).map((l, i) => ({
-    id: `gast-u-${i}`,
-    school_year_id: YEAR_ID,
-    class_name: l.className,
-    weekday: l.weekday,
-    starts_at: l.startsAt,
-    ends_at: l.endsAt,
-    subject: l.subject,
-    teacher_id: l.teacherId,
-  }));
-
   const modules: Row[] = [];
   const sessions: Row[] = [];
   const enrollments: Row[] = [];
@@ -489,6 +460,7 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
       registration_start: null,
       registration_end: null,
       grades: null,
+      kind: m.key === "erstehilfe" || m.key === "theater" || m.key === "workshop" ? "SOZIAL" : "FACH",
     });
     for (const s of m.students) enrollments.push({ id: `gast-e-${m.key}-${s}`, student_id: students[s]!.id, module_id: id });
     days.forEach((d, k) => {
@@ -501,7 +473,6 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
   });
 
   await d1.batch([
-    d1.prepare("DELETE FROM class_lessons"),
     d1.prepare("DELETE FROM attendances"),
     d1.prepare("DELETE FROM enrollments"),
     d1.prepare("DELETE FROM sessions"),
@@ -528,7 +499,6 @@ export async function seedWorld(d1: D1Database, now = Date.now()) {
     ...inserts(d1, "sessions", sessions),
     ...inserts(d1, "enrollments", enrollments),
     ...inserts(d1, "attendances", attendances),
-    ...inserts(d1, "class_lessons", lessons),
     setMeta(d1, "seeded_at", String(now)),
     setMeta(d1, "world_version", WORLD_VERSION),
   ]);

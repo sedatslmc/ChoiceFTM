@@ -191,6 +191,7 @@ test.describe("Lehrperson", () => {
     await page.getByText("Anmeldezeitraum festlegen (optional)").click();
     await page.getByLabel("Anmeldung ab").fill("2027-02-01T08:00");
     await page.getByLabel("Anmeldung bis").fill("2027-02-20T18:00");
+    await page.getByRole("radio", { name: "Eigene Uhrzeit (extern)" }).click();
     await page.getByLabel("Von", { exact: true }).fill("12:00");
     await page.getByLabel("Bis", { exact: true }).fill("14:15");
     await page.getByRole("button", { name: "Modul anlegen" }).click();
@@ -681,9 +682,7 @@ test.describe("Stundenplan", () => {
     await expect(page.getByRole("heading", { name: "Stundenplan" })).toBeVisible();
     if (await page.getByText("In dieser Woche keine Termine").isVisible()) await page.getByRole("link", { name: "Zum nächsten Termin" }).click();
     await expect(page.getByRole("link", { name: /Fußball-AG/ }).filter({ visible: true }).first()).toBeVisible();
-    // normaler Unterricht der Klasse steht grau dahinter
-    await page.goto("/stundenplan");
-    await expect(page.getByText("Normaler Unterricht")).toBeVisible();
+    await expect(page.getByText(/Fachspezifisch: \d+ von 4 Einheiten diese Woche/)).toBeVisible();
     // Woche vor und zurück
     await page.getByRole("link", { name: "Nächste Woche" }).click();
     await expect(page).toHaveURL(/woche=/);
@@ -695,18 +694,33 @@ test.describe("Stundenplan", () => {
     await page.getByLabel("Stundenplan anzeigen für").selectOption({ label: "Klasse 3a" });
     await expect(page.getByText(/Klasse 3a · KW/)).toBeVisible();
   });
+});
 
-  test("Administration trägt den normalen Unterricht einer Klasse ein", async ({ page }) => {
-    await login(page, ADMIN);
-    await page.goto("/schuljahre/seed-year/klasse/3c");
-    const field = page.getByLabel("Unterricht der Klasse 3c");
-    await field.fill("Fr 7:45-11:30\nXy 08:00");
-    await page.getByRole("button", { name: "Unterricht speichern" }).click();
-    await expect(page.getByText(/Zeile 2/)).toBeVisible();
-    await field.fill("Mo 07:45-12:25 Werkstätte\nFr 7:45-11:30");
-    await page.getByRole("button", { name: "Unterricht speichern" }).click();
-    await expect(page.getByText("2 Unterrichtsblöcke gespeichert (Klasse 3c).")).toBeVisible();
-    await page.reload();
-    await expect(page.getByLabel("Unterricht der Klasse 3c")).toHaveValue("Mo 07:45-12:25 Werkstätte\nFr 07:45-11:30");
+test.describe("Schulstunden", () => {
+  test("Lehrperson legt ein Modul nach Schulstunden an und ergänzt einen externen Termin", async ({ page }) => {
+    await login(page, TEACHER);
+    await page.goto("/module/neu");
+    const title = `Schulstunden-Test ${Date.now()}`;
+    await page.getByLabel("Titel").fill(title);
+    await page.getByLabel("Beginn").fill("2027-03-05");
+    await page.getByLabel("Ende").fill("2027-03-26");
+    await page.getByRole("radio", { name: "Soziales" }).check();
+    // Vorgabe: 3. bis 7. Stunde
+    await page.getByLabel("Von", { exact: true }).selectOption({ label: "4. Stunde (10:40)" });
+    await page.getByLabel("Bis", { exact: true }).selectOption({ label: "8. Stunde (bis 14:50)" });
+    await expect(page.getByText("4.–8. Stunde: 10:40 bis 14:50 Uhr, 5 Einheiten à 50 Minuten.")).toBeVisible();
+    await page.getByRole("button", { name: "Modul anlegen" }).click();
+    await expect(page.getByText("Modul angelegt mit 4 Terminen.")).toBeVisible();
+    await page.getByRole("link", { name: title, exact: true }).click();
+    await expect(page.getByText("10:40–14:50").first()).toBeVisible();
+    await expect(page.getByText(/^Soziales \(1 Einheit am Wahlmodul-Tag\)$/)).toBeVisible();
+    // Zusätzlicher Termin extern mit eigener Uhrzeit
+    await page.getByText("+ Termin hinzufügen").click();
+    await page.getByLabel("Datum").fill("2027-04-02");
+    await page.getByRole("radio", { name: "Eigene Uhrzeit (extern)" }).click();
+    await expect(page.getByLabel("Von", { exact: true })).toHaveValue("10:40");
+    await page.getByLabel("Bis", { exact: true }).fill("16:00");
+    await page.getByRole("button", { name: "Termin hinzufügen" }).click();
+    await expect(page.getByText("10:40–16:00").first()).toBeVisible();
   });
 });

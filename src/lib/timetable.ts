@@ -5,6 +5,7 @@
  * sich Termine an einem Tag, teilen sie sich die Spaltenbreite nebeneinander.
  */
 import { addDays, utcToZoned } from "./time";
+import { PERIODS } from "./periods";
 
 /** Montag der Woche, in der `day` (JJJJ-MM-TT) liegt. */
 export function mondayOf(day: string): string {
@@ -90,21 +91,20 @@ export function placeSessions<T extends TimetableInput>(monday: string, sessions
 }
 
 /**
- * Sichtbarer Zeitraum in Minuten: von der vollen Stunde vor dem ersten bis nach dem letzten Termin
- * der Woche, mindestens `minHours` Stunden (leere Vormittage nehmen so keinen Platz weg).
- * Ohne Termine 8–16 Uhr.
+ * Sichtbarer Zeitraum in Minuten: der Schultag von der 1. bis zur 11. Stunde (07:55–17:25),
+ * erweitert auf volle Stunden, falls ein Termin (z. B. ein externes Modul) davor oder danach liegt.
  */
-export function hourRange(placed: readonly { startMin: number; endMin: number }[], minHours = 6): { from: number; to: number } {
-  if (placed.length === 0) return { from: 8 * 60, to: 16 * 60 };
-  let from = Math.min(...placed.map((p) => Math.floor(p.startMin / 60) * 60));
-  let to = Math.max(...placed.map((p) => Math.ceil(p.endMin / 60) * 60));
-  while (to - from < minHours * 60) {
-    if (to < 20 * 60) to += 60;
-    else if (from > 0) from -= 60;
-    else break;
+export function hourRange(placed: readonly { startMin: number; endMin: number }[]): { from: number; to: number } {
+  let from = toMinutes(PERIODS[0]!.from);
+  let to = toMinutes(PERIODS.at(-1)!.to);
+  for (const p of placed) {
+    if (p.startMin < from) from = Math.floor(p.startMin / 60) * 60;
+    if (p.endMin > to) to = Math.ceil(p.endMin / 60) * 60;
   }
   return { from, to };
 }
+
+export const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** Wochenende nur anzeigen, wenn dort Termine liegen. */
 export function visibleDays(placed: readonly { dayIndex: number }[]): number {
@@ -113,30 +113,3 @@ export function visibleDays(placed: readonly { dayIndex: number }[]): number {
   return 5;
 }
 
-export type LessonBlock = { key: string; dayIndex: number; day: string; startMin: number; endMin: number; subject: string; detail: string | null; time: string };
-
-/**
- * Normaler Unterricht (Stammstundenplan) auf die Tage der Woche ab `monday` legen,
- * nur an Tagen innerhalb des Schuljahres [startDate, endDate].
- */
-export function weekLessons(
-  monday: string,
-  lessons: readonly { weekday: number; startsAt: string; endsAt: string; subject: string; detail?: string | null }[],
-  year: { startDate: string; endDate: string } | null,
-): LessonBlock[] {
-  if (!year) return [];
-  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-  return lessons
-    .map((l, i) => ({ l, i, day: addDays(monday, l.weekday) }))
-    .filter(({ day }) => day >= year.startDate && day <= year.endDate)
-    .map(({ l, i, day }) => ({
-      key: `u${i}`,
-      dayIndex: l.weekday,
-      day,
-      startMin: toMin(l.startsAt),
-      endMin: toMin(l.endsAt),
-      subject: l.subject,
-      detail: l.detail ?? null,
-      time: `${l.startsAt}–${l.endsAt}`,
-    }));
-}

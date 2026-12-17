@@ -40,12 +40,11 @@ describe("Stundenplan", () => {
   });
 
   it("passt Zeitraum und Wochenende an die Termine an", () => {
-    expect(hourRange([])).toEqual({ from: 480, to: 960 });
-    expect(hourRange([{ startMin: 7 * 60 + 30, endMin: 18 * 60 + 15 }])).toEqual({ from: 420, to: 1140 });
-    // nur Nachmittag: beginnt bei 13 Uhr, mindestens 6 Stunden
-    expect(hourRange([{ startMin: 13 * 60 + 10, endMin: 15 * 60 }])).toEqual({ from: 780, to: 1140 });
-    // spät am Abend: Platz wird nach vorne ergänzt
-    expect(hourRange([{ startMin: 19 * 60, endMin: 21 * 60 }])).toEqual({ from: 900, to: 1260 });
+    // Schultag 07:55–17:25 (1. bis 11. Stunde)
+    expect(hourRange([])).toEqual({ from: 475, to: 1045 });
+    expect(hourRange([{ startMin: 9 * 60 + 50, endMin: 14 * 60 }])).toEqual({ from: 475, to: 1045 });
+    // externes Modul am Abend: bis zur vollen Stunde erweitert
+    expect(hourRange([{ startMin: 18 * 60, endMin: 19 * 60 + 30 }])).toEqual({ from: 475, to: 1200 });
     expect(visibleDays([{ dayIndex: 2 }])).toBe(5);
     expect(visibleDays([{ dayIndex: 5 }])).toBe(6);
     expect(visibleDays([{ dayIndex: 6 }])).toBe(7);

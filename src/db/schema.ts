@@ -13,16 +13,22 @@
  * - attendances    Anwesenheit: war ein Schüler bei einem Termin da (ja/nein)
  * - class_heads    Klassenvorstand: welche Lehrperson führt welche Klasse
  * - categories     Modulkategorien (pflegt die Administration)
- * - class_lessons  normaler Unterricht je Klasse (für den Stundenplan)
  *
  * Zeitpunkte werden als Millisekunden (UTC) gespeichert, Kalendertage als
  * Text "JJJJ-MM-TT", Dauern als ganze Minuten.
  */
 import { relations, sql } from "drizzle-orm";
+import { MODULE_KINDS } from "../lib/module-kinds";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const ROLES = ["ADMIN", "TEACHER", "STUDENT"] as const;
 export type Role = (typeof ROLES)[number];
+
+/**
+ * Modulart: Am Wahlmodul-Tag besucht jeder Schüler 1 Einheit Soziales und 4 Einheiten
+ * Fachspezifisches (ein 4-stündiges Modul oder zwei 2-stündige).
+ */
+export { MODULE_KINDS, type ModuleKind } from "../lib/module-kinds";
 
 export const SCHEDULES = ["ONCE", "WEEKLY", "CUSTOM"] as const;
 export type Schedule = (typeof SCHEDULES)[number];
@@ -147,6 +153,8 @@ export const modules = sqliteTable(
      * Leer = für alle Klassenstufen.
      */
     grades: text("grades"),
+    /** Modulart: Soziales oder Fachspezifisch */
+    kind: text("kind", { enum: MODULE_KINDS }).notNull().default("FACH"),
     createdAt: createdAt(),
   },
   (t) => [index("modules_year_idx").on(t.schoolYearId), index("modules_teacher_idx").on(t.teacherId)],
@@ -259,31 +267,6 @@ export const categories = sqliteTable("categories", {
   icon: text("icon").notNull().default("sparkles"),
   color: text("color").notNull().default("slate"),
 });
-
-// 9. Unterricht ─────────────────────────────────────────────────────────────
-
-/**
- * Normaler Unterricht einer Klasse (Stammstundenplan) pro Schuljahr, von der Administration
- * eingetragen: Fach und Lehrperson je Block. Der Stundenplan zeigt ihn grau hinter den Wahlmodulen. Wochentag 0 = Montag,
- * Uhrzeiten als "HH:MM" in Ortszeit der Schule.
- */
-export const classLessons = sqliteTable(
-  "class_lessons",
-  {
-    id: id(),
-    schoolYearId: text("school_year_id")
-      .notNull()
-      .references(() => schoolYears.id, { onDelete: "cascade" }),
-    className: text("class_name").notNull(),
-    weekday: integer("weekday").notNull(),
-    startsAt: text("starts_at").notNull(),
-    endsAt: text("ends_at").notNull(),
-    subject: text("subject").notNull().default("Unterricht"),
-    /** Lehrperson des Fachs (optional); sie sieht die Stunde in ihrem eigenen Stundenplan */
-    teacherId: text("teacher_id").references(() => users.id, { onDelete: "set null" }),
-  },
-  (t) => [index("class_lessons_class_idx").on(t.schoolYearId, t.className), index("class_lessons_teacher_idx").on(t.teacherId)],
-);
 
 // Beziehungen (für bequeme Abfragen mit `with`) ──────────────────────────────
 
