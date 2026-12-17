@@ -10,8 +10,6 @@ import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { UsersList } from "./users-list";
-import { FirstNamesForm } from "./user-form";
-import { Card, CardContent } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Personen" };
 
@@ -59,9 +57,6 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     return { ...u, detail, warn: u.role === "STUDENT" && t?.modules === 0 };
   });
 
-  // Lehrpersonen mit Kürzel, aber ohne Vornamen (z. B. aus der Lehrerliste der Schule übernommen)
-  const missingFirstNames = users.filter((u) => u.role !== "STUDENT" && u.shortCode && !u.firstName.trim()).map((u) => u.shortCode!);
-
   return (
     <>
       <PageHeader
@@ -77,20 +72,6 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <Alert tone="success" className="mb-4">
           Benutzer angelegt.
         </Alert>
-      )}
-      {missingFirstNames.length > 0 && (
-        <Card className="mb-4">
-          <CardContent className="pt-5">
-            <details>
-              <summary className="cursor-pointer text-sm font-medium">
-                Vornamen von Lehrpersonen eintragen ({missingFirstNames.length} ohne Vornamen)
-              </summary>
-              <div className="mt-4">
-                <FirstNamesForm missing={missingFirstNames} />
-              </div>
-            </details>
-          </CardContent>
-        </Card>
       )}
       <UsersList users={rows} />
     </>

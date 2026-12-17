@@ -341,6 +341,14 @@ export async function openAttendanceChecks(yearId: string, teacherId?: string) {
     ORDER BY s.starts_at DESC LIMIT 50`);
 }
 
+/** Aktive Lehrpersonen mit Kürzel, aber ohne Vornamen (aus der Lehrerliste der Schule übernommen). */
+export async function teachersWithoutFirstName() {
+  return (await getDb()).all<{ id: string; lastName: string; shortCode: string }>(sql`
+    SELECT id, last_name AS lastName, short_code AS shortCode FROM users
+    WHERE role <> 'STUDENT' AND active = 1 AND short_code IS NOT NULL AND trim(first_name) = ''
+    ORDER BY last_name, short_code`);
+}
+
 export async function countUsers() {
   return (await getDb()).all<{ role: string; n: number }>(sql`SELECT role, count(*) AS n FROM users WHERE active = 1 GROUP BY role`);
 }

@@ -289,35 +289,22 @@ export async function importStudentsAction(_: ActionState, formData: FormData): 
 }
 
 /**
- * Vornamen von Lehrpersonen auf einmal eintragen. Eine Zeile pro Person:
- * Kürzel und Vorname, z. B. "ANW Andrea" oder "ANW;Andrea". Zeilen ohne Vornamen werden übersprungen.
+ * Vornamen von Lehrpersonen auf einmal eintragen: Felder "fn_<id>" je Lehrperson.
+ * Leere Felder werden übersprungen.
  */
 export async function teacherFirstNamesAction(_: ActionState, formData: FormData): Promise<ActionState> {
   await assertUser("ADMIN");
-  const lines = String(formData.get("rows") ?? "")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (!lines.length) return { errors: { rows: "Bitte mindestens eine Zeile eingeben." }, values: formValues(formData) };
-  if (lines.length > 500) return { errors: { rows: "Höchstens 500 Zeilen auf einmal." }, values: formValues(formData) };
+  const entries = [...formData.entries()]
+    .filter(([k]) => k.startsWith("fn_"))
+    .map(([k, v]) => ({ id: k.slice(3), firstName: String(v).trim() }))
+    .filter((e) => e.firstName);
+  if (entries.some((e) => e.firstName.length > 100)) return { message: "Ein Vorname ist zu lang.", values: formValues(formData) };
 
   const db = await getDb();
-  const teachers = await db
-    .select({ id: schema.users.id, shortCode: schema.users.shortCode })
-    .from(schema.users)
-    .where(ne(schema.users.role, "STUDENT"));
-  const byCode = new Map(teachers.filter((t) => t.shortCode).map((t) => [t.shortCode!, t.id]));
-
-  const updates: { id: string; firstName: string }[] = [];
-  for (const [i, line] of lines.entries()) {
-    const m = /^([\p{L}]+)\s*[;,\t ]\s*(.*)$/u.exec(line) ?? /^([\p{L}]+)$/u.exec(line);
-    const code = m?.[1]?.toUpperCase();
-    const id = code ? byCode.get(code) : undefined;
-    if (!id) return { errors: { rows: `Zeile ${i + 1}: Kürzel „${code ?? line}“ gibt es nicht.` }, values: formValues(formData) };
-    const firstName = (m?.[2] ?? "").trim();
-    if (firstName.length > 100) return { errors: { rows: `Zeile ${i + 1}: Vorname ist zu lang.` }, values: formValues(formData) };
-    if (firstName) updates.push({ id, firstName });
-  }
+  const allowed = new Set(
+    (await db.select({ id: schema.users.id }).from(schema.users).where(ne(schema.users.role, "STUDENT"))).map((u) => u.id),
+  );
+  const updates = entries.filter((e) => allowed.has(e.id));
   // Wenige Anweisungen statt einer pro Person (D1: höchstens 100 Parameter pro Anweisung, begrenzte Abfragen pro Aufruf).
   for (let i = 0; i < updates.length; i += 30) {
     const chunk = updates.slice(i, i + 30);
@@ -328,6 +315,6 @@ export async function teacherFirstNamesAction(_: ActionState, formData: FormData
       .where(inArray(schema.users.id, chunk.map((u) => u.id)));
   }
   revalidatePath("/", "layout");
-  if (!updates.length) return { message: "Kein Vorname eingetragen. Bitte hinter das Kürzel den Vornamen schreiben.", values: formValues(formData) };
+  if (!updates.length) return { message: "Kein Vorname eingetragen.", values: formValues(formData) };
   return { ok: true, message: `${updates.length} ${updates.length === 1 ? "Vorname" : "Vornamen"} gespeichert.` };
 }

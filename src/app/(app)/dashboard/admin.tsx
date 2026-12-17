@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CheckCircle2, ChevronRight, DoorOpen, Download, Plus, Settings, Tags, UserPlus } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
-import { classHeadList, countUsers, getYears, listModules, missingAttendanceByModule, sessionsOnDay, studentTotals } from "@/lib/data";
+import { classHeadList, countUsers, getYears, listModules, missingAttendanceByModule, sessionsOnDay, studentTotals, teachersWithoutFirstName } from "@/lib/data";
 import { parseClasses } from "@/lib/classes";
 import { isLive, LIGHT_RANGES, lightCount, semester2Start, semesterOf, type Light } from "@/lib/rules";
 import { formatDate, formatDayShort, formatHours, formatTimeRange } from "@/lib/utils";
@@ -89,7 +89,7 @@ function byClass<T extends { className: string | null }>(list: T[]): [string, T[
  */
 export async function AdminDashboard({ year, lightFilter, classFilter }: { year: SchoolYear; lightFilter?: string; classFilter?: string }) {
   const today = await schoolToday();
-  const [counts, modules, totals, years, heads, missing, todaySessions, now] = await Promise.all([
+  const [counts, modules, totals, years, heads, missing, todaySessions, now, noFirstName] = await Promise.all([
     countUsers(),
     listModules(year.id),
     studentTotals(year),
@@ -98,6 +98,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
     missingAttendanceByModule(year.id),
     sessionsOnDay(year.id, today),
     getNow(),
+    teachersWithoutFirstName(),
   ]);
   const n = (role: string) => counts.find((c) => c.role === role)?.n ?? 0;
   const enrollments = modules.reduce((s, m) => s + m.enrolled, 0);
@@ -114,7 +115,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
     .filter((c) => !heads.has(c))
     .sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
   const missingSessions = missing.reduce((s, m) => s + m.sessions, 0);
-  const todoCount = missing.length + underMin.length + withoutModule.length + insufficient.length + classesWithoutHead.length + withoutClass.length + noSessions.length;
+  const todoCount = missing.length + underMin.length + withoutModule.length + insufficient.length + classesWithoutHead.length + withoutClass.length + noSessions.length + noFirstName.length;
 
   const semester = semesterOf(today, year);
   const lights = (["green", "yellow", "red"] as Light[]).map((l) => ({ l, n: totals.filter((t) => t.light === l).length }));
@@ -210,6 +211,16 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                 {classesWithoutHead.map((c) => (
                   <TodoItem key={c} href={`/schuljahre/${year.id}#klassenvorstaende`}>
                     Klasse {c}
+                  </TodoItem>
+                ))}
+              </Todo>
+              <Todo title="Lehrpersonen ohne Vornamen" count={noFirstName.length}>
+                <TodoItem href="/benutzer/vornamen" right="alle auf einmal">
+                  <span className="font-medium text-primary">Vornamen eintragen</span>
+                </TodoItem>
+                {noFirstName.map((t) => (
+                  <TodoItem key={t.id} href={`/benutzer/${t.id}`} right={t.shortCode}>
+                    {t.lastName}
                   </TodoItem>
                 ))}
               </Todo>
