@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, Download, Plus, Settings, Tags, UserPlus } from "lucide-react";
+import { CheckCircle2, ChevronRight, DoorOpen, Download, Plus, Settings, Tags, UserPlus } from "lucide-react";
 import type { SchoolYear } from "@/db/schema";
 import { classHeadList, countUsers, getYears, listModules, missingAttendanceByModule, sessionsOnDay, studentTotals } from "@/lib/data";
 import { parseClasses } from "@/lib/classes";
@@ -272,6 +272,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                 [
                   [`/schuljahre/${year.id}`, Settings, "Schuljahr, Klassen & Klassenvorstände"],
                   ["/kategorien", Tags, "Modulkategorien"],
+                  ["/raeume", DoorOpen, "Räume (HTL Dornbirn, WIFI)"],
                   ["/module/neu", Plus, "Neues Modul"],
                   ["/benutzer/neu", UserPlus, "Person anlegen oder importieren"],
                 ] as const

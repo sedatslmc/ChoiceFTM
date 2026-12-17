@@ -9,6 +9,7 @@ import { MODULE_KINDS, SCHEDULES } from "@/db/schema";
 import { isIconName } from "@/lib/icons";
 import { canManageModule } from "@/lib/auth/permissions";
 import { assertUser, AuthorizationError, isGuest, type SessionUser } from "@/lib/auth/session";
+import { PLACE_LABELS } from "@/lib/locations";
 import { GRADES, gradeAllowed, gradesLabel, serializeGrades } from "@/lib/classes";
 import { getActiveYear, moduleHasAttendance, studentClashes, studentLimitBlocks } from "@/lib/data";
 import { canEnroll, canWithdraw, checkSeat, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
@@ -39,7 +40,8 @@ const moduleSchema = z
     description: text(4000).default(""),
     partner: optionalText(120),
     contact: optionalText(200),
-    location: text(120).default(""),
+    /** Fertiger Text aus der Ortsauswahl (src/lib/locations.ts), z. B. „HTL Dornbirn – 102, 116a“ */
+    location: text(400).default(""),
     startDate: daySchema("Beginn"),
     endDate: daySchema("Ende"),
     schedule: z.enum(SCHEDULES),
@@ -58,8 +60,11 @@ const moduleSchema = z
         }
         return Math.round(n * 100);
       }),
-    teacherId: z.string().optional(),
-    coTeacherId: z.string().optional(),
+    /** Verantwortliche Lehrpersonen als "id1,id2" (verstecktes Feld der Mehrfachauswahl) */
+    teacherIds: z
+      .string()
+      .optional()
+      .transform((v) => [...new Set((v ?? "").split(",").map((s) => s.trim()).filter(Boolean))]),
     registrationStart: optionalDateTime,
     registrationEnd: optionalDateTime,
     /** Klassenstufen als "3,4,5" (verstecktes Feld im Formular); fehlt es, gilt das Modul für alle. */
@@ -96,9 +101,13 @@ function withDuration<T extends { time: string; endTime: string }>(schema: z.Zod
 const planSchema = withDuration(z.object({ ...timeRangeShape, dates: z.string().optional() }));
 
 async function loadManagedModule(user: SessionUser, moduleId: string) {
-  const mod = await (await getDb()).query.modules.findFirst({ where: eq(schema.modules.id, moduleId) });
-  if (!mod || !canManageModule(user, mod)) throw new AuthorizationError();
-  return mod;
+  const db = await getDb();
+  const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId) });
+  if (!mod) throw new AuthorizationError();
+  const co = await db.select({ id: schema.moduleTeachers.userId }).from(schema.moduleTeachers).where(eq(schema.moduleTeachers.moduleId, mod.id));
+  const withTeachers = { ...mod, coTeacherIds: co.map((c) => c.id) };
+  if (!canManageModule(user, withTeachers)) throw new AuthorizationError();
+  return withTeachers;
 }
 
 /** Gibt es die Kategorie (noch)? Die Administration pflegt die Liste unter /kategorien. */
@@ -107,17 +116,39 @@ async function categoryExists(key: string): Promise<boolean> {
 }
 const UNKNOWN_CATEGORY = { category: "Diese Kategorie gibt es nicht mehr. Bitte eine andere wählen." };
 
-/** Wer ein Modul anlegt und Lehrperson ist, ist immer selbst zuständig. */
-async function resolveTeacher(user: SessionUser, teacherId: string | undefined): Promise<string | null> {
-  if (user.role === "TEACHER") return user.id;
-  return staffId(teacherId);
+/**
+ * Verantwortliche Lehrpersonen aus der Mehrfachauswahl: nur aktive Lehrpersonen bzw. Admins.
+ * Eine Lehrperson bleibt immer selbst dabei (sonst könnte sie ihr Modul nicht mehr verwalten).
+ * Hauptverantwortlich (`modules.teacher_id`) bleibt die bisherige, sonst die zuerst gewählte.
+ */
+async function resolveTeachers(user: SessionUser, chosen: string[], current?: string): Promise<{ teacherId: string; coTeacherIds: string[] } | null> {
+  const wanted = user.role === "TEACHER" && !chosen.includes(user.id) ? [user.id, ...chosen] : chosen;
+  if (!wanted.length) return null;
+  const valid = new Set(
+    (await (await getDb()).select({ id: schema.users.id, role: schema.users.role, active: schema.users.active }).from(schema.users).where(inArray(schema.users.id, wanted)))
+      .filter((t) => t.role !== "STUDENT" && t.active)
+      .map((t) => t.id),
+  );
+  const ids = wanted.filter((id) => valid.has(id));
+  if (!ids.length) return null;
+  const teacherId = current && ids.includes(current) ? current : user.role === "TEACHER" && !current ? user.id : ids[0]!;
+  return { teacherId, coTeacherIds: ids.filter((id) => id !== teacherId) };
 }
+/** In der HTL Dornbirn braucht es einen Raum, unter „Sonstiges“ einen eingetippten Ort. */
+function locationError(location: string): string | null {
+  if (location === PLACE_LABELS.HTL) return "Bitte mindestens einen Raum der HTL Dornbirn wählen.";
+  if (!location) return "Bitte den Ort eingeben.";
+  return null;
+}
+const NO_TEACHER = { teacherIds: "Bitte mindestens eine Lehrperson wählen." };
 
-/** Gültige Lehrperson bzw. Admin (aktiv, kein Schüler) oder null. */
-async function staffId(teacherId: string | undefined): Promise<string | null> {
-  if (!teacherId) return null;
-  const t = await (await getDb()).query.users.findFirst({ where: eq(schema.users.id, teacherId) });
-  return t && t.role !== "STUDENT" && t.active ? t.id : null;
+/** Anweisungen, die die weiteren Lehrpersonen eines Moduls neu setzen. */
+async function coTeacherStatements(moduleId: string, coTeacherIds: string[]) {
+  const db = await getDb();
+  return [
+    db.delete(schema.moduleTeachers).where(eq(schema.moduleTeachers.moduleId, moduleId)),
+    ...(coTeacherIds.length ? [db.insert(schema.moduleTeachers).values(coTeacherIds.map((userId) => ({ moduleId, userId })))] : []),
+  ];
 }
 
 export async function createModuleAction(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -130,12 +161,13 @@ export async function createModuleAction(_: ActionState, formData: FormData): Pr
       errors: { ...(parsed.error ? toFieldErrors(parsed.error) : {}), ...(plan.error ? toFieldErrors(plan.error) : {}) },
       values: formValues(formData),
     };
-  const { teacherId: teacherInput, coTeacherId: coInput, cost, ...data } = parsed.data;
+  const { teacherIds, cost, ...data } = parsed.data;
+  const where = locationError(data.location);
+  if (where) return { errors: { location: where }, values: formValues(formData) };
   if (!(await categoryExists(data.category))) return { errors: UNKNOWN_CATEGORY, values: formValues(formData) };
-  const teacherId = await resolveTeacher(user, teacherInput);
-  if (!teacherId) return { errors: { teacherId: "Bitte eine Lehrperson wählen." }, values: formValues(formData) };
-  const co = await staffId(coInput);
-  const coTeacherId = co && co !== teacherId ? co : null;
+  const teachers = await resolveTeachers(user, teacherIds);
+  if (!teachers) return { errors: NO_TEACHER, values: formValues(formData) };
+  const { teacherId, coTeacherIds } = teachers;
 
   const { dates, invalid } = parseDates(plan.data.dates ?? "");
   if (data.schedule === "CUSTOM" && (invalid.length || !dates.length))
@@ -151,7 +183,8 @@ export async function createModuleAction(_: ActionState, formData: FormData): Pr
   const id = crypto.randomUUID();
   const sessionRows = starts.map((d) => ({ moduleId: id, startsAt: d, durationMinutes: plan.data.durationMinutes }));
   await db.batch([
-    db.insert(schema.modules).values({ ...data, id, costCents: cost, teacherId, coTeacherId, schoolYearId: year.id, number: NEXT_NUMBER }),
+    db.insert(schema.modules).values({ ...data, id, costCents: cost, teacherId, schoolYearId: year.id, number: NEXT_NUMBER }),
+    ...(await coTeacherStatements(id, coTeacherIds)),
     // 4 Parameter pro Termin → Pakete zu 20 bleiben unter der D1-Grenze von 100
     ...chunk(sessionRows, 20).map((rows) => db.insert(schema.sessions).values(rows)),
   ] as [never, ...never[]]);
@@ -178,13 +211,18 @@ export async function updateModuleAction(_: ActionState, formData: FormData): Pr
   const mod = await loadManagedModule(user, String(formData.get("id")));
   const parsed = moduleSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
-  const { teacherId: teacherInput, coTeacherId: coInput, cost, ...data } = parsed.data;
+  const { teacherIds, cost, ...data } = parsed.data;
+  const where = locationError(data.location);
+  if (where) return { errors: { location: where }, values: formValues(formData) };
   if (data.category !== mod.category && !(await categoryExists(data.category))) return { errors: UNKNOWN_CATEGORY, values: formValues(formData) };
-  const teacherId = user.role === "ADMIN" ? await resolveTeacher(user, teacherInput) : mod.teacherId;
-  if (!teacherId) return { errors: { teacherId: "Bitte eine Lehrperson wählen." }, values: formValues(formData) };
-  const co = await staffId(coInput);
-  const coTeacherId = co && co !== teacherId ? co : null;
-  await (await getDb()).update(schema.modules).set({ ...data, costCents: cost, teacherId, coTeacherId }).where(eq(schema.modules.id, mod.id));
+  const teachers = await resolveTeachers(user, teacherIds, mod.teacherId);
+  if (!teachers) return { errors: NO_TEACHER, values: formValues(formData) };
+  const { teacherId, coTeacherIds } = teachers;
+  const db = await getDb();
+  await db.batch([
+    db.update(schema.modules).set({ ...data, costCents: cost, teacherId, coTeacherId: null }).where(eq(schema.modules.id, mod.id)),
+    ...(await coTeacherStatements(mod.id, coTeacherIds)),
+  ] as [never, ...never[]]);
   revalidatePath("/", "layout");
   redirect(`/module/${mod.id}?gespeichert=1`);
 }
@@ -419,10 +457,11 @@ export async function copyToNextSemesterAction(moduleId: string): Promise<void> 
       return { moduleId: id, startsAt: zonedToUtc(addDays(day, shift), time), durationMinutes: s.durationMinutes };
     })
     .filter((s) => utcToZoned(s.startsAt).day <= year.endDate);
-  const { id: _old, number: _n, createdAt: _c, registrationStart: _rs, registrationEnd: _re, ...rest } = mod;
+  const { id: _old, number: _n, createdAt: _c, registrationStart: _rs, registrationEnd: _re, coTeacherIds, ...rest } = mod;
   void _old; void _n; void _c; void _rs; void _re;
   await db.batch([
     db.insert(schema.modules).values({ ...rest, id, number: NEXT_NUMBER, startDate: addDays(mod.startDate, shift), endDate }),
+    ...(await coTeacherStatements(id, coTeacherIds)),
     ...chunk(rows, 20).map((r) => db.insert(schema.sessions).values(r)),
   ] as [never, ...never[]]);
   revalidatePath("/", "layout");
