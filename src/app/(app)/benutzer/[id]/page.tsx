@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth/session";
 import { enrollmentStats, getActiveYear, headedClasses, listModules, studentCareer } from "@/lib/data";
 import { SchoolCareer } from "@/components/app/school-career";
 import { parseClasses } from "@/lib/classes";
-import { formatHours } from "@/lib/utils";
+import { formatHours, fullName } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -28,11 +28,11 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const planned = stats.reduce((sum, x) => sum + x.plannedMinutes, 0);
   const headOf = user.role === "TEACHER" ? await headedClasses(user.id) : [];
   const career = user.role === "STUDENT" ? await studentCareer(user) : [];
-  const editable = { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, className: user.className, active: user.active };
+  const editable = { id: user.id, firstName: user.firstName, lastName: user.lastName, shortCode: user.shortCode, email: user.email, role: user.role, className: user.className, active: user.active };
   return (
     <>
       <PageHeader
-        title={`${user.firstName} ${user.lastName}`}
+        title={user.shortCode ? `${fullName(user)} (${user.shortCode})` : fullName(user)}
         description={[
           user.email,
           user.role === "STUDENT" && user.className ? `Klasse ${user.className}` : null,

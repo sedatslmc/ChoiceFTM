@@ -50,11 +50,14 @@ export const users = sqliteTable(
   {
     id: id(),
     email: text("email").notNull().unique(),
+    /** Bei Lehrpersonen darf der Vorname leer sein (nur Nachname bekannt), siehe fullName(). */
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull(),
     role: text("role", { enum: ROLES }).notNull(),
     /** Nur bei Schülern, z. B. "3a" */
     className: text("class_name"),
+    /** Lehrerkürzel der Schule, z. B. "ANW". Unterscheidet Lehrpersonen mit gleichem Nachnamen. */
+    shortCode: text("short_code"),
     passwordHash: text("password_hash").notNull(),
     /**
      * Geheimer Schlüssel, mit dem das Login-Cookie signiert wird. Ein neuer
@@ -82,7 +85,7 @@ export const users = sqliteTable(
     tutorialDoneAt: integer("tutorial_done_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("users_role_idx").on(t.role, t.lastName)],
+  (t) => [index("users_role_idx").on(t.role, t.lastName), uniqueIndex("users_short_code_idx").on(t.shortCode)],
 );
 
 // 2. Schuljahre ──────────────────────────────────────────────────────────────

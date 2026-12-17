@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { classListError, cohortOf, gradeOf, LAST_GRADE, nextClass, parseClasses, serializeClasses } from "@/lib/classes";
 import { getDb, schema } from "@/db";
@@ -177,14 +177,25 @@ export async function removeFromClassAction(studentId: string): Promise<{ ok: bo
   return { ok: true, message: "Aus der Klasse genommen." };
 }
 
+const shortCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .max(8, "Kürzel ist zu lang.")
+  .regex(/^[A-ZÄÖÜ]*$/, "Kürzel nur aus Buchstaben, z. B. ANW.")
+  .optional()
+  .transform((v) => v || null);
+
 // Benutzer ────────────────────────────────────────────────────────────────────
 
 const userSchema = z.object({
-  firstName: nameSchema("Vorname"),
+  // Bei Lehrpersonen darf der Vorname leer bleiben (Pflicht nur bei Schülern, siehe saveUserAction)
+  firstName: z.string().trim().max(100, "Vorname ist zu lang."),
   lastName: nameSchema("Nachname"),
   email: emailSchema,
   role: z.enum(ROLES, { error: "Bitte eine Rolle wählen." }),
   className: z.string().trim().max(20).optional().transform((v) => v || null),
+  shortCode: shortCodeSchema,
   active: checkboxSchema,
 });
 
@@ -197,11 +208,17 @@ export async function saveUserAction(_: ActionState, formData: FormData): Promis
     .safeParse({ ...raw, active: id ? raw.active : "on" });
   if (!parsed.success) return { errors: toFieldErrors(parsed.error), values: formValues(formData) };
   const { password, ...data } = parsed.data;
+  if (data.role === "STUDENT" && !data.firstName) return { errors: { firstName: "Vorname ist erforderlich." }, values: formValues(formData) };
   if (data.role !== "STUDENT") data.className = null;
+  else data.shortCode = null;
 
   const db = await getDb();
   const clash = await db.query.users.findFirst({ where: eq(schema.users.email, data.email) });
   if (clash && clash.id !== id) return { errors: { email: "Diese E-Mail-Adresse ist schon vergeben." }, values: formValues(formData) };
+  if (data.shortCode) {
+    const codeClash = await db.query.users.findFirst({ where: eq(schema.users.shortCode, data.shortCode) });
+    if (codeClash && codeClash.id !== id) return { errors: { shortCode: "Dieses Kürzel ist schon vergeben." }, values: formValues(formData) };
+  }
   if (id === me.id && (data.role !== "ADMIN" || !data.active))
     return { message: "Du kannst dir die Administratorrolle nicht selbst entziehen.", values: formValues(formData) };
 
@@ -269,4 +286,48 @@ export async function importStudentsAction(_: ActionState, formData: FormData): 
   revalidatePath("/benutzer");
   const skipped = rows.length - fresh.length;
   return { ok: true, message: `${fresh.length} Schüler angelegt${skipped ? `, ${skipped} übersprungen (E-Mail schon vorhanden)` : ""}.` };
+}
+
+/**
+ * Vornamen von Lehrpersonen auf einmal eintragen. Eine Zeile pro Person:
+ * Kürzel und Vorname, z. B. "ANW Andrea" oder "ANW;Andrea". Zeilen ohne Vornamen werden übersprungen.
+ */
+export async function teacherFirstNamesAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await assertUser("ADMIN");
+  const lines = String(formData.get("rows") ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!lines.length) return { errors: { rows: "Bitte mindestens eine Zeile eingeben." }, values: formValues(formData) };
+  if (lines.length > 500) return { errors: { rows: "Höchstens 500 Zeilen auf einmal." }, values: formValues(formData) };
+
+  const db = await getDb();
+  const teachers = await db
+    .select({ id: schema.users.id, shortCode: schema.users.shortCode })
+    .from(schema.users)
+    .where(ne(schema.users.role, "STUDENT"));
+  const byCode = new Map(teachers.filter((t) => t.shortCode).map((t) => [t.shortCode!, t.id]));
+
+  const updates: { id: string; firstName: string }[] = [];
+  for (const [i, line] of lines.entries()) {
+    const m = /^([\p{L}]+)\s*[;,\t ]\s*(.*)$/u.exec(line) ?? /^([\p{L}]+)$/u.exec(line);
+    const code = m?.[1]?.toUpperCase();
+    const id = code ? byCode.get(code) : undefined;
+    if (!id) return { errors: { rows: `Zeile ${i + 1}: Kürzel „${code ?? line}“ gibt es nicht.` }, values: formValues(formData) };
+    const firstName = (m?.[2] ?? "").trim();
+    if (firstName.length > 100) return { errors: { rows: `Zeile ${i + 1}: Vorname ist zu lang.` }, values: formValues(formData) };
+    if (firstName) updates.push({ id, firstName });
+  }
+  // Wenige Anweisungen statt einer pro Person (D1: höchstens 100 Parameter pro Anweisung, begrenzte Abfragen pro Aufruf).
+  for (let i = 0; i < updates.length; i += 30) {
+    const chunk = updates.slice(i, i + 30);
+    const cases = sql.join(chunk.map((u) => sql`WHEN ${u.id} THEN ${u.firstName}`), sql` `);
+    await db
+      .update(schema.users)
+      .set({ firstName: sql`CASE ${schema.users.id} ${cases} END` })
+      .where(inArray(schema.users.id, chunk.map((u) => u.id)));
+  }
+  revalidatePath("/", "layout");
+  if (!updates.length) return { message: "Kein Vorname eingetragen. Bitte hinter das Kürzel den Vornamen schreiben.", values: formValues(formData) };
+  return { ok: true, message: `${updates.length} ${updates.length === 1 ? "Vorname" : "Vornamen"} gespeichert.` };
 }

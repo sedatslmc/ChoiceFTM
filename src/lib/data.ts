@@ -13,6 +13,7 @@ import type { Category, CategoryOption } from "./categories";
 import type { ModuleKind } from "./module-kinds";
 import { compareRooms, type Room } from "./locations";
 import { addDays, utcToZoned, zonedToUtc } from "./time";
+import { fullName, NAME_PREFIX } from "./utils";
 import { attendanceVisible, getNow } from "./clock";
 
 /**
@@ -94,6 +95,9 @@ export type ModuleRow = ModuleIconCols & {
   kind: ModuleKind;
 };
 
+/** SQL für den Anzeigenamen wie fullName(): ohne Vornamen "Prof. Nachname". */
+function nameSql(alias: "u" | "c") {
+  return sql.raw(`CASE WHEN trim(${alias}.first_name) = '' THEN '${NAME_PREFIX} ' || ${alias}.last_name ELSE ${alias}.first_name || ' ' || ${alias}.last_name END`);
 /** Unterrichtet `teacherId` das Modul `m` (verantwortlich oder als weitere Lehrperson)? */
 function teaches(teacherId: string) {
   return sql`(m.teacher_id = ${teacherId} OR EXISTS (SELECT 1 FROM module_teachers mt WHERE mt.module_id = m.id AND mt.user_id = ${teacherId}))`;
@@ -125,6 +129,10 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
     SELECT m.id, m.number, m.title, m.category, m.icon, k.icon AS categoryIcon, k.color, m.description, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
            m.schedule, m.min_participants AS minParticipants, m.max_participants AS maxParticipants,
            m.cost_cents AS costCents, m.registration_start AS registrationStart, m.registration_end AS registrationEnd,
+           m.grades, m.kind, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
+           ${nameSql("u")} AS primaryTeacherName,
+           ${nameSql("c")} AS coTeacherName,
+           ${nameSql("u")} || coalesce(' & ' || ${nameSql("c")}, '') AS teacherName,
            m.grades, m.kind, m.teacher_id AS teacherId, ${CO_RAW} AS coRaw,
            u.first_name || ' ' || u.last_name AS primaryTeacherName,
            u.first_name || ' ' || u.last_name || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,
@@ -212,7 +220,7 @@ export async function enrollmentStats(
   const rows = await (await getDb()).all<RawEnrollmentStats>(sql`
     SELECT e.student_id AS studentId, e.module_id AS moduleId, m.school_year_id AS schoolYearId, m.number, m.title,
            m.icon, k.icon AS categoryIcon, k.color,
-           u.first_name || ' ' || u.last_name AS teacherName, m.start_date AS startDate, m.end_date AS endDate,
+           ${nameSql("u")} AS teacherName, m.start_date AS startDate, m.end_date AS endDate,
            coalesce(sum(s.duration_minutes), 0) AS plannedMinutes,
            coalesce(sum(CASE WHEN a.student_id IS NOT NULL THEN s.duration_minutes END), 0) AS heldMinutes,
            coalesce(sum(CASE WHEN a.present = 1 THEN s.duration_minutes END), 0) AS presentMinutes,
@@ -447,7 +455,7 @@ export async function classHeadList(): Promise<Map<string, { teacherId: string; 
     .select({ className: schema.classHeads.className, teacherId: schema.users.id, first: schema.users.firstName, last: schema.users.lastName })
     .from(schema.classHeads)
     .innerJoin(schema.users, eq(schema.users.id, schema.classHeads.teacherId));
-  return new Map(rows.map((r) => [r.className, { teacherId: r.teacherId, teacherName: `${r.first} ${r.last}` }]));
+  return new Map(rows.map((r) => [r.className, { teacherId: r.teacherId, teacherName: fullName({ firstName: r.first, lastName: r.last }) }]));
 }
 
 // Klassenhistorie und Schullaufbahn ────────────────────────────────────────────
@@ -568,7 +576,7 @@ export type MissingAttendance = { moduleId: string; title: string; teacherName: 
 export async function missingAttendanceByModule(yearId: string): Promise<MissingAttendance[]> {
   const visible = await attendanceVisible();
   const rows = await (await getDb()).all<{ moduleId: string; title: string; teacherName: string; sessionId: string; startsAt: number }>(sql`
-    SELECT m.id AS moduleId, m.title, u.first_name || ' ' || u.last_name AS teacherName, s.id AS sessionId, s.starts_at AS startsAt
+    SELECT m.id AS moduleId, m.title, ${nameSql("u")} AS teacherName, s.id AS sessionId, s.starts_at AS startsAt
     FROM sessions s JOIN modules m ON m.id = s.module_id JOIN users u ON u.id = m.teacher_id
     WHERE m.school_year_id = ${yearId} AND s.starts_at + s.duration_minutes * 60000 <= ${await getNow()}
       AND (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) > (SELECT count(*) FROM attendances a WHERE a.session_id = s.id AND ${visible})
@@ -600,6 +608,7 @@ export async function sessionsOnDay(yearId: string, day: string): Promise<TodayS
   const to = zonedToUtc(addDays(day, 1), "00:00").getTime();
   return (await getDb()).all<TodaySession>(sql`
     SELECT s.id, m.id AS moduleId, m.title, m.location, s.starts_at AS startsAt, s.duration_minutes AS durationMinutes,
+           ${nameSql("u")} || coalesce(' & ' || ${nameSql("c")}, '') AS teacherName,
            u.first_name || ' ' || u.last_name || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM attendances a WHERE a.session_id = s.id AND ${await attendanceVisible()}) AS recorded
@@ -646,6 +655,9 @@ export async function timetableSessions(scope: TimetableScope, from: number, to:
     "studentId" in scope
       ? sql`(SELECT a.present FROM attendances a WHERE a.session_id = s.id AND a.student_id = ${scope.studentId} AND ${await attendanceVisible()})`
       : sql`NULL`;
+  return (await getDb()).all<TimetableSession>(sql`
+    SELECT s.id, m.id AS moduleId, m.title, m.category, m.location, m.teacher_id AS teacherId, m.co_teacher_id AS coTeacherId,
+           ${nameSql("u")} || coalesce(' & ' || ${nameSql("c")}, '') AS teacherName,
   const rows = await (await getDb()).all<Omit<TimetableSession, "coTeacherIds"> & { coRaw: string | null }>(sql`
     SELECT s.id, m.id AS moduleId, m.title, m.category, m.location, m.teacher_id AS teacherId, ${CO_RAW} AS coRaw,
            u.first_name || ' ' || u.last_name || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,

@@ -9,6 +9,7 @@ import { PasswordForm } from "./password-form";
 import { LogOut } from "lucide-react";
 import { logoutEverywhereAction } from "@/server/auth-actions";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { fullName } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Mein Profil" };
 
@@ -30,7 +31,7 @@ export default async function ProfilePage() {
             <dl className="grid grid-cols-[8rem_1fr] gap-y-3 text-sm">
               <dt className="text-muted-foreground">Name</dt>
               <dd className="font-medium">
-                {user.firstName} {user.lastName}
+                {fullName(user)}
               </dd>
               <dt className="text-muted-foreground">E-Mail</dt>
               <dd>{user.email}</dd>

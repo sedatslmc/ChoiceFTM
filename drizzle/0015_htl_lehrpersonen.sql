@@ -1,0 +1,170 @@
+-- Echte Lehrpersonen der HTL Dornbirn (nur Nachname + Kürzel bekannt).
+ALTER TABLE `users` ADD `short_code` text;
+--> statement-breakpoint
+CREATE UNIQUE INDEX `users_short_code_idx` ON `users` (`short_code`);
+--> statement-breakpoint
+UPDATE `users` SET `short_code` = 'SMA' WHERE `id` = 'b4ed1e5e-0b46-4767-a34f-f3f9f019cb8f' AND `role` = 'TEACHER';
+--> statement-breakpoint
+UPDATE `users` SET `short_code` = 'FRB' WHERE `id` = '6c127c61-99be-4bd0-a75c-077bc7c1113c' AND `role` = 'TEACHER';
+--> statement-breakpoint
+UPDATE `users` SET `short_code` = 'BAK' WHERE `id` = 'a34f0430-4968-42f5-a86c-e6eb3b65aa72' AND `role` = 'TEACHER';
+--> statement-breakpoint
+UPDATE `users` SET `first_name` = 'Kenan', `last_name` = 'Bayar' WHERE `id` = 'a34f0430-4968-42f5-a86c-e6eb3b65aa72' AND `role` = 'TEACHER';
+--> statement-breakpoint
+INSERT INTO `users` (`id`, `email`, `first_name`, `last_name`, `role`, `short_code`, `password_hash`, `login_key`)
+SELECT 'htl-' || lower(t.column1), lower(t.column1) || '@htldornbirn.at', '', t.column2, 'TEACHER', t.column1, 'kein-passwort', lower(hex(randomblob(16)))
+FROM (VALUES
+  ('ANW', 'Anwander'),
+  ('BAE', 'Bachlechner-Fink'),
+  ('BAT', 'Battlogg'),
+  ('BGL', 'Baumgartner'),
+  ('BAUR', 'Baur'),
+  ('BAK', 'Bayar'),
+  ('BEJ', 'Beirer'),
+  ('BEG', 'Bereuter'),
+  ('BER', 'Berktold'),
+  ('BOG', 'Bohle'),
+  ('BOF', 'Bolter'),
+  ('BRS', 'Breuss'),
+  ('BUE', 'Burkhart'),
+  ('CAT', 'Cavelius'),
+  ('HOS', 'den Hond'),
+  ('DUT', 'Dürnegger'),
+  ('EBE', 'Eberhard'),
+  ('EBN', 'Ebnicher'),
+  ('EHM', 'Ehe-Simperl'),
+  ('EIM', 'Eicher'),
+  ('ENT', 'Engelhardt'),
+  ('ERG', 'Ergüven'),
+  ('FIL', 'Filler'),
+  ('FIR', 'Fitz'),
+  ('FLW', 'Flatz'),
+  ('FRF', 'Fraisl'),
+  ('FRM', 'Franer'),
+  ('FRB', 'Frankenhauser'),
+  ('FRJ', 'Franzoi'),
+  ('GAE', 'Gächter'),
+  ('GAHL', 'Gahleitner'),
+  ('GAN', 'Gahleitner'),
+  ('GEI', 'Geismayr'),
+  ('GIR', 'Geismayr'),
+  ('GES', 'Gerbis'),
+  ('GMD', 'Gmeiner'),
+  ('GOES', 'Goes'),
+  ('GOM', 'Gotthart'),
+  ('GRS', 'Graziadei'),
+  ('GRI', 'Griehser'),
+  ('GRB', 'Grünberger'),
+  ('GUE', 'Gutsche'),
+  ('HAL', 'Hallinger'),
+  ('HAG', 'Hämmerle'),
+  ('HAT', 'Hattler'),
+  ('HUL', 'Hutter'),
+  ('JEL', 'Jelen'),
+  ('JUL', 'Jussel'),
+  ('KAUF', 'Kaufmann'),
+  ('KAS', 'Kavas'),
+  ('KEA', 'Kegele'),
+  ('KIJ', 'Kienreich'),
+  ('KOC', 'Kocak'),
+  ('KOA', 'Kofler'),
+  ('KOE', 'Kolb-Zucol'),
+  ('KOM', 'Kominek'),
+  ('KOS', 'Koppi'),
+  ('KOR', 'Kornfehl'),
+  ('KSK', 'Kostyak'),
+  ('KRK', 'Kraxner'),
+  ('LAR', 'Längle'),
+  ('LED', 'Lederle'),
+  ('LEOT', 'Lederle'),
+  ('LEEB', 'Leeb'),
+  ('LENZ', 'Lenz'),
+  ('MAM', 'Maier'),
+  ('MAR', 'Maier'),
+  ('MAN', 'Mantler'),
+  ('MAE', 'Mäser'),
+  ('MAS', 'Mathies'),
+  ('MAJ', 'Mathis'),
+  ('MAT', 'Mathis'),
+  ('MAY', 'Mayer'),
+  ('MIT', 'Milovanovic-Peter'),
+  ('MOHR', 'Mohr'),
+  ('MUM', 'Müller'),
+  ('NAK', 'Natter'),
+  ('NIB', 'Niedertscheider'),
+  ('NIS', 'Nishev'),
+  ('NUK', 'Nussbaumer-Miatto'),
+  ('OET', 'Özirmali'),
+  ('PAB', 'Patscheider'),
+  ('PIE', 'Pichler'),
+  ('PLM', 'Ploner'),
+  ('PON', 'Ponudic'),
+  ('PRH', 'Praxmarer'),
+  ('PRV', 'Pritzi'),
+  ('RAS', 'Radeke'),
+  ('RSA', 'Rajaei Ramsheh'),
+  ('RAU', 'Rauch'),
+  ('REF', 'Reinberger'),
+  ('RIA', 'Riedl'),
+  ('RAN', 'Riedmann'),
+  ('ROP', 'Röhrl'),
+  ('SAC', 'Sagmeister'),
+  ('SAMS', 'Sams'),
+  ('SRO', 'Schaffer'),
+  ('SCA', 'Schedler'),
+  ('SCHE', 'Scheffter'),
+  ('SCHT', 'Schmid'),
+  ('SCM', 'Schmid'),
+  ('SCN', 'Schmid'),
+  ('SCK', 'Schönenberger-Wohlgenannt'),
+  ('SCE', 'Schönmetzler'),
+  ('SFF', 'Schroffenegger'),
+  ('SKA', 'Schröpel'),
+  ('SBE', 'Schwarzbach'),
+  ('SMA', 'Schwärzler'),
+  ('SHA', 'Schwendinger'),
+  ('SIB', 'Simperl'),
+  ('SOSA', 'Sohm-Huchler'),
+  ('SOM', 'Somschor'),
+  ('STJ', 'Stark'),
+  ('STH', 'Stauss'),
+  ('STC', 'Stenech'),
+  ('STIM', 'Stimpel'),
+  ('STO', 'Stocker'),
+  ('STR', 'Strabler'),
+  ('STRE', 'Strehle'),
+  ('THAL', 'Thal'),
+  ('TRU', 'Trunsperger'),
+  ('TSP', 'Tschallener'),
+  ('TUF', 'Tumler'),
+  ('UEB', 'Übelhör'),
+  ('VOJ', 'Vögel'),
+  ('WAG', 'Waibel'),
+  ('WALE', 'Walser-Lecher'),
+  ('WAH', 'Walzl'),
+  ('WAR', 'Warsch'),
+  ('WAS', 'Warsch'),
+  ('WED', 'Weikl-Eschner'),
+  ('WER', 'Werle'),
+  ('WMM', 'Wiedemair'),
+  ('WIS', 'Willi'),
+  ('WIG', 'Winkler'),
+  ('WUST', 'Wust'),
+  ('ZAT', 'Zangerle'),
+  ('ZUB', 'Zucol')
+) AS t
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE id LIKE 'gast-%') AND EXISTS (SELECT 1 FROM users WHERE role = 'ADMIN')
+  AND t.column1 NOT IN (SELECT `short_code` FROM `users` WHERE `short_code` IS NOT NULL)
+  AND lower(t.column1) || '@htldornbirn.at' NOT IN (SELECT `email` FROM `users`);
+--> statement-breakpoint
+DELETE FROM `attendances` WHERE NOT EXISTS (SELECT 1 FROM users WHERE id LIKE 'gast-%') AND EXISTS (SELECT 1 FROM users WHERE role = 'ADMIN');
+--> statement-breakpoint
+DELETE FROM `enrollments` WHERE NOT EXISTS (SELECT 1 FROM users WHERE id LIKE 'gast-%') AND EXISTS (SELECT 1 FROM users WHERE role = 'ADMIN');
+--> statement-breakpoint
+DELETE FROM `sessions` WHERE NOT EXISTS (SELECT 1 FROM users WHERE id LIKE 'gast-%') AND EXISTS (SELECT 1 FROM users WHERE role = 'ADMIN');
+--> statement-breakpoint
+DELETE FROM `modules` WHERE NOT EXISTS (SELECT 1 FROM users WHERE id LIKE 'gast-%') AND EXISTS (SELECT 1 FROM users WHERE role = 'ADMIN');
+--> statement-breakpoint
+DELETE FROM `class_heads` WHERE `teacher_id` IN (SELECT `id` FROM `users` WHERE `role` = 'TEACHER' AND `short_code` IS NULL) AND NOT EXISTS (SELECT 1 FROM users WHERE id LIKE 'gast-%') AND EXISTS (SELECT 1 FROM users WHERE role = 'ADMIN');
+--> statement-breakpoint
+DELETE FROM `users` WHERE `role` = 'TEACHER' AND `short_code` IS NULL AND NOT EXISTS (SELECT 1 FROM users WHERE id LIKE 'gast-%') AND EXISTS (SELECT 1 FROM users WHERE role = 'ADMIN');

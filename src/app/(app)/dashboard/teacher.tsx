@@ -6,7 +6,7 @@ import { ModuleIconTile } from "@/components/app/icon-tile";
 import { listModules, liveSessions, openAttendanceChecks, upcomingSessions } from "@/lib/data";
 import { AutoRefresh } from "@/components/app/auto-refresh";
 import { LivePanel } from "./live";
-import { formatDayShort, formatTime } from "@/lib/utils";
+import { callName, formatDayShort, formatTime } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -25,7 +25,7 @@ export async function TeacherDashboard({ user, year }: { user: SessionUser; year
   return (
     <>
       <PageHeader
-        title={`Hallo ${user.firstName}`}
+        title={`Hallo ${callName(user)}`}
         description={`Schuljahr ${year.name}`}
         actions={
           <Link href="/module/neu" className={buttonVariants()}>
