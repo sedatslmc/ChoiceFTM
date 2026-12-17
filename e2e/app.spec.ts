@@ -681,6 +681,9 @@ test.describe("Stundenplan", () => {
     await expect(page.getByRole("heading", { name: "Stundenplan" })).toBeVisible();
     if (await page.getByText("In dieser Woche keine Termine").isVisible()) await page.getByRole("link", { name: "Zum nächsten Termin" }).click();
     await expect(page.getByRole("link", { name: /Fußball-AG/ }).filter({ visible: true }).first()).toBeVisible();
+    // normaler Unterricht der Klasse steht grau dahinter
+    await page.goto("/stundenplan");
+    await expect(page.getByText("Normaler Unterricht")).toBeVisible();
     // Woche vor und zurück
     await page.getByRole("link", { name: "Nächste Woche" }).click();
     await expect(page).toHaveURL(/woche=/);
@@ -691,5 +694,19 @@ test.describe("Stundenplan", () => {
     await expect(page.getByText(/Alle Module · KW/)).toBeVisible();
     await page.getByLabel("Stundenplan anzeigen für").selectOption({ label: "Klasse 3a" });
     await expect(page.getByText(/Klasse 3a · KW/)).toBeVisible();
+  });
+
+  test("Administration trägt den normalen Unterricht einer Klasse ein", async ({ page }) => {
+    await login(page, ADMIN);
+    await page.goto("/schuljahre/seed-year/klasse/3c");
+    const field = page.getByLabel("Unterricht der Klasse 3c");
+    await field.fill("Fr 7:45-11:30\nXy 08:00");
+    await page.getByRole("button", { name: "Unterricht speichern" }).click();
+    await expect(page.getByText(/Zeile 2/)).toBeVisible();
+    await field.fill("Mo 07:45-12:25 Werkstätte\nFr 7:45-11:30");
+    await page.getByRole("button", { name: "Unterricht speichern" }).click();
+    await expect(page.getByText("2 Unterrichtsblöcke gespeichert (Klasse 3c).")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Unterricht der Klasse 3c")).toHaveValue("Mo 07:45-12:25 Werkstätte\nFr 07:45-11:30");
   });
 });

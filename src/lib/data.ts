@@ -10,6 +10,7 @@ import {
 } from "./rules";
 import { cohortOf, gradeOf, LAST_GRADE, parseClasses } from "./classes";
 import type { Category, CategoryOption } from "./categories";
+import type { Lesson } from "./lessons";
 import { addDays, utcToZoned, zonedToUtc } from "./time";
 import { attendanceVisible, getNow } from "./clock";
 
@@ -631,4 +632,34 @@ export async function classesWithStudents(): Promise<string[]> {
   const rows = await (await getDb()).all<{ className: string }>(sql`
     SELECT DISTINCT class_name AS className FROM users WHERE role = 'STUDENT' AND active = 1 AND class_name IS NOT NULL ORDER BY class_name`);
   return rows.map((r) => r.className);
+}
+
+export type LessonRow = Lesson & { className: string; teacher: { id: string; firstName: string; lastName: string } | null };
+
+/** Normaler Unterricht einer Klasse oder einer Lehrperson im Schuljahr (für Stundenplan und Eingabe). */
+export async function lessonsOf(yearId: string, who: { className: string } | { teacherId: string }): Promise<LessonRow[]> {
+  const rows = await (await getDb())
+    .select({
+      weekday: schema.classLessons.weekday,
+      startsAt: schema.classLessons.startsAt,
+      endsAt: schema.classLessons.endsAt,
+      subject: schema.classLessons.subject,
+      className: schema.classLessons.className,
+      teacherId: schema.users.id,
+      firstName: schema.users.firstName,
+      lastName: schema.users.lastName,
+    })
+    .from(schema.classLessons)
+    .leftJoin(schema.users, eq(schema.users.id, schema.classLessons.teacherId))
+    .where(
+      and(
+        eq(schema.classLessons.schoolYearId, yearId),
+        "className" in who ? eq(schema.classLessons.className, who.className) : eq(schema.classLessons.teacherId, who.teacherId),
+      ),
+    )
+    .orderBy(asc(schema.classLessons.weekday), asc(schema.classLessons.startsAt), asc(schema.classLessons.className));
+  return rows.map(({ teacherId, firstName, lastName, ...l }) => ({
+    ...l,
+    teacher: teacherId ? { id: teacherId, firstName: firstName!, lastName: lastName! } : null,
+  }));
 }

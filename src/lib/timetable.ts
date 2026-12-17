@@ -13,6 +13,12 @@ export function mondayOf(day: string): string {
   return addDays(day, -weekday);
 }
 
+/** Wahlmodule finden normalerweise am Freitag statt: nächster Freitag ab `today` (heute, falls Freitag). */
+export function nextFriday(today: string): string {
+  const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // 0 = Montag, 4 = Freitag
+  return addDays(today, (4 - weekday + 7) % 7);
+}
+
 /** Welche Woche zeigt der Stundenplan ohne Auswahl? Am Wochenende schon die kommende. */
 export function defaultWeek(today: string): string {
   const monday = mondayOf(today);
@@ -105,4 +111,32 @@ export function visibleDays(placed: readonly { dayIndex: number }[]): number {
   if (placed.some((p) => p.dayIndex === 6)) return 7;
   if (placed.some((p) => p.dayIndex === 5)) return 6;
   return 5;
+}
+
+export type LessonBlock = { key: string; dayIndex: number; day: string; startMin: number; endMin: number; subject: string; detail: string | null; time: string };
+
+/**
+ * Normaler Unterricht (Stammstundenplan) auf die Tage der Woche ab `monday` legen,
+ * nur an Tagen innerhalb des Schuljahres [startDate, endDate].
+ */
+export function weekLessons(
+  monday: string,
+  lessons: readonly { weekday: number; startsAt: string; endsAt: string; subject: string; detail?: string | null }[],
+  year: { startDate: string; endDate: string } | null,
+): LessonBlock[] {
+  if (!year) return [];
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return lessons
+    .map((l, i) => ({ l, i, day: addDays(monday, l.weekday) }))
+    .filter(({ day }) => day >= year.startDate && day <= year.endDate)
+    .map(({ l, i, day }) => ({
+      key: `u${i}`,
+      dayIndex: l.weekday,
+      day,
+      startMin: toMin(l.startsAt),
+      endMin: toMin(l.endsAt),
+      subject: l.subject,
+      detail: l.detail ?? null,
+      time: `${l.startsAt}–${l.endsAt}`,
+    }));
 }
