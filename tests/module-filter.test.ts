@@ -6,7 +6,7 @@ const base: Omit<FilterableModule, "id" | "number" | "title" | "category"> = {
   partner: null,
   location: "",
   teacherId: "t1",
-  coTeacherId: null,
+  coTeacherIds: [],
   teacherName: "Thomas Lehrer",
   plannedMinutes: 20 * 60,
   startDate: "2026-09-20",
@@ -15,7 +15,7 @@ const base: Omit<FilterableModule, "id" | "number" | "title" | "category"> = {
 const modules: FilterableModule[] = [
   { ...base, id: "m1", number: 1, title: "Nachhilfe Mathematik", category: "NACHHILFE", location: "R105" },
   { ...base, id: "m2", number: 2, title: "Nachhilfe Englisch", category: "NACHHILFE", teacherId: "t2", teacherName: "Sabine Winkler", plannedMinutes: 12 * 60 },
-  { ...base, id: "m3", number: 3, title: "Erste-Hilfe-Kurs (16 h)", category: "GESUNDHEIT", partner: "Rotes Kreuz", coTeacherId: "t2", plannedMinutes: 16 * 60 },
+  { ...base, id: "m3", number: 3, title: "Erste-Hilfe-Kurs (16 h)", category: "GESUNDHEIT", partner: "Rotes Kreuz", coTeacherIds: ["t2"], plannedMinutes: 16 * 60 },
   { ...base, id: "m4", number: 4, title: "Fußball-AG", category: "SPORT", plannedMinutes: 45 * 60, endDate: "2027-06-20" },
 ];
 const days = new Map([

@@ -38,7 +38,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const [totals, modules, heads] = year ? await Promise.all([studentTotals(year), listModules(year.id), classHeadList()]) : [[], [], new Map()];
   const hours = new Map(totals.map((t) => [t.id, t]));
   const teaching = new Map<string, number>();
-  for (const m of modules) for (const t of [m.teacherId, m.coTeacherId]) if (t) teaching.set(t, (teaching.get(t) ?? 0) + 1);
+  for (const m of modules) for (const t of [m.teacherId, ...m.coTeacherIds]) teaching.set(t, (teaching.get(t) ?? 0) + 1);
   const headOf = new Map<string, string[]>();
   for (const [cls, h] of heads) headOf.set(h.teacherId, [...(headOf.get(h.teacherId) ?? []), cls]);
   const rows = users.map((u) => {

@@ -19,6 +19,7 @@
  */
 import { relations, sql } from "drizzle-orm";
 import { MODULE_KINDS } from "../lib/module-kinds";
+import { ROOM_PLACES } from "../lib/locations";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const ROLES = ["ADMIN", "TEACHER", "STUDENT"] as const;
@@ -119,11 +120,11 @@ export const modules = sqliteTable(
     schoolYearId: text("school_year_id")
       .notNull()
       .references(() => schoolYears.id),
-    /** Verantwortliche Lehrperson */
+    /** Verantwortliche Lehrperson (die zuerst gewählte); weitere stehen in `module_teachers` */
     teacherId: text("teacher_id")
       .notNull()
       .references(() => users.id),
-    /** Optionale zweite Lehrperson mit denselben Rechten */
+    /** Veraltet (bis Migration 0015): weitere Lehrpersonen stehen jetzt in `module_teachers`. */
     coTeacherId: text("co_teacher_id").references(() => users.id),
     title: text("title").notNull(),
     /** Kategorie (Schlüssel aus `categories`), z. B. "NACHHILFE" */
@@ -158,6 +159,32 @@ export const modules = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("modules_year_idx").on(t.schoolYearId), index("modules_teacher_idx").on(t.teacherId)],
+);
+
+/** Weitere verantwortliche Lehrpersonen eines Moduls (dieselben Rechte wie `modules.teacher_id`). */
+export const moduleTeachers = sqliteTable(
+  "module_teachers",
+  {
+    moduleId: text("module_id")
+      .notNull()
+      .references(() => modules.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.moduleId, t.userId] }), index("module_teachers_user_idx").on(t.userId)],
+);
+
+/** Räume zur Auswahl beim Ort eines Moduls (pflegt die Administration unter /raeume). */
+export const rooms = sqliteTable(
+  "rooms",
+  {
+    id: id(),
+    /** "HTL" (HTL Dornbirn) oder "WIFI" */
+    place: text("place", { enum: ROOM_PLACES }).notNull(),
+    name: text("name").notNull(),
+  },
+  (t) => [uniqueIndex("rooms_place_name_idx").on(t.place, t.name)],
 );
 
 // 4. Termine ─────────────────────────────────────────────────────────────────
@@ -273,15 +300,19 @@ export const categories = sqliteTable("categories", {
 export const usersRelations = relations(users, ({ many }) => ({
   enrollments: many(enrollments),
   modules: many(modules, { relationName: "teacher" }),
-  coModules: many(modules, { relationName: "coTeacher" }),
+  coModules: many(moduleTeachers),
 }));
 export const schoolYearsRelations = relations(schoolYears, ({ many }) => ({ modules: many(modules) }));
 export const modulesRelations = relations(modules, ({ one, many }) => ({
   schoolYear: one(schoolYears, { fields: [modules.schoolYearId], references: [schoolYears.id] }),
   teacher: one(users, { fields: [modules.teacherId], references: [users.id], relationName: "teacher" }),
-  coTeacher: one(users, { fields: [modules.coTeacherId], references: [users.id], relationName: "coTeacher" }),
+  coTeachers: many(moduleTeachers),
   sessions: many(sessions),
   enrollments: many(enrollments),
+}));
+export const moduleTeachersRelations = relations(moduleTeachers, ({ one }) => ({
+  module: one(modules, { fields: [moduleTeachers.moduleId], references: [modules.id] }),
+  user: one(users, { fields: [moduleTeachers.userId], references: [users.id] }),
 }));
 export const sessionsRelations = relations(sessions, ({ one, many }) => ({
   module: one(modules, { fields: [sessions.moduleId], references: [modules.id] }),

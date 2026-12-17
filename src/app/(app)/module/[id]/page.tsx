@@ -108,7 +108,7 @@ export default async function ModulePage({
       </span>,
     ],
     ["Art", `${KIND_LABELS[mod.kind]} (${KIND_HINTS[mod.kind]})`],
-    ["Lehrperson", mod.coTeacher ? `${fullName(mod.teacher)} & ${fullName(mod.coTeacher)}` : fullName(mod.teacher)],
+    [mod.coTeachers.length ? "Lehrpersonen" : "Lehrperson", [mod.teacher, ...mod.coTeachers].map(fullName).join(", ")],
     ...(mod.partner ? ([["Externer Partner", mod.partner]] as [string, string][]) : []),
     ["Zeitraum", `${formatDate(mod.startDate)} – ${formatDate(mod.endDate)}`],
     ["Rhythmus", `${SCHEDULE[mod.schedule]} · ${sessions.length} Termine · ${formatHours(plannedMinutes)}`],
