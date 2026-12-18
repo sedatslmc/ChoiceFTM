@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronRight, DoorOpen, Download, Plus, Settings, Tags, U
 import type { SchoolYear } from "@/db/schema";
 import { classHeadList, countUsers, getYears, listModules, missingAttendanceByModule, sessionsOnDay, studentTotals, teachersWithoutFirstName } from "@/lib/data";
 import { parseClasses } from "@/lib/classes";
-import { isLive, LIGHT_RANGES, lightCount, semester2Start, semesterOf, type Light } from "@/lib/rules";
+import { isLive, LIGHT_RANGES, semester2Start, semesterOf, type Light } from "@/lib/rules";
 import { formatDate, formatDayShort, formatHours, formatTimeRange } from "@/lib/utils";
 import { getNow, schoolToday } from "@/lib/clock";
 import { LightBadge } from "@/components/app/badges";
@@ -160,8 +160,10 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
         />
       </div>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <Card className="h-fit">
+      {/* Breit: links „Zu erledigen“ und direkt darunter „Stunden je Klasse“, rechts Heute + Verwaltung
+          über beide Zeilen, damit unter einer kurzen To-do-Liste keine Lücke entsteht. Schmaler: untereinander. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card className="h-fit xl:col-start-1 xl:row-start-1">
           <CardHeader>
             <CardTitle>Zu erledigen</CardTitle>
             <CardDescription>Aufklappen für Details, jeder Eintrag führt direkt zur richtigen Seite.</CardDescription>
@@ -235,7 +237,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
           )}
         </Card>
 
-        <div className="space-y-6">
+        <div className="space-y-6 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:block xl:space-y-6">
           <Card>
             <CardHeader>
               <CardTitle>Heute</CardTitle>
@@ -314,135 +316,135 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
             </ul>
           </Card>
         </div>
-      </div>
 
-      <Card id="stunden" className="scroll-mt-24">
-        <CardHeader>
-          <CardTitle>Stunden je Klasse</CardTitle>
-          <CardDescription>
-            Ziel: {year.targetHours} h pro Schüler im Schuljahr. <strong className="font-medium text-foreground">Besucht</strong> sind die Stunden, die schon stattgefunden
-            haben, <strong className="font-medium text-foreground">gebucht</strong> alle Stunden der gewählten Module zusammen. Wähle eine Klasse, um ihre Schüler einzeln zu sehen.
-          </CardDescription>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
-            <LinkSelect
-              id="klasse"
-              label="Klasse"
-              value={href({ ampel: filter, klasse })}
-              options={[
-                { href: href({ ampel: filter }), label: "Alle Klassen (Übersicht)" },
-                ...classes.map(([cls, list]) => ({ href: href({ ampel: filter, klasse: cls }), label: `${cls} (${list.length} Schüler)` })),
-                { href: href({ ampel: filter, klasse: "alle" }), label: "Alle Schüler einzeln" },
-              ]}
-            />
-            <LinkSelect
-              id="anwesenheit"
-              label="Anwesenheit"
-              value={href({ ampel: filter, klasse })}
-              options={[
-                { href: href({ klasse }), label: `Alle Schüler (${totals.length})` },
-                ...lights.map(({ l, n }) => ({ href: href({ ampel: l, klasse }), label: `${LIGHT_RANGES[l]} anwesend (${n})` })),
-              ]}
-            />
-          </div>
-        </CardHeader>
-        {shown.length === 0 ? (
-          <CardContent className="text-sm text-muted-foreground">Keine Schüler in dieser Auswahl.</CardContent>
-        ) : !klasse ? (
-          <Table>
-            <THead>
-              <TR>
-                <TH>Klasse</TH>
-                <TH className="hidden lg:table-cell">Klassenvorstand</TH>
-                <TH>Schüler</TH>
-                <TH title="Durchschnitt der Stunden, die die Schüler schon besucht haben">Ø besucht</TH>
-                <TH className="hidden md:table-cell" title="Durchschnitt der Stunden aus allen gebuchten Modulen, auch künftige">Ø gebucht</TH>
-                <TH className="hidden md:table-cell" title={`Schüler, deren gebuchte Module zusammen unter ${year.targetHours} h liegen`}>Unter {year.targetHours} h gebucht</TH>
-                <TH className="hidden sm:table-cell" title="Wie viele Schüler der Klasse welche Anwesenheitsquote haben">Anwesenheit</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {classes.map(([cls, list]) => {
-                const avg = (key: "completedMinutes" | "plannedMinutes") => Math.round(list.reduce((sum, t) => sum + t[key], 0) / list.length);
-                const few = list.filter((t) => t.insufficient).length;
-                const none = list.filter((t) => t.modules === 0).length;
-                return (
-                  <TR key={cls}>
+        <Card id="stunden" className="min-w-0 scroll-mt-24 xl:col-start-1 xl:row-start-2">
+          <CardHeader>
+            <CardTitle>Stunden je Klasse</CardTitle>
+            <CardDescription>
+              Ziel: {year.targetHours} h pro Schüler im Schuljahr. <strong className="font-medium text-foreground">Besucht</strong> sind die Stunden, die schon stattgefunden
+              haben, <strong className="font-medium text-foreground">gebucht</strong> alle Stunden der gewählten Module zusammen. Wähle eine Klasse, um ihre Schüler einzeln zu sehen.
+            </CardDescription>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
+              <LinkSelect
+                id="klasse"
+                label="Klasse"
+                value={href({ ampel: filter, klasse })}
+                options={[
+                  { href: href({ ampel: filter }), label: "Alle Klassen (Übersicht)" },
+                  ...classes.map(([cls, list]) => ({ href: href({ ampel: filter, klasse: cls }), label: `${cls} (${list.length} Schüler)` })),
+                  { href: href({ ampel: filter, klasse: "alle" }), label: "Alle Schüler einzeln" },
+                ]}
+              />
+              <LinkSelect
+                id="anwesenheit"
+                label="Anwesenheit"
+                value={href({ ampel: filter, klasse })}
+                options={[
+                  { href: href({ klasse }), label: `Alle Schüler (${totals.length})` },
+                  ...lights.map(({ l, n }) => ({ href: href({ ampel: l, klasse }), label: `${LIGHT_RANGES[l]} anwesend (${n})` })),
+                ]}
+              />
+            </div>
+          </CardHeader>
+          {shown.length === 0 ? (
+            <CardContent className="text-sm text-muted-foreground">Keine Schüler in dieser Auswahl.</CardContent>
+          ) : !klasse ? (
+            <Table>
+              <THead>
+                <TR className="whitespace-nowrap">
+                  <TH>Klasse</TH>
+                  <TH className="hidden lg:table-cell">Klassenvorstand</TH>
+                  <TH>Schüler</TH>
+                  <TH title="Durchschnitt der Stunden, die die Schüler schon besucht haben">Ø besucht</TH>
+                  <TH className="hidden md:table-cell" title="Durchschnitt der Stunden aus allen gebuchten Modulen, auch künftige">Ø gebucht</TH>
+                  <TH className="hidden md:table-cell" title={`Schüler, deren gebuchte Module zusammen unter ${year.targetHours} h liegen`}>Unter {year.targetHours} h gebucht</TH>
+                  <TH className="hidden sm:table-cell" title="Wie viele Schüler der Klasse welche Anwesenheitsquote haben">Anwesenheit</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {classes.map(([cls, list]) => {
+                  const avg = (key: "completedMinutes" | "plannedMinutes") => Math.round(list.reduce((sum, t) => sum + t[key], 0) / list.length);
+                  const few = list.filter((t) => t.insufficient).length;
+                  const none = list.filter((t) => t.modules === 0).length;
+                  return (
+                    <TR key={cls}>
+                      <TD>
+                        <Link href={href({ ampel: filter, klasse: cls })} scroll={false} className="font-medium hover:text-primary">
+                          {cls}
+                        </Link>
+                      </TD>
+                      <TD className="hidden lg:table-cell">
+                        {heads.get(cls)?.teacherName ?? (
+                          <Link href={`/schuljahre/${year.id}#klassenvorstaende`} className="text-warning hover:underline">
+                            fehlt
+                          </Link>
+                        )}
+                      </TD>
+                      <TD className="tabular">{list.length}</TD>
+                      <TD className="tabular">{formatHours(avg("completedMinutes"))}</TD>
+                      <TD className="tabular hidden md:table-cell">{formatHours(avg("plannedMinutes"))}</TD>
+                      <TD className="tabular hidden whitespace-nowrap md:table-cell">
+                        {few > 0 ? <Badge tone="warning">{few} Schüler</Badge> : "–"}
+                        {none > 0 && (
+                          <Badge tone="danger" className="ml-1.5">
+                            {none} ohne Modul
+                          </Badge>
+                        )}
+                      </TD>
+                      <TD className="hidden sm:table-cell">
+                        <span className="flex flex-wrap gap-1.5">
+                          {(["green", "yellow", "red"] as Light[]).map((l) => {
+                            const n = list.filter((t) => t.light === l).length;
+                            return n > 0 ? <LightBadge key={l} light={l} quota={null} label={`${n} Schüler ${LIGHT_RANGES[l]}`} /> : null;
+                          })}
+                        </span>
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
+          ) : (
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Name</TH>
+                  <TH className="hidden sm:table-cell">Klasse</TH>
+                  <TH>Besucht</TH>
+                  <TH className="hidden md:table-cell">Gebucht</TH>
+                  <TH className="hidden md:table-cell">Module</TH>
+                  <TH>Anwesenheit</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {students.map((t) => (
+                  <TR key={t.id}>
                     <TD>
-                      <Link href={href({ ampel: filter, klasse: cls })} scroll={false} className="font-medium hover:text-primary">
-                        {cls}
+                      <Link href={`/benutzer/${t.id}`} className="font-medium hover:text-primary">
+                        {t.lastName}, {t.firstName}
                       </Link>
                     </TD>
-                    <TD className="hidden lg:table-cell">
-                      {heads.get(cls)?.teacherName ?? (
-                        <Link href={`/schuljahre/${year.id}#klassenvorstaende`} className="text-warning hover:underline">
-                          fehlt
-                        </Link>
-                      )}
-                    </TD>
-                    <TD className="tabular">{list.length}</TD>
-                    <TD className="tabular">{formatHours(avg("completedMinutes"))}</TD>
-                    <TD className="tabular hidden md:table-cell">{formatHours(avg("plannedMinutes"))}</TD>
+                    <TD className="hidden sm:table-cell">{t.className ?? "–"}</TD>
+                    <TD className="tabular">{formatHours(t.completedMinutes)}</TD>
                     <TD className="tabular hidden md:table-cell">
-                      {few > 0 ? <Badge tone="warning">{few} Schüler</Badge> : "–"}
-                      {none > 0 && (
-                        <Badge tone="danger" className="ml-1.5">
-                          {none} ohne Modul
+                      {formatHours(t.plannedMinutes)}
+                      {t.insufficient && (
+                        <Badge tone="warning" className="ml-1.5">
+                          zu wenig
                         </Badge>
                       )}
                     </TD>
-                    <TD className="hidden sm:table-cell">
-                      <span className="flex flex-wrap gap-1.5">
-                        {(["green", "yellow", "red"] as Light[]).map((l) => {
-                          const n = list.filter((t) => t.light === l).length;
-                          return n > 0 ? <LightBadge key={l} light={l} quota={null} label={lightCount(l, n)} /> : null;
-                        })}
-                      </span>
+                    <TD className="tabular hidden md:table-cell">{t.modules || <Badge tone="danger">keins</Badge>}</TD>
+                    <TD>
+                      <LightBadge light={t.light} quota={t.quota} />
                     </TD>
                   </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-        ) : (
-          <Table>
-            <THead>
-              <TR>
-                <TH>Name</TH>
-                <TH className="hidden sm:table-cell">Klasse</TH>
-                <TH>Besucht</TH>
-                <TH className="hidden md:table-cell">Gebucht</TH>
-                <TH className="hidden md:table-cell">Module</TH>
-                <TH>Anwesenheit</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {students.map((t) => (
-                <TR key={t.id}>
-                  <TD>
-                    <Link href={`/benutzer/${t.id}`} className="font-medium hover:text-primary">
-                      {t.lastName}, {t.firstName}
-                    </Link>
-                  </TD>
-                  <TD className="hidden sm:table-cell">{t.className ?? "–"}</TD>
-                  <TD className="tabular">{formatHours(t.completedMinutes)}</TD>
-                  <TD className="tabular hidden md:table-cell">
-                    {formatHours(t.plannedMinutes)}
-                    {t.insufficient && (
-                      <Badge tone="warning" className="ml-1.5">
-                        zu wenig
-                      </Badge>
-                    )}
-                  </TD>
-                  <TD className="tabular hidden md:table-cell">{t.modules || <Badge tone="danger">keins</Badge>}</TD>
-                  <TD>
-                    <LightBadge light={t.light} quota={t.quota} />
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        )}
-      </Card>
+                ))}
+              </TBody>
+            </Table>
+          )}
+        </Card>
+      </div>
     </>
   );
 }
