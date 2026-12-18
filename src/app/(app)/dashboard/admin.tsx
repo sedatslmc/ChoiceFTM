@@ -6,10 +6,10 @@ import { parseClasses } from "@/lib/classes";
 import { isLive, LIGHT_RANGES, lightCount, semester2Start, semesterOf, type Light } from "@/lib/rules";
 import { formatDate, formatDayShort, formatHours, formatTimeRange } from "@/lib/utils";
 import { getNow, schoolToday } from "@/lib/clock";
-import { LightBadge, LightDot } from "@/components/app/badges";
+import { LightBadge } from "@/components/app/badges";
 import { YearSelect } from "@/components/app/year-select";
+import { LinkSelect } from "@/components/app/link-select";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -319,39 +319,30 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
       <Card id="stunden" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Stunden je Klasse</CardTitle>
-          <div className="flex flex-wrap gap-1.5 pt-2">
-            <Link href={href({ klasse })} scroll={false} className={buttonVariants({ size: "sm", variant: filter ? "ghost" : "secondary" })}>
-              Alle ({totals.length})
-            </Link>
-            {lights.map(({ l, n }) => (
-              <Link
-                key={l}
-                href={href({ ampel: l, klasse })}
-                scroll={false}
-                title={lightCount(l, n)}
-                className={buttonVariants({ size: "sm", variant: filter === l ? "secondary" : "ghost" })}
-              >
-                <LightDot light={l} /> {LIGHT_RANGES[l]} anwesend ({n})
-              </Link>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            <Link href={href({ ampel: filter })} scroll={false} className={buttonVariants({ size: "sm", variant: klasse ? "ghost" : "secondary" })}>
-              Nach Klassen
-            </Link>
-            {classes.map(([cls, list]) => (
-              <Link
-                key={cls}
-                href={href({ ampel: filter, klasse: cls })}
-                scroll={false}
-                className={buttonVariants({ size: "sm", variant: klasse === cls ? "secondary" : "ghost" })}
-              >
-                {cls} ({list.length})
-              </Link>
-            ))}
-            <Link href={href({ ampel: filter, klasse: "alle" })} scroll={false} className={buttonVariants({ size: "sm", variant: klasse === "alle" ? "secondary" : "ghost" })}>
-              Alle einzeln
-            </Link>
+          <CardDescription>
+            Ziel: {year.targetHours} h pro Schüler im Schuljahr. <strong className="font-medium text-foreground">Besucht</strong> sind die Stunden, die schon stattgefunden
+            haben, <strong className="font-medium text-foreground">gebucht</strong> alle Stunden der gewählten Module zusammen. Wähle eine Klasse, um ihre Schüler einzeln zu sehen.
+          </CardDescription>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
+            <LinkSelect
+              id="klasse"
+              label="Klasse"
+              value={href({ ampel: filter, klasse })}
+              options={[
+                { href: href({ ampel: filter }), label: "Alle Klassen (Übersicht)" },
+                ...classes.map(([cls, list]) => ({ href: href({ ampel: filter, klasse: cls }), label: `${cls} (${list.length} Schüler)` })),
+                { href: href({ ampel: filter, klasse: "alle" }), label: "Alle Schüler einzeln" },
+              ]}
+            />
+            <LinkSelect
+              id="anwesenheit"
+              label="Anwesenheit"
+              value={href({ ampel: filter, klasse })}
+              options={[
+                { href: href({ klasse }), label: `Alle Schüler (${totals.length})` },
+                ...lights.map(({ l, n }) => ({ href: href({ ampel: l, klasse }), label: `${LIGHT_RANGES[l]} anwesend (${n})` })),
+              ]}
+            />
           </div>
         </CardHeader>
         {shown.length === 0 ? (
@@ -363,10 +354,10 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                 <TH>Klasse</TH>
                 <TH className="hidden lg:table-cell">Klassenvorstand</TH>
                 <TH>Schüler</TH>
-                <TH>Ø absolviert</TH>
-                <TH className="hidden md:table-cell">Ø gebucht</TH>
-                <TH className="hidden md:table-cell">Zu wenig gebucht</TH>
-                <TH className="hidden sm:table-cell" title="Wie viele Schüler der Klasse welche Anwesenheitsquote haben">Schüler nach Anwesenheit</TH>
+                <TH title="Durchschnitt der Stunden, die die Schüler schon besucht haben">Ø besucht</TH>
+                <TH className="hidden md:table-cell" title="Durchschnitt der Stunden aus allen gebuchten Modulen, auch künftige">Ø gebucht</TH>
+                <TH className="hidden md:table-cell" title={`Schüler, deren gebuchte Module zusammen unter ${year.targetHours} h liegen`}>Unter {year.targetHours} h gebucht</TH>
+                <TH className="hidden sm:table-cell" title="Wie viele Schüler der Klasse welche Anwesenheitsquote haben">Anwesenheit</TH>
               </TR>
             </THead>
             <TBody>
@@ -392,7 +383,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
                     <TD className="tabular">{formatHours(avg("completedMinutes"))}</TD>
                     <TD className="tabular hidden md:table-cell">{formatHours(avg("plannedMinutes"))}</TD>
                     <TD className="tabular hidden md:table-cell">
-                      {few > 0 ? <Badge tone="warning">{few}</Badge> : "–"}
+                      {few > 0 ? <Badge tone="warning">{few} Schüler</Badge> : "–"}
                       {none > 0 && (
                         <Badge tone="danger" className="ml-1.5">
                           {none} ohne Modul
@@ -418,7 +409,7 @@ export async function AdminDashboard({ year, lightFilter, classFilter }: { year:
               <TR>
                 <TH>Name</TH>
                 <TH className="hidden sm:table-cell">Klasse</TH>
-                <TH>Absolviert</TH>
+                <TH>Besucht</TH>
                 <TH className="hidden md:table-cell">Gebucht</TH>
                 <TH className="hidden md:table-cell">Module</TH>
                 <TH>Anwesenheit</TH>
