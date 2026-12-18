@@ -375,7 +375,7 @@ test.describe("Zertifikate & Kurzbestätigung", () => {
 test.describe("Klassen", () => {
   test("Administration sieht Stunden zuerst je Klasse", async ({ page }) => {
     await login(page, ADMIN);
-    await expect(page.getByRole("link", { name: "Nach Klassen" })).toBeVisible();
+    await expect(page.getByLabel("Klasse", { exact: true })).toHaveValue(/^\/dashboard\?#stunden$/);
     await page.getByRole("row", { name: /^3b/ }).getByRole("link", { name: "3b" }).click();
     await expect(page).toHaveURL(/klasse=3b/);
     await expect(page.getByRole("columnheader", { name: "Anwesenheit" })).toBeVisible();
