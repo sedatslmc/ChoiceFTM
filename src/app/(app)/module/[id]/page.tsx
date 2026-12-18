@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
 import { KIND_HINTS, KIND_LABELS } from "@/lib/module-kinds";
 import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
-import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
+import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks, studentModuleAttendance } from "@/lib/data";
 import { canEnroll, creditedMinutes, registrationStatus, semesterOf } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
@@ -31,7 +31,7 @@ import { AddSessionForm, StaffEnrollForm } from "./forms";
 import { ModuleWhen } from "@/components/app/module-when";
 import { rhythmOf } from "@/lib/rhythm";
 import { colorClasses, moduleIcon } from "@/lib/icons";
-import { attendanceVisibleWhere, getNow } from "@/lib/clock";
+import { getNow } from "@/lib/clock";
 
 export const metadata: Metadata = { title: "Modul" };
 
@@ -62,12 +62,7 @@ export default async function ModulePage({
   // Schüler: eigene Anwesenheit je Termin und mögliche Zeitüberschneidung
   const [myAttendance, clash, limited] = isStudent
     ? await Promise.all([
-        (await getDb())
-          .select({ sessionId: schema.attendances.sessionId, present: schema.attendances.present })
-          .from(schema.attendances)
-          .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendances.sessionId))
-          .where(and(eq(schema.sessions.moduleId, mod.id), eq(schema.attendances.studentId, user.id), await attendanceVisibleWhere()))
-          .then((rows) => new Map(rows.map((r) => [r.sessionId, r.present]))),
+        studentModuleAttendance(mod.id, user.id),
         myStats ? undefined : studentClashes(user.id, mod.schoolYearId).then((c) => c.get(mod.id)),
         myStats ? false : studentLimitBlocks(user.id, mod.schoolYear).then((b) => b.has(mod.id)),
       ])

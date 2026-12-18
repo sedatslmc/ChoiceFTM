@@ -207,7 +207,7 @@ export const sessions = sqliteTable(
     startsAt: integer("starts_at", { mode: "timestamp_ms" }).notNull(),
     durationMinutes: integer("duration_minutes").notNull(),
   },
-  (t) => [index("sessions_module_idx").on(t.moduleId, t.startsAt)],
+  (t) => [index("sessions_module_idx").on(t.moduleId, t.startsAt), index("sessions_starts_idx").on(t.startsAt)],
 );
 
 // 5. Anmeldungen ─────────────────────────────────────────────────────────────
