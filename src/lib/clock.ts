@@ -37,13 +37,17 @@ export const demoClockActive = cache(async (): Promise<boolean> => {
 /**
  * SQL-Bedingung für Anwesenheits-Zeilen mit dem Alias `alias`: Beim Vorspulen der
  * Demo-Uhr simulierte Anwesenheit zählt nur, solange die Demo-Uhr verstellt ist.
- * Alle anderen sehen ausschließlich echt erfasste Anwesenheit.
+ * Alle anderen sehen ausschließlich echt erfasste Anwesenheit. Ist die Demo-Uhr
+ * zurückgedreht (z. B. auf den Schuljahresanfang), zählt Anwesenheit von Terminen,
+ * die zur Demo-Zeit noch nicht begonnen haben, nicht mit.
  */
 export async function attendanceVisible(alias = "a"): Promise<SQL> {
-  return (await demoClockActive()) ? sql.raw("1 = 1") : sql.raw(`${alias}.simulated = 0`);
+  if (!(await demoClockActive())) return sql.raw(`${alias}.simulated = 0`);
+  return sql`${sql.raw(alias)}.session_id IN (SELECT id FROM sessions WHERE starts_at <= ${await getNow()})`;
 }
 
 /** Wie attendanceVisible(), für Abfragen mit dem Query-Builder (undefined = keine Einschränkung). */
 export async function attendanceVisibleWhere(): Promise<SQL | undefined> {
-  return (await demoClockActive()) ? undefined : eq(schema.attendances.simulated, false);
+  if (!(await demoClockActive())) return eq(schema.attendances.simulated, false);
+  return sql`${schema.attendances.sessionId} IN (SELECT id FROM sessions WHERE starts_at <= ${await getNow()})`;
 }
