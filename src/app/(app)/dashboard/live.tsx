@@ -1,33 +1,27 @@
 import Link from "next/link";
-import { and, eq } from "drizzle-orm";
 import { ArrowRight, Radio } from "lucide-react";
-import { getDb, schema } from "@/db";
-import { enrollmentStats, moduleParticipants, type LiveSession } from "@/lib/data";
+import { enrollmentStats, moduleParticipants, sessionAttendance, type LiveSession } from "@/lib/data";
 import { formatHours, formatTimeRange } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AttendanceForm } from "../module/[id]/termin/[terminId]/attendance-form";
-import { attendanceVisibleWhere, getNow } from "@/lib/clock";
+import { getNow } from "@/lib/clock";
 
 /**
  * Live-Ansicht für einen laufenden Termin: zuerst die Anwesenheit kontrollieren,
  * darunter der Überblick über die Teilnehmer.
  */
 export async function LivePanel({ session, yearId }: { session: LiveSession; yearId: string }) {
-  const [participants, records, stats] = await Promise.all([
+  const [participants, byStudent, stats] = await Promise.all([
     moduleParticipants(session.moduleId),
-    (await getDb())
-      .select()
-      .from(schema.attendances)
-      .where(and(eq(schema.attendances.sessionId, session.id), await attendanceVisibleWhere())),
+    sessionAttendance(session),
     enrollmentStats(yearId, { moduleId: session.moduleId }),
   ]);
-  const byStudent = new Map(records.map((r) => [r.studentId, r.present]));
   const statsBy = new Map(stats.map((s) => [s.studentId, s]));
   const started = (await getNow()) >= session.startsAt;
-  const present = records.filter((r) => r.present).length;
+  const present = [...byStudent.values()].filter(Boolean).length;
 
   return (
     <Card className="mb-6 overflow-hidden ring-1 ring-primary/40">
@@ -74,7 +68,7 @@ export async function LivePanel({ session, yearId }: { session: LiveSession; yea
               <div>
                 <dt className="text-xs text-muted-foreground">Heute anwesend</dt>
                 <dd className="tabular text-xl font-semibold">
-                  {records.length ? `${present} / ${records.length}` : "–"}
+                  {byStudent.size ? `${present} / ${byStudent.size}` : "–"}
                 </dd>
               </div>
             </dl>

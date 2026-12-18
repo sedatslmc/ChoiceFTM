@@ -7,7 +7,7 @@ import { enrollmentStats, getModule, headedClasses, listModules, studentTotals, 
 import { LIGHT_RANGES, targetMinutes } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { minutesToHours } from "@/lib/utils";
-import { attendanceVisible, getNow } from "@/lib/clock";
+import { attendanceVisible, getNow, simulatedAbsentSql, simulatedSessionSql } from "@/lib/clock";
 
 /**
  * CSV-Exporte (Excel-tauglich, Semikolon):
@@ -89,11 +89,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
       case "anwesenheit": {
         headers = ["Modul-Nr.", "Modul", "Datum", "Von", "Bis", "Dauer (min)", "Nachname", "Vorname", "Klasse", "Status"];
         const filter = mod ? sql`m.id = ${mod.id}` : sql`m.school_year_id = ${year.id}`;
+        const sim = await simulatedSessionSql();
         const data = await (await getDb()).all<{
           number: number; title: string; startsAt: number; duration: number; lastName: string; firstName: string; className: string | null; present: number | null;
         }>(sql`
           SELECT m.number, m.title, s.starts_at AS startsAt, s.duration_minutes AS duration,
-                 u.last_name AS lastName, u.first_name AS firstName, u.class_name AS className, a.present
+                 u.last_name AS lastName, u.first_name AS firstName, u.class_name AS className,
+                 CASE WHEN ${sim} THEN NOT ${simulatedAbsentSql("e.student_id", "e.module_id")} ELSE a.present END AS present
           FROM sessions s
           JOIN modules m ON m.id = s.module_id
           JOIN enrollments e ON e.module_id = m.id
