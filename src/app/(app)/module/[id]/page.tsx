@@ -11,7 +11,7 @@ import { categoryLabel } from "@/lib/categories";
 import { KIND_HINTS, KIND_LABELS } from "@/lib/module-kinds";
 import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
 import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks } from "@/lib/data";
-import { canEnroll, registrationStatus, semesterOf } from "@/lib/rules";
+import { canEnroll, creditedMinutes, registrationStatus, semesterOf } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
@@ -72,7 +72,7 @@ export default async function ModulePage({
         myStats ? false : studentLimitBlocks(user.id, mod.schoolYear).then((b) => b.has(mod.id)),
       ])
     : [new Map<string, boolean>(), undefined, false];
-  const plannedMinutes = sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
+  const plannedMinutes = sessions.reduce((sum, s) => sum + creditedMinutes(s.durationMinutes), 0);
   const now = await getNow();
   const today = utcToZoned(new Date(now)).day;
   const { angelegt } = await searchParams;

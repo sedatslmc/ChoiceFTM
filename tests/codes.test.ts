@@ -21,10 +21,10 @@ describe("E-Mail-Codes", () => {
 });
 
 describe("Stundenanzeige", () => {
-  it("zeigt immer ganze Stunden", () => {
+  it("zeigt immer ganze Unterrichtsstunden (je 50 Minuten)", () => {
     expect(formatHours(0)).toBe("0 h");
-    expect(formatHours(90)).toBe("2 h");
-    expect(formatHours(7070)).toBe("118 h");
-    expect(formatHours(25 * 60)).toBe("25 h");
+    expect(formatHours(100)).toBe("2 h");
+    expect(formatHours(5900)).toBe("118 h");
+    expect(formatHours(175 * 50)).toBe("175 h");
   });
 });

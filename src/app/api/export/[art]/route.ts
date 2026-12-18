@@ -4,7 +4,7 @@ import { canManageModule } from "@/lib/auth/permissions";
 import { AuthorizationError, getCurrentUser } from "@/lib/auth/session";
 import { csvResponse, toCsv, type CsvValue } from "@/lib/csv";
 import { enrollmentStats, getModule, headedClasses, listModules, studentTotals, yearFromParam } from "@/lib/data";
-import { LIGHT_RANGES } from "@/lib/rules";
+import { LIGHT_RANGES, targetMinutes } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { minutesToHours } from "@/lib/utils";
 import { attendanceVisible, getNow } from "@/lib/clock";
@@ -69,7 +69,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
         if (art === "nicht-zugeteilt") headers.push("Status");
         rows = list.map((t) => {
           const row: CsvValue[] = [t.lastName, t.firstName, t.className, t.email, t.modules, h(t.plannedMinutes), h(t.completedMinutes), h(t.openMinutes), pct(t.quota), LIGHT_RANGES[t.light]];
-          if (art === "nicht-zugeteilt") row.push(t.modules === 0 ? "keinem Modul zugeteilt" : `fehlen ${h(year.targetHours * 60 - t.plannedMinutes)} h`);
+          if (art === "nicht-zugeteilt") row.push(t.modules === 0 ? "keinem Modul zugeteilt" : `fehlen ${h(targetMinutes(year.targetHours) - t.plannedMinutes)} h`);
           return row;
         });
         break;

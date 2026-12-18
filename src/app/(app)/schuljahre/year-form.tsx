@@ -30,7 +30,7 @@ export function YearForm({
         <Field label="Name" htmlFor="name" error={e.name} hint="z. B. 2026/27">
           <Input id="name" name="name" defaultValue={val("name", year?.name ?? official?.name)} required />
         </Field>
-        <Field label="Stundenziel pro Schüler" htmlFor="targetHours" error={e.targetHours} hint="Standard: 175 Stunden">
+        <Field label="Stundenziel pro Schüler" htmlFor="targetHours" error={e.targetHours} hint="In Unterrichtsstunden zu 50 Minuten. Standard: 175 (5 pro Woche)">
           <Input id="targetHours" name="targetHours" type="number" min={1} defaultValue={val("targetHours", year?.targetHours ?? 175)} required />
         </Field>
         <Field label="Beginn" htmlFor="startDate" error={e.startDate}>

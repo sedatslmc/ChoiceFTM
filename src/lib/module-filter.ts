@@ -11,6 +11,7 @@
  */
 import { CATEGORIES, type Category } from "./categories";
 import { MODULE_KINDS, type ModuleKind } from "./module-kinds";
+import { LESSON_MINUTES } from "./rules";
 
 export const DURATIONS = {
   semester: "Ein Semester",
@@ -84,7 +85,7 @@ export function normalize(s: string): string {
 }
 
 function matchesDuration(m: FilterableModule, dauer: Duration, semesterOf: (day: string) => 1 | 2): boolean {
-  const hours = m.plannedMinutes / 60;
+  const hours = m.plannedMinutes / LESSON_MINUTES;
   switch (dauer) {
     case "semester":
       return semesterOf(m.startDate) === semesterOf(m.endDate);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   minutesBetween,
-  canEnroll, checkSeat, defaultRegistrationWindow, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
+  canEnroll, checkSeat, creditedMinutes, LESSON_MINUTES, targetMinutes, defaultRegistrationWindow, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
   planSessions, quota, registrationStatus, semester2Start, semesterOf, sessionsOverlap, trafficLight,
   isOneDay, maxParallel, withinParallelLimit,
 } from "@/lib/rules";
@@ -9,8 +9,17 @@ import { utcToZoned } from "@/lib/time";
 
 describe("Stunden und Quote", () => {
   it("offene Stunden = Ziel − absolviert, nie negativ", () => {
-    expect(openMinutes(175, 100 * 60)).toBe(75 * 60);
-    expect(openMinutes(175, 200 * 60)).toBe(0);
+    expect(openMinutes(175, 100 * 50)).toBe(75 * 50);
+    expect(openMinutes(175, 200 * 50)).toBe(0);
+  });
+  it("eine Stunde ist eine Unterrichtsstunde zu 50 Minuten, Pausen im Termin zählen nicht extra", () => {
+    expect(LESSON_MINUTES).toBe(50);
+    expect(targetMinutes(175)).toBe(8750);
+    expect(creditedMinutes(50)).toBe(50);
+    expect(creditedMinutes(110)).toBe(100); // 8.–9. Stunde mit 10 Minuten Pause
+    expect(creditedMinutes(205)).toBe(200); // 8.–11. Stunde
+    expect(creditedMinutes(20)).toBe(50); // mindestens eine Stunde
+    expect(creditedMinutes(0)).toBe(0);
   });
   it("Quote = besucht ÷ stattgefunden × 100, null ohne Termin", () => {
     expect(quota(90, 120)).toBe(75);
@@ -34,8 +43,8 @@ describe("Stunden und Quote", () => {
     expect(moduleFinished(null)).toBe(false);
   });
   it("zu wenig zugeteilt, wenn gebuchte Stunden unter dem Ziel liegen", () => {
-    expect(insufficientlyAssigned(174 * 60, 175)).toBe(true);
-    expect(insufficientlyAssigned(175 * 60, 175)).toBe(false);
+    expect(insufficientlyAssigned(174 * 50, 175)).toBe(true);
+    expect(insufficientlyAssigned(175 * 50, 175)).toBe(false);
   });
 });
 
