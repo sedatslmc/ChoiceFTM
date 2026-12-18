@@ -59,6 +59,7 @@ async function presenterData(viewing: SessionUser): Promise<PresenterData | null
       1,
     );
     if (next) jumps.push({ key: "live", label: "Nächster Termin live", hint: next.title, at: next.startsAt + 10 * 60000 });
+    jumps.push({ key: "start", label: "Schuljahresanfang", hint: year.name, at: zonedToUtc(year.startDate, "07:00").getTime() });
     jumps.push({ key: "sem1", label: "Ende 1. Semester", hint: year.name, at: zonedToUtc(addDays(semester2Start(year), -1), "18:00").getTime() });
     jumps.push({ key: "year", label: "Schuljahresende", hint: year.name, at: zonedToUtc(year.endDate, "18:00").getTime() });
   }

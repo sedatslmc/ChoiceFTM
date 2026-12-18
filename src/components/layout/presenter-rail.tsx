@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  Sunrise,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/db/schema";
@@ -34,7 +35,7 @@ export type PresenterData = {
   people: Person[];
   preferred: { TEACHER: string | null; STUDENT: string | null };
   clockOffset: number;
-  jumps: { key: "live" | "sem1" | "year"; label: string; hint: string; at: number }[];
+  jumps: { key: "live" | "start" | "sem1" | "year"; label: string; hint: string; at: number }[];
 };
 
 const RETRACT_MS = 650;
@@ -49,7 +50,7 @@ const VIEWS: { role: Role; label: string; icon: LucideIcon }[] = [
   { role: "STUDENT", label: "Schüler", icon: Backpack },
 ];
 
-const JUMP_ICONS: Record<PresenterData["jumps"][number]["key"], LucideIcon> = { live: Radio, sem1: Flag, year: Award };
+const JUMP_ICONS: Record<PresenterData["jumps"][number]["key"], LucideIcon> = { live: Radio, start: Sunrise, sem1: Flag, year: Award };
 
 const fmtDay = new Intl.DateTimeFormat("de-AT", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TZ });
 const fmtShort = new Intl.DateTimeFormat("de-AT", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: TZ });
