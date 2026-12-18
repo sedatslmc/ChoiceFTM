@@ -3,20 +3,21 @@ export const LOCALE = "de-DE";
 
 import { clsx, type ClassValue } from "clsx";
 import { TIME_ZONE } from "./time";
+import { LESSON_MINUTES } from "./rules";
 import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Minuten → Stunden mit max. 2 Nachkommastellen (z. B. 90 → 1,5). */
+/** Minuten → Unterrichtsstunden (je 50 Minuten, siehe LESSON_MINUTES) mit max. 2 Nachkommastellen (z. B. 75 → 1,5). */
 export function minutesToHours(minutes: number): number {
-  return Math.round((minutes / 60) * 100) / 100;
+  return Math.round((minutes / LESSON_MINUTES) * 100) / 100;
 }
 
-/** Stunden für die Anzeige: immer ganze Zahlen (z. B. 25 h). Exporte (CSV) bleiben genau. */
+/** Unterrichtsstunden für die Anzeige: immer ganze Zahlen (z. B. 25 h = 25 Schulstunden zu 50 Minuten). Exporte (CSV) bleiben genau. */
 export function formatHours(minutes: number): string {
-  return `${Math.round(minutes / 60).toLocaleString(LOCALE)} h`;
+  return `${Math.round(minutes / LESSON_MINUTES).toLocaleString(LOCALE)} h`;
 }
 
 export function formatDate(date: Date | string | number | null | undefined): string {

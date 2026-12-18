@@ -7,7 +7,7 @@ import { PeriodTrack, type TrackBlock } from "@/components/app/period-track";
 import { coveredPeriods, rhythmOf, WEEKDAY_LONG } from "@/lib/rhythm";
 import { colorClasses, moduleIcon } from "@/lib/icons";
 import { SchoolCareer } from "@/components/app/school-career";
-import { openMinutes, quota, semesterOf, trafficLight } from "@/lib/rules";
+import { openMinutes, quota, semesterOf, targetMinutes, trafficLight } from "@/lib/rules";
 import { formatHours, progressPercent } from "@/lib/utils";
 import { LightBadge } from "@/components/app/badges";
 import { Alert } from "@/components/ui/alert";
@@ -31,10 +31,10 @@ export async function StudentDashboard({ user, year }: { user: SessionUser; year
   const held = stats.reduce((s, r) => s + r.heldMinutes, 0);
   const planned = stats.reduce((s, r) => s + r.plannedMinutes, 0);
   const q = quota(completed, held);
-  const pct = progressPercent(completed, year.targetHours * 60);
+  const pct = progressPercent(completed, targetMinutes(year.targetHours));
   const now = await getNow();
   const semester = semesterOf(utcToZoned(new Date(now)).day, year);
-  const missing = year.targetHours * 60 - planned;
+  const missing = targetMinutes(year.targetHours) - planned;
 
   // Wann sind meine Module? Je Wochentag eine Leiste mit den Schulstunden (statt Stundenplan)
   const running = stats.filter((s) => !s.finished);

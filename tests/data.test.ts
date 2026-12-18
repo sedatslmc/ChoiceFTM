@@ -31,9 +31,9 @@ beforeAll(() => {
   user("c", "STUDENT");
   sqlite.prepare("INSERT INTO school_years (id, name, start_date, end_date, target_hours, active) VALUES ('y1', '2026/27', '2026-09-01', '2027-07-01', 3, 1)").run();
   sqlite.prepare("INSERT INTO modules (id, number, school_year_id, teacher_id, title, start_date, end_date) VALUES ('m1', 1, 'y1', 't', 'Fußball', '2026-09-01', '2026-12-01')").run();
-  // 4 Termine à 60 min: drei vergangen, einer in der Zukunft
+  // 4 Termine à 55 min (zählen je als 1 Unterrichtsstunde = 50 min): drei vergangen, einer in der Zukunft
   [-3, -2, -1, 5].forEach((d, i) =>
-    sqlite.prepare("INSERT INTO sessions (id, module_id, starts_at, duration_minutes) VALUES (?, 'm1', ?, 60)").run(`s${i}`, now + d * DAY),
+    sqlite.prepare("INSERT INTO sessions (id, module_id, starts_at, duration_minutes) VALUES (?, 'm1', ?, 55)").run(`s${i}`, now + d * DAY),
   );
   for (const s of ["a", "b"]) sqlite.prepare("INSERT INTO enrollments (id, student_id, module_id) VALUES (?, ?, 'm1')").run(`e${s}`, s);
   const att = (session: string, student: string, present: number) =>
@@ -48,8 +48,8 @@ describe("enrollmentStats", () => {
     const rows = await enrollmentStats("y1");
     const a = rows.find((r) => r.studentId === "a")!;
     const b = rows.find((r) => r.studentId === "b")!;
-    expect(a).toMatchObject({ plannedMinutes: 240, heldMinutes: 180, presentMinutes: 120, quota: 67, light: "yellow", finished: false });
-    expect(b).toMatchObject({ plannedMinutes: 240, heldMinutes: 120, presentMinutes: 120, quota: 100, light: "green" });
+    expect(a).toMatchObject({ plannedMinutes: 200, heldMinutes: 150, presentMinutes: 100, quota: 67, light: "yellow", finished: false });
+    expect(b).toMatchObject({ plannedMinutes: 200, heldMinutes: 100, presentMinutes: 100, quota: 100, light: "green" });
   });
   it("filtert nach Schüler", async () => {
     expect(await enrollmentStats("y1", { studentId: "b" })).toHaveLength(1);
@@ -60,7 +60,7 @@ describe("studentTotals", () => {
   it("liefert Stunden, offene Stunden und Zuteilungsstatus aller Schüler", async () => {
     const rows = await studentTotals(year);
     const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
-    expect(byId.a).toMatchObject({ completedMinutes: 120, openMinutes: 60, plannedMinutes: 240, insufficient: false, modules: 1 });
+    expect(byId.a).toMatchObject({ completedMinutes: 100, openMinutes: 50, plannedMinutes: 200, insufficient: false, modules: 1 });
     expect(byId.c).toMatchObject({ completedMinutes: 0, plannedMinutes: 0, modules: 0, insufficient: true, light: "neutral" });
   });
 });

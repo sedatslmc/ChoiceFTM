@@ -2,6 +2,7 @@ import { History } from "lucide-react";
 import type { CareerYear } from "@/lib/data";
 import { classLabel, gradeOf } from "@/lib/classes";
 import { formatDate, formatHours, progressPercent } from "@/lib/utils";
+import { targetMinutes } from "@/lib/rules";
 import { LightBadge } from "@/components/app/badges";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -51,7 +52,7 @@ export function SchoolCareer({
                 <span className="ml-auto text-sm tabular">
                   {formatHours(c.presentMinutes)} <span className="text-muted-foreground">von {c.year.targetHours} h</span>
                 </span>
-                <Progress value={progressPercent(c.presentMinutes, c.year.targetHours * 60)} className="basis-full" label={`Schuljahr ${c.year.name}`} />
+                <Progress value={progressPercent(c.presentMinutes, targetMinutes(c.year.targetHours))} className="basis-full" label={`Schuljahr ${c.year.name}`} />
               </summary>
               {c.modules.length === 0 ? (
                 <p className="mt-3 text-sm text-muted-foreground">Keine Module.</p>

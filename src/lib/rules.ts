@@ -59,9 +59,34 @@ export function trafficLight(q: number | null): Light {
   return "red";
 }
 
-/** Offene Minuten bis zum Stundenziel (Ziel in Stunden). */
+/**
+ * Eine „Stunde“ im Stundenziel ist eine Unterrichtsstunde (Schulstunde) mit 50 Minuten, keine 60-Minuten-Stunde:
+ * 1 Einheit Soziales + 4 Einheiten Fachspezifisch pro Woche ergeben in rund 35 Schulwochen die 175 Stunden.
+ */
+export const LESSON_MINUTES = 50;
+
+/** Stundenziel (in Unterrichtsstunden) → Minuten. */
+export function targetMinutes(targetHours: number): number {
+  return targetHours * LESSON_MINUTES;
+}
+
+/**
+ * Angerechnete Minuten eines Termins: auf ganze Unterrichtsstunden gerundet, mindestens eine. So zählt „8.–9. Stunde“
+ * (14:00–15:50, mit 10 Minuten Pause) genau 2 Stunden und nicht 2,2.
+ */
+export function creditedMinutes(durationMinutes: number): number {
+  if (durationMinutes <= 0) return 0;
+  return Math.max(1, Math.round(durationMinutes / LESSON_MINUTES)) * LESSON_MINUTES;
+}
+
+/** Dasselbe in SQL für eine Spalte mit der Termindauer in Minuten (z. B. "s.duration_minutes"). */
+export function creditedMinutesSql(column: string): string {
+  return `(CAST(max(1, round(${column} * 1.0 / ${LESSON_MINUTES})) AS INTEGER) * ${LESSON_MINUTES})`;
+}
+
+/** Offene Minuten bis zum Stundenziel (Ziel in Unterrichtsstunden). */
 export function openMinutes(targetHours: number, completedMinutes: number): number {
-  return Math.max(0, targetHours * 60 - completedMinutes);
+  return Math.max(0, targetMinutes(targetHours) - completedMinutes);
 }
 
 /** Ein Modul ist abgeschlossen, wenn sein letzter Termin begonnen hat. */
@@ -75,7 +100,7 @@ export function isSuccessful(q: number | null, finished: boolean): boolean {
 
 /** Schüler sind zu wenig zugeteilt, wenn ihre gebuchten Modulstunden das Ziel nicht erreichen. */
 export function insufficientlyAssigned(plannedMinutes: number, targetHours: number): boolean {
-  return plannedMinutes < targetHours * 60;
+  return plannedMinutes < targetMinutes(targetHours);
 }
 
 // Semester ──────────────────────────────────────────────────────────────────

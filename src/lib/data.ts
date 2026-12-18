@@ -6,7 +6,7 @@ import { getDb, schema } from "@/db";
 import type { SchoolYear } from "@/db/schema";
 import {
   insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight,
-  withinParallelLimit, type Light, type ModuleSpan,
+  withinParallelLimit, creditedMinutesSql, type Light, type ModuleSpan,
 } from "./rules";
 import { cohortOf, gradeOf, LAST_GRADE, parseClasses } from "./classes";
 import type { Category, CategoryOption } from "./categories";
@@ -15,6 +15,9 @@ import { compareRooms, type Room } from "./locations";
 import { addDays, utcToZoned, zonedToUtc } from "./time";
 import { fullName, NAME_PREFIX } from "./utils";
 import { attendanceVisible, getNow } from "./clock";
+
+/** Angerechnete Minuten eines Termins (ganze Unterrichtsstunden), siehe creditedMinutes in rules.ts. */
+const CREDITED = sql.raw(creditedMinutesSql("s.duration_minutes"));
 
 /**
  * Lesende Abfragen. Summen (Stunden, Quoten) rechnet die Datenbank in wenigen
@@ -136,7 +139,7 @@ export async function listModules(yearId: string, opts: { teacherId?: string } =
            ${nameSql("u")} || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
            (SELECT count(*) FROM sessions s WHERE s.module_id = m.id) AS sessionCount,
-           (SELECT coalesce(sum(s.duration_minutes), 0) FROM sessions s WHERE s.module_id = m.id) AS plannedMinutes,
+           (SELECT coalesce(sum(${CREDITED}), 0) FROM sessions s WHERE s.module_id = m.id) AS plannedMinutes,
            (SELECT min(s.starts_at) FROM sessions s WHERE s.module_id = m.id AND s.starts_at >= ${await getNow()}) AS nextSession
     FROM modules m JOIN users u ON u.id = m.teacher_id
     LEFT JOIN categories k ON k.key = m.category
@@ -219,9 +222,9 @@ export async function enrollmentStats(
     SELECT e.student_id AS studentId, e.module_id AS moduleId, m.school_year_id AS schoolYearId, m.number, m.title,
            m.icon, k.icon AS categoryIcon, k.color,
            ${nameSql("u")} AS teacherName, m.start_date AS startDate, m.end_date AS endDate,
-           coalesce(sum(s.duration_minutes), 0) AS plannedMinutes,
-           coalesce(sum(CASE WHEN a.student_id IS NOT NULL THEN s.duration_minutes END), 0) AS heldMinutes,
-           coalesce(sum(CASE WHEN a.present = 1 THEN s.duration_minutes END), 0) AS presentMinutes,
+           coalesce(sum(${CREDITED}), 0) AS plannedMinutes,
+           coalesce(sum(CASE WHEN a.student_id IS NOT NULL THEN ${CREDITED} END), 0) AS heldMinutes,
+           coalesce(sum(CASE WHEN a.present = 1 THEN ${CREDITED} END), 0) AS presentMinutes,
            max(s.starts_at) AS lastSessionStart
     FROM enrollments e
     JOIN modules m ON m.id = e.module_id
@@ -261,9 +264,9 @@ export async function studentTotals(year: SchoolYear): Promise<StudentTotals[]> 
     SELECT u.id, u.first_name AS firstName, u.last_name AS lastName, u.email,
            coalesce(ch.class_name, u.class_name) AS className,
            count(DISTINCT e.module_id) AS modules,
-           coalesce(sum(s.duration_minutes), 0) AS plannedMinutes,
-           coalesce(sum(CASE WHEN a.student_id IS NOT NULL THEN s.duration_minutes END), 0) AS heldMinutes,
-           coalesce(sum(CASE WHEN a.present = 1 THEN s.duration_minutes END), 0) AS completedMinutes
+           coalesce(sum(${CREDITED}), 0) AS plannedMinutes,
+           coalesce(sum(CASE WHEN a.student_id IS NOT NULL THEN ${CREDITED} END), 0) AS heldMinutes,
+           coalesce(sum(CASE WHEN a.present = 1 THEN ${CREDITED} END), 0) AS completedMinutes
     FROM users u
     LEFT JOIN class_history ch ON ch.student_id = u.id AND ch.school_year_id = ${year.id}
     LEFT JOIN enrollments e ON e.student_id = u.id
