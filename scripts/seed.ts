@@ -123,7 +123,8 @@ async function main() {
       schedule: m.biweekly ? "CUSTOM" : "WEEKLY", startDate: addDays(today, m.start), endDate: addDays(today, m.end), time: m.time, durationMinutes: m.dur, dates,
     });
     const members = m.memberIdx ? m.memberIdx.map((i) => students[i]!) : students.slice(index, index + m.members);
-    for (const s of members) out.push(insert("enrollments", { id: `${id}-${s}`, student_id: s, module_id: id, created_at: now }));
+    // Seit gestern angemeldet: schon verbindlich (kein „Wieder abmelden“ wie direkt nach der Anmeldung)
+    for (const s of members) out.push(insert("enrollments", { id: `${id}-${s}`, student_id: s, module_id: id, created_at: now - 86_400_000 }));
     // Der eigene Live-Termin der Fußball-AG (unten) ersetzt einen regulären, der gerade ebenfalls liefe;
     // sonst zeigt die Live-Ansicht mittwochs am Nachmittag zwei Termine gleichzeitig.
     const replaced = (start: Date) => m.key === "fussball" && Math.abs(start.getTime() - now) < 3 * 3600000;

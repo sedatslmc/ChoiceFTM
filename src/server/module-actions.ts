@@ -13,9 +13,9 @@ import { assertUser, AuthorizationError, isGuest, type SessionUser } from "@/lib
 import { PLACE_LABELS } from "@/lib/locations";
 import { GRADES, gradeAllowed, gradesLabel, serializeGrades } from "@/lib/classes";
 import { getActiveYear, moduleHasAttendance, studentClashes, studentLimitBlocks } from "@/lib/data";
-import { canEnroll, checkSeat, defaultRegistrationWindow, minutesBetween, parseDates, planSessions, semester2Start } from "@/lib/rules";
+import { canEnroll, checkSeat, defaultRegistrationWindow, minutesBetween, parseDates, planSessions, semester2Start, UNDO_ENROLL_MINUTES, undoEnrollDeadline } from "@/lib/rules";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/time";
-import { formatDate, formatDayShort, formatTimeRange } from "@/lib/utils";
+import { formatDate, formatDateTime, formatDayShort, formatTimeRange } from "@/lib/utils";
 import { sendMails } from "@/lib/mail";
 import { daySchema, formValues, intSchema, toFieldErrors, type ActionState } from "@/lib/validation/common";
 import { getNow, schoolToday } from "@/lib/clock";
@@ -368,7 +368,9 @@ export async function enrollAction(moduleId: string): Promise<EnrollResult> {
   const mod = await db.query.modules.findFirst({ where: eq(schema.modules.id, moduleId), with: { schoolYear: true } });
   if (!mod) return { ok: false, message: "Modul nicht gefunden." };
   const now = await getNow();
-  if (!canEnroll(mod, await schoolToday(), now)) return { ok: false, message: "Für dieses Modul ist die Anmeldung gerade nicht möglich." };
+  // Erster Termin: bis kurz davor ist nach dem Anmeldezeitraum noch eine Nachmeldung möglich
+  const [{ first }] = (await db.select({ first: sql<number | null>`min(${schema.sessions.startsAt})` }).from(schema.sessions).where(eq(schema.sessions.moduleId, mod.id))) as [{ first: number | null }];
+  if (!canEnroll({ ...mod, firstSession: first }, await schoolToday(), now)) return { ok: false, message: "Für dieses Modul ist die Anmeldung gerade nicht möglich." };
   if (!gradeAllowed(mod.grades, user.className))
     return { ok: false, message: `Dieses Modul gibt es nur für die ${gradesLabel(mod.grades)}.` };
   const clash = (await studentClashes(user.id, mod.schoolYearId)).get(mod.id);
@@ -391,7 +393,34 @@ export async function enrollAction(moduleId: string): Promise<EnrollResult> {
     return { ok: false, message: seat.ok ? "Du bist bereits angemeldet." : seat.reason };
   }
   revalidatePath("/", "layout");
-  return { ok: true, message: `Du bist für „${mod.title}“ verbindlich angemeldet.` };
+  return {
+    ok: true,
+    message:
+      mod.registrationEnd !== null && mod.registrationEnd - now > UNDO_ENROLL_MINUTES * 60_000
+        ? `Du bist für „${mod.title}“ angemeldet. Bis zum Anmeldeschluss (${formatDateTime(mod.registrationEnd)}) kannst du dich noch abmelden, danach ist es verbindlich.`
+        : `Du bist für „${mod.title}“ verbindlich angemeldet. Falls das ein Versehen war, kannst du dich noch ${UNDO_ENROLL_MINUTES} Minuten lang wieder abmelden.`,
+  };
+}
+
+/**
+ * Schüler meldet sich selbst wieder ab: bis zum Ende des Anmeldezeitraums, mindestens aber
+ * UNDO_ENROLL_MINUTES nach der Anmeldung (siehe undoEnrollDeadline). Danach ist die Anmeldung
+ * verbindlich und nur Lehrperson, Klassenvorstand oder Administration können austragen.
+ */
+export async function undoEnrollAction(moduleId: string): Promise<EnrollResult> {
+  const user = await assertUser("STUDENT");
+  const db = await getDb();
+  const [row] = await db
+    .select({ id: schema.enrollments.id, at: schema.enrollments.createdAt, registrationEnd: schema.modules.registrationEnd })
+    .from(schema.enrollments)
+    .innerJoin(schema.modules, eq(schema.modules.id, schema.enrollments.moduleId))
+    .where(and(eq(schema.enrollments.studentId, user.id), eq(schema.enrollments.moduleId, moduleId)));
+  if (!row) return { ok: true, message: "Du bist nicht (mehr) angemeldet." };
+  if (!undoEnrollDeadline(row.at, row.registrationEnd, await getNow()))
+    return { ok: false, message: "Der Anmeldeschluss ist vorbei, die Anmeldung ist jetzt verbindlich. Bei Fragen hilft dir die Lehrperson." };
+  await db.delete(schema.enrollments).where(eq(schema.enrollments.id, row.id));
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Du bist wieder abgemeldet." };
 }
 
 function limitMessage(limit: number): string {

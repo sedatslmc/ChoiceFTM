@@ -11,7 +11,7 @@ import { categoryLabel } from "@/lib/categories";
 import { KIND_HINTS, KIND_LABELS } from "@/lib/module-kinds";
 import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
 import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks, studentModuleAttendance } from "@/lib/data";
-import { canEnroll, creditedMinutes, registrationStatus, semesterOf } from "@/lib/rules";
+import { canEnroll, creditedMinutes, registrationStatus, semesterOf, undoEnrollDeadline } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { formatCurrency, formatDate, formatDateTime, formatDayShort, formatHours, formatTime, formatTimeRange, fullName } from "@/lib/utils";
@@ -27,6 +27,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "../enroll-button";
+import { UndoEnrollButton } from "../undo-enroll-button";
 import { AddSessionForm, StaffEnrollForm } from "./forms";
 import { ModuleWhen } from "@/components/app/module-when";
 import { rhythmOf } from "@/lib/rhythm";
@@ -57,6 +58,7 @@ export default async function ModulePage({
   const statsByStudent = new Map(stats.map((s) => [s.studentId, s]));
   const myStats = user.role === "STUDENT" ? statsByStudent.get(user.id) : undefined;
   const isStudent = user.role === "STUDENT";
+  const myEnrolledAt = isStudent ? participants.find((p) => p.id === user.id)?.enrolledAt : undefined;
   // Modul nur für bestimmte Klassenstufen: andere Schüler können sich nicht selbst anmelden
   const wrongGrade = isStudent && !gradeAllowed(mod.grades, user.className);
   // Schüler: eigene Anwesenheit je Termin und mögliche Zeitüberschneidung
@@ -70,6 +72,10 @@ export default async function ModulePage({
   const plannedMinutes = sessions.reduce((sum, s) => sum + creditedMinutes(s.durationMinutes), 0);
   const now = await getNow();
   const today = utcToZoned(new Date(now)).day;
+  // Anmeldezeitraum plus Nachmeldung bis kurz vor dem ersten Termin (siehe registrationStatus)
+  const reg = { endDate: mod.endDate, registrationStart: mod.registrationStart, registrationEnd: mod.registrationEnd, firstSession: sessions[0]?.startsAt ?? null };
+  // Eigene Anmeldung: bis Anmeldeschluss bzw. kurz danach noch selbst zurücknehmbar
+  const undo = myStats && myEnrolledAt ? undoEnrollDeadline(myEnrolledAt, mod.registrationEnd, now) : null;
   const { angelegt } = await searchParams;
 
   const otherStudents = manage
@@ -132,7 +138,7 @@ export default async function ModulePage({
             <Badge tone="outline">Modul {mod.number}</Badge>
             <Badge tone={mod.kind === "SOZIAL" ? "success" : "outline"}>{KIND_LABELS[mod.kind]}</Badge>
             <Badge tone="outline">{semesterOf(mod.startDate, mod.schoolYear)}. Semester</Badge>
-            <RegistrationBadge status={registrationStatus(mod, today, now)} />
+            <RegistrationBadge status={registrationStatus(reg, today, now)} />
             {gradesLabel(mod.grades) && <Badge tone="primary">nur {gradesLabel(mod.grades)}</Badge>}
           </span>
         }
@@ -148,8 +154,12 @@ export default async function ModulePage({
                 <Pencil /> Bearbeiten
               </Link>
             )}
-            {isStudent && myStats && <Badge tone="success">Verbindlich angemeldet</Badge>}
-            {isStudent && !myStats && !clash && !limited && !wrongGrade && canEnroll(mod, today, now) && (
+            {isStudent && myStats && (undo ? (
+              <UndoEnrollButton moduleId={mod.id} until={undo.until} windowEnd={undo.windowEnd} />
+            ) : (
+              <Badge tone="success">Verbindlich angemeldet</Badge>
+            ))}
+            {isStudent && !myStats && !clash && !limited && !wrongGrade && canEnroll(reg, today, now) && (
               <EnrollButton moduleId={mod.id} disabled={participants.length >= mod.maxParticipants} hint />
             )}
           </>
@@ -162,13 +172,13 @@ export default async function ModulePage({
           Dieses Modul gibt es nur für die {gradesLabel(mod.grades)}. Deshalb kannst du dich nicht anmelden.
         </Alert>
       )}
-      {clash && !wrongGrade && canEnroll(mod, today, now) && (
+      {clash && !wrongGrade && canEnroll(reg, today, now) && (
         <Alert tone="warning" className="mb-6">
           Die Termine überschneiden sich mit deinem Modul „{clash.otherTitle}“ (z. B. {formatDayShort(new Date(clash.startsAt))}). Deshalb
           kannst du dich nicht selbst anmelden. Bei Fragen hilft dir die Lehrperson.
         </Alert>
       )}
-      {limited && !clash && !wrongGrade && canEnroll(mod, today, now) && (
+      {limited && !clash && !wrongGrade && canEnroll(reg, today, now) && (
         <Alert tone="warning" className="mb-6">
           Du besuchst in diesem Zeitraum schon {mod.schoolYear.maxParallelModules} Module gleichzeitig. Mehr kannst du dir nicht selbst
           buchen, damit du dich nicht übernimmst. Eintägige Kurse gehen immer. Bei Fragen hilft dir die Lehrperson.
