@@ -8,8 +8,7 @@ import { categoryLabel } from "@/lib/categories";
 import { KIND_LABELS } from "@/lib/module-kinds";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { getCategories, getYears, listModules, moduleSessionDays, studentClashes, studentLimitBlocks, yearFromParam, type ModuleRow } from "@/lib/data";
-import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf } from "@/lib/rules";
-import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, undoEnrollDeadline, type RegistrationStatus } from "@/lib/rules";
+import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, undoEnrollDeadline } from "@/lib/rules";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { YearSelect } from "@/components/app/year-select";
 import { FlashToast } from "@/components/app/toast";
@@ -19,68 +18,11 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ModuleTable, type ModuleTableGroup, type ModuleTableRow } from "./module-table";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { EnrollButton } from "./enroll-button";
-import { UndoEnrollButton } from "./undo-enroll-button";
 import { ModuleFilters } from "./module-filters";
 import { getNow } from "@/lib/clock";
 import { utcToZoned } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Module" };
-
-function Seats({ m }: { m: ModuleRow }) {
-  const full = m.enrolled >= m.maxParticipants;
-  return (
-    <span className="tabular">
-      {m.enrolled} / {m.maxParticipants}
-      {full ? (
-        <Badge tone="danger" className="ml-2">
-          voll
-        </Badge>
-      ) : m.enrolled < m.minParticipants ? (
-        <Badge tone="warning" className="ml-2" title={`Das Modul braucht mindestens ${m.minParticipants} angemeldete Schüler`}>
-          mind. {m.minParticipants} Schüler
-        </Badge>
-      ) : null}
-    </span>
-  );
-}
-
-/** Anmelden-Knopf bzw. Grund, warum eine Anmeldung gerade nicht geht. */
-function StudentAction({
-  enrolled,
-  status,
-  m,
-  clash,
-  limited,
-  undo,
-}: {
-  enrolled: boolean;
-  status: RegistrationStatus;
-  m: ModuleRow;
-  clash?: string;
-  limited?: boolean;
-  /** Eigene Anmeldung noch selbst zurücknehmbar (siehe undoEnrollDeadline) */
-  undo?: { until: number; windowEnd: number | null } | null;
-}) {
-  if (enrolled) return undo ? <UndoEnrollButton moduleId={m.id} until={undo.until} windowEnd={undo.windowEnd} /> : null;
-  if (status !== "open" && status !== "late") return <Badge tone="outline">{REGISTRATION_LABELS[status]}</Badge>;
-  if (clash)
-    return (
-      <span className="flex flex-col items-start gap-1">
-        <Badge tone="warning">Zeitüberschneidung</Badge>
-        <span className="text-xs text-muted-foreground">mit „{clash}“</span>
-      </span>
-    );
-  if (limited)
-    return (
-      <span className="flex flex-col items-start gap-1">
-        <Badge tone="warning">Limit erreicht</Badge>
-        <span className="text-xs text-muted-foreground">zu viele Module gleichzeitig</span>
-      </span>
-    );
-  return <EnrollButton moduleId={m.id} disabled={m.enrolled >= m.maxParticipants} />;
-}
 
 export default async function ModulesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser();
@@ -146,8 +88,9 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
       info: [m.partner, m.teacherName, m.location, m.costCents ? formatCurrency(m.costCents) : ""].filter(Boolean).join(" · "),
       dates: `${formatDate(m.startDate)} – ${formatDate(m.endDate)}`, hours: formatHours(m.plannedMinutes), sessionCount: m.sessionCount,
       enrolled: m.enrolled, min: m.minParticipants, max: m.maxParticipants,
-      action: !isStudent || enrolledMine ? undefined
-        : status !== "open" ? { closed: REGISTRATION_LABELS[status] }
+      action: !isStudent ? undefined
+        : enrolledMine ? { undo: undoEnrollDeadline(mine.get(m.id)!, m.registrationEnd, now) }
+        : status !== "open" && status !== "late" ? { closed: REGISTRATION_LABELS[status] }
         : { clash: clashes.get(m.id)?.otherTitle, limited: limited.has(m.id) },
     };
   };
@@ -216,90 +159,6 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
         </Card>
       ) : (
         <ModuleTable groups={groups} isStudent={isStudent} />
-        <div className="space-y-6">
-          {groups.map(({ sem, list }) => (
-            <Card key={sem} data-sem={sem}>
-              <div className="flex items-center gap-2 px-5 pt-5 pb-3 sm:px-6">
-                <h2 className="text-base font-semibold">{sem}. Semester</h2>
-                {sem === current && <Badge tone="primary">aktuell</Badge>}
-              </div>
-              <Table>
-                <THead>
-                  <TR>
-                    <TH className="w-12">Nr.</TH>
-                    <TH>Modul</TH>
-                    <TH className="hidden md:table-cell">Zeitraum</TH>
-                    <TH className="hidden sm:table-cell">Umfang</TH>
-                    <TH>Plätze</TH>
-                    {isStudent && <TH className="hidden sm:table-cell" />}
-                  </TR>
-                </THead>
-                <TBody>
-                  {list.map((m) => {
-                    const enrolled = mine.has(m.id);
-                    const status = registrationStatus(m, today, now);
-                    return (
-                      <TR key={m.id} data-mid={m.id}>
-                        <TD className="tabular text-muted-foreground">{m.number}</TD>
-                        <TD>
-                          <div className="flex items-start gap-3">
-                            <ModuleIconTile m={m} size="md" className="mt-0.5" />
-                            <div className="min-w-0">
-                              <Link href={`/module/${m.id}`} className="font-medium hover:text-primary">
-                                {m.title}
-                              </Link>
-                              {enrolled && (
-                                <Badge tone="success" className="ml-2">
-                                  angemeldet
-                                </Badge>
-                              )}
-                              <Badge tone={categories.find((c) => c.key === m.category)?.highlight ? "primary" : "neutral"} className="ml-2 align-middle">
-                                {categoryLabel(categories, m.category)}
-                              </Badge>
-                              <Badge tone={m.kind === "SOZIAL" ? "success" : "outline"} className="ml-2 align-middle">
-                                {KIND_LABELS[m.kind]}
-                              </Badge>
-                              {gradesLabel(m.grades) && (
-                                <Badge tone="outline" className="ml-2 align-middle">
-                                  nur {gradesLabel(m.grades)}
-                                </Badge>
-                              )}
-                              <p className="text-xs text-muted-foreground">
-                                {m.partner ? `${m.partner} · ` : ""}
-                                {m.teacherName}
-                                {m.location ? ` · ${m.location}` : ""}
-                                {m.costCents ? ` · ${formatCurrency(m.costCents)}` : ""}
-                              </p>
-                              {isStudent && (
-                                <div className="mt-2 sm:hidden">
-                                  <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} undo={enrolled ? undoEnrollDeadline(mine.get(m.id)!, m.registrationEnd, now) : null} />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </TD>
-                        <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
-                          {formatDate(m.startDate)} – {formatDate(m.endDate)}
-                        </TD>
-                        <TD className="hidden whitespace-nowrap sm:table-cell">
-                          {formatHours(m.plannedMinutes)} <span className="text-xs text-muted-foreground">· {m.sessionCount} Termine</span>
-                        </TD>
-                        <TD className="whitespace-nowrap">
-                          <Seats m={m} />
-                        </TD>
-                        {isStudent && (
-                          <TD className="hidden sm:table-cell">
-                            <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} undo={enrolled ? undoEnrollDeadline(mine.get(m.id)!, m.registrationEnd, now) : null} />
-                          </TD>
-                        )}
-                      </TR>
-                    );
-                  })}
-                </TBody>
-              </Table>
-            </Card>
-          ))}
-        </div>
       )}
     </>
   );
