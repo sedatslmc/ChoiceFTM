@@ -96,6 +96,8 @@ export type ModuleRow = ModuleIconCols & {
   sessionCount: number;
   plannedMinutes: number;
   nextSession: number | null;
+  /** Beginn des ersten Termins (ms), für die Nachmeldung bis Modulbeginn */
+  firstSession: number | null;
   kind: ModuleKind;
 };
 
@@ -144,12 +146,12 @@ async function loadModules(yearId: string, opts: { teacherId?: string }): Promis
            ${nameSql("u")} AS primaryTeacherName,
            ${nameSql("u")} || coalesce(', ' || ${CO_NAMES}, '') AS teacherName,
            (SELECT count(*) FROM enrollments e WHERE e.module_id = m.id) AS enrolled,
-           coalesce(st.n, 0) AS sessionCount, coalesce(st.planned, 0) AS plannedMinutes,
+           coalesce(st.n, 0) AS sessionCount, coalesce(st.planned, 0) AS plannedMinutes, st.first AS firstSession,
            (SELECT min(s.starts_at) FROM sessions s WHERE s.module_id = m.id AND s.starts_at >= ${await getNow()}) AS nextSession
     FROM modules m JOIN users u ON u.id = m.teacher_id
     LEFT JOIN categories k ON k.key = m.category
     LEFT JOIN (
-      SELECT s.module_id, count(*) AS n, sum(${CREDITED}) AS planned FROM sessions s
+      SELECT s.module_id, count(*) AS n, sum(${CREDITED}) AS planned, min(s.starts_at) AS first FROM sessions s
       WHERE s.module_id IN (SELECT id FROM modules WHERE school_year_id = ${yearId}) GROUP BY s.module_id
     ) st ON st.module_id = m.id
     WHERE m.school_year_id = ${yearId} ${teacherFilter}

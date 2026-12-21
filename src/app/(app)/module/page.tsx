@@ -9,7 +9,7 @@ import { KIND_LABELS } from "@/lib/module-kinds";
 import { ModuleIconTile } from "@/components/app/icon-tile";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { getCategories, getYears, listModules, moduleSessionDays, studentClashes, studentLimitBlocks, yearFromParam, type ModuleRow } from "@/lib/data";
-import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, type RegistrationStatus } from "@/lib/rules";
+import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, undoEnrollDeadline, type RegistrationStatus } from "@/lib/rules";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { YearSelect } from "@/components/app/year-select";
 import { FlashToast } from "@/components/app/toast";
@@ -21,6 +21,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "./enroll-button";
+import { UndoEnrollButton } from "./undo-enroll-button";
 import { ModuleFilters } from "./module-filters";
 import { getNow } from "@/lib/clock";
 import { utcToZoned } from "@/lib/time";
@@ -52,15 +53,18 @@ function StudentAction({
   m,
   clash,
   limited,
+  undo,
 }: {
   enrolled: boolean;
   status: RegistrationStatus;
   m: ModuleRow;
   clash?: string;
   limited?: boolean;
+  /** Eigene Anmeldung noch selbst zurücknehmbar (siehe undoEnrollDeadline) */
+  undo?: { until: number; windowEnd: number | null } | null;
 }) {
-  if (enrolled) return null;
-  if (status !== "open") return <Badge tone="outline">{REGISTRATION_LABELS[status]}</Badge>;
+  if (enrolled) return undo ? <UndoEnrollButton moduleId={m.id} until={undo.until} windowEnd={undo.windowEnd} /> : null;
+  if (status !== "open" && status !== "late") return <Badge tone="outline">{REGISTRATION_LABELS[status]}</Badge>;
   if (clash)
     return (
       <span className="flex flex-col items-start gap-1">
@@ -97,13 +101,17 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
     );
 
   const modules = await listModules(year.id, user.role === "TEACHER" ? { teacherId: user.id } : {});
+  // Eigene Anmeldungen: Modul → Zeitpunkt der Anmeldung (für „Wieder abmelden“, siehe undoEnrollDeadline)
   const mine = isStudent
-    ? new Set(
-        (await (await getDb()).select({ id: schema.enrollments.moduleId }).from(schema.enrollments).where(eq(schema.enrollments.studentId, user.id))).map(
-          (e) => e.id,
-        ),
+    ? new Map(
+        (
+          await (await getDb())
+            .select({ id: schema.enrollments.moduleId, at: schema.enrollments.createdAt })
+            .from(schema.enrollments)
+            .where(eq(schema.enrollments.studentId, user.id))
+        ).map((e) => [e.id, +e.at]),
       )
-    : new Set<string>();
+    : new Map<string, number>();
   const [clashes, limited] = isStudent
     ? await Promise.all([studentClashes(user.id, year.id), studentLimitBlocks(user.id, year)])
     : [new Map(), new Set<string>()];
@@ -248,7 +256,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                               </p>
                               {isStudent && (
                                 <div className="mt-2 sm:hidden">
-                                  <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} />
+                                  <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} undo={enrolled ? undoEnrollDeadline(mine.get(m.id)!, m.registrationEnd, now) : null} />
                                 </div>
                               )}
                             </div>
@@ -265,7 +273,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
                         </TD>
                         {isStudent && (
                           <TD className="hidden sm:table-cell">
-                            <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} />
+                            <StudentAction enrolled={enrolled} status={status} m={m} clash={clashes.get(m.id)?.otherTitle} limited={limited.has(m.id)} undo={enrolled ? undoEnrollDeadline(mine.get(m.id)!, m.registrationEnd, now) : null} />
                           </TD>
                         )}
                       </TR>

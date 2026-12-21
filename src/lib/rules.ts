@@ -149,7 +149,10 @@ export function semesterOf(day: string, year: { startDate: string; endDate: stri
  * Anmeldung zu einem Modul:
  *  - Jedes Modul hat einen Anmeldezeitraum, üblicherweise 1–2 Wochen vor dem Beginn
  *    (Vorschlag: defaultRegistrationWindow). Ältere Module ohne Zeitraum: jederzeit, bis das Modul vorbei ist.
- *  - Die Anmeldung ist verbindlich für das Semester: Schüler können sich nicht selbst abmelden.
+ *  - Nach dem Anmeldezeitraum ist eine Nachmeldung in freie Plätze möglich, bis LATE_ENROLL_DAYS_BEFORE Tage
+ *    vor dem ersten Termin (niemand soll einen Termin verpassen). Danach ist die Anmeldung zu.
+ *  - Bis zum Ende des Anmeldezeitraums (mindestens UNDO_ENROLL_MINUTES nach der Anmeldung) können sich
+ *    Schüler selbst wieder abmelden, danach ist die Anmeldung verbindlich für das Semester (undoEnrollDeadline).
  * Lehrpersonen, Klassenvorstände und Administratoren dürfen immer ein- und austragen (prüft der Aufrufer).
  */
 export type RegistrationRule = {
@@ -157,25 +160,64 @@ export type RegistrationRule = {
   endDate: string;
   registrationStart: number | null;
   registrationEnd: number | null;
+  /** Beginn des ersten Termins (ms); bis dahin ist nach dem Zeitraum eine Nachmeldung möglich */
+  firstSession?: number | null;
 };
-export type RegistrationStatus = "open" | "upcoming" | "closed" | "ended";
+export type RegistrationStatus = "open" | "late" | "upcoming" | "closed" | "ended";
+
+/** Nachmeldung nach dem Anmeldezeitraum: bis so viele Tage vor dem ersten Termin. */
+export const LATE_ENROLL_DAYS_BEFORE = 3;
+
+/** Ende der Nachmeldung (ms) bzw. null, wenn das Modul keine Termine hat. */
+export function lateEnrollEnd(firstSession: number | null | undefined): number | null {
+  return firstSession == null ? null : firstSession - LATE_ENROLL_DAYS_BEFORE * 86_400_000;
+}
 
 export function registrationStatus(m: RegistrationRule, today: string, now = Date.now()): RegistrationStatus {
   if (m.endDate < today) return "ended";
   if (m.registrationStart !== null && now < m.registrationStart) return "upcoming";
-  if (m.registrationEnd !== null && now > m.registrationEnd) return "closed";
+  if (m.registrationEnd !== null && now > m.registrationEnd)
+    return (lateEnrollEnd(m.firstSession) ?? -Infinity) > now ? "late" : "closed";
   return "open";
 }
 
 export const REGISTRATION_LABELS: Record<RegistrationStatus, string> = {
   open: "Anmeldung offen",
+  late: "Nachmeldung möglich",
   upcoming: "Anmeldung beginnt bald",
   closed: "Anmeldung geschlossen",
   ended: "Beendet",
 };
 
 export function canEnroll(m: RegistrationRule, today: string, now = Date.now()): boolean {
-  return registrationStatus(m, today, now) === "open";
+  const status = registrationStatus(m, today, now);
+  return status === "open" || status === "late";
+}
+
+/**
+ * Mindestzeit, in der ein Schüler die eigene Anmeldung zurücknehmen kann (z. B. falsches Modul
+ * erwischt). Gemessen in echter Zeit ab dem Eintrag, nicht mit der Demo-Uhr, weil der
+ * Zeitstempel der Anmeldung immer echt ist.
+ */
+export const UNDO_ENROLL_MINUTES = 5;
+
+/**
+ * Bis wann ein Schüler sich selbst wieder abmelden kann:
+ *  - bis zum Ende des Anmeldezeitraums (registrationEnd, nach der Schul-Uhr `now`),
+ *  - mindestens aber UNDO_ENROLL_MINUTES nach der Anmeldung (echte Zeit `realNow`).
+ * Danach ist die Anmeldung verbindlich. Ergebnis in echter Zeit (ms) für den Countdown,
+ * `windowEnd` gesetzt, wenn der Anmeldezeitraum die Frist bestimmt; null = nicht mehr möglich.
+ */
+export function undoEnrollDeadline(
+  enrolledAt: number | Date,
+  registrationEnd: number | null,
+  now: number,
+  realNow = Date.now(),
+): { until: number; windowEnd: number | null } | null {
+  const short = +enrolledAt + UNDO_ENROLL_MINUTES * 60_000;
+  const window = registrationEnd !== null && now <= registrationEnd ? realNow + (registrationEnd - now) : 0;
+  if (Math.max(short, window) <= realNow) return null;
+  return window > short ? { until: window, windowEnd: registrationEnd } : { until: short, windowEnd: null };
 }
 
 /** Vorgeschlagene Anmeldewochen vor dem Beginn eines Moduls. */

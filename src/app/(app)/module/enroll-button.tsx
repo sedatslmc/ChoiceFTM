@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/app/toast";
 
 /**
- * Verbindliche Anmeldung eines Schülers mit Rückmeldung. Abmelden können nur Lehrperson,
- * Klassenvorstand oder Administration.
+ * Anmeldung eines Schülers mit Rückmeldung. Bis zum Anmeldeschluss (bzw. kurz nach einer Nachmeldung)
+ * kann er sich selbst wieder abmelden, danach nur noch Lehrperson, Klassenvorstand oder Administration.
  */
 export function EnrollButton({ moduleId, disabled, hint }: { moduleId: string; disabled?: boolean; hint?: boolean }) {
   const [pending, start] = useTransition();
@@ -37,7 +37,7 @@ export function EnrollButton({ moduleId, disabled, hint }: { moduleId: string; d
         {pending && <Loader2 className="animate-spin" />}
         Anmelden
       </Button>
-      {hint && !msg && <span className="text-xs text-muted-foreground">Verbindlich für das ganze Semester</span>}
+      {hint && !msg && <span className="text-xs text-muted-foreground">Ab Anmeldeschluss verbindlich für das ganze Semester</span>}
       {msg && (
         <span role="status" className={msg.ok ? "text-xs text-success" : "text-xs text-danger"}>
           {msg.message}
