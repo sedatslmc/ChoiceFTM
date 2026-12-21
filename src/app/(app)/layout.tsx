@@ -1,5 +1,6 @@
 import { asc, inArray, and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { memo } from "@/lib/memo";
 import { getPresenter, getRealUser, isGuest, requireUser, type SessionUser } from "@/lib/auth/session";
 import { getActiveYear, headedClasses, liveSessions, upcomingSessions } from "@/lib/data";
 import { semester2Start } from "@/lib/rules";
@@ -36,18 +37,21 @@ async function presenterData(viewing: SessionUser): Promise<PresenterData | null
   const presenter = await getPresenter();
   if (!presenter) return null;
   const [people, year] = await Promise.all([
-    (await getDb())
-      .select({
-        id: schema.users.id,
-        firstName: schema.users.firstName,
-        lastName: schema.users.lastName,
-        email: schema.users.email,
-        role: schema.users.role,
-        className: schema.users.className,
-      })
-      .from(schema.users)
-      .where(and(eq(schema.users.active, true), inArray(schema.users.role, ["TEACHER", "STUDENT"])))
-      .orderBy(asc(schema.users.lastName), asc(schema.users.firstName)),
+    // Liste für „Ansicht wechseln“: auf jeder Seite gebraucht, ändert sich selten.
+    memo("presenterPeople", [], async () =>
+      (await getDb())
+        .select({
+          id: schema.users.id,
+          firstName: schema.users.firstName,
+          lastName: schema.users.lastName,
+          email: schema.users.email,
+          role: schema.users.role,
+          className: schema.users.className,
+        })
+        .from(schema.users)
+        .where(and(eq(schema.users.active, true), inArray(schema.users.role, ["TEACHER", "STUDENT"])))
+        .orderBy(asc(schema.users.lastName), asc(schema.users.firstName)),
+    ),
     getActiveYear(),
   ]);
 
