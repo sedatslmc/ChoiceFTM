@@ -38,7 +38,7 @@ export function LightBadge({ light, quota, label, short }: { light: Light; quota
   );
 }
 
-const REG_TONE = { open: "success", upcoming: "warning", closed: "outline", ended: "neutral" } as const;
+const REG_TONE = { open: "success", late: "warning", upcoming: "warning", closed: "outline", ended: "neutral" } as const;
 
 export function RegistrationBadge({ status }: { status: RegistrationStatus }) {
   return (

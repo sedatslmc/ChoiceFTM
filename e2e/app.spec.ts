@@ -256,11 +256,18 @@ test.describe("Schüler", () => {
     await page.goto("/module");
     const row = page.getByRole("row", { name: /Robotik/ });
     await row.getByRole("button", { name: "Anmelden" }).click();
-    await expect(page.getByText(/verbindlich angemeldet/).first()).toBeVisible();
-    // Verbindlich: auf der Modulseite gibt es kein Abmelden
+    await expect(page.getByText(/noch 5 Minuten lang wieder abmelden/).first()).toBeVisible();
+    // Versehen: direkt danach kann sich der Schüler noch selbst abmelden …
+    await row.getByRole("button", { name: "Wieder abmelden" }).first().click();
+    await expect(page.getByText("Du bist wieder abgemeldet.")).toBeVisible();
+    await row.getByRole("button", { name: "Anmelden", exact: true }).first().click();
+    await expect(row.getByRole("button", { name: "Wieder abmelden" }).first()).toBeVisible();
+    // … auch auf der Modulseite, solange die 5 Minuten laufen
     await page.getByRole("link", { name: "Robotik und Programmieren" }).click();
-    await expect(page.getByText("Verbindlich angemeldet")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /Robotik und Programmieren/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Robotik/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Wieder abmelden" })).toBeVisible();
+    await expect(page.getByText(/Versehentlich angemeldet\? Noch \d:\d\d Min\. möglich/)).toBeVisible();
     // Austragen kann nur der Klassenvorstand (bzw. Lehrperson); danach ist Sam wieder ohne Robotik
     const kv = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await login(kv, TEACHER);

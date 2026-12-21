@@ -582,17 +582,20 @@ test.describe.serial("Simulation Schuljahr", () => {
       if ((res.status() === 200) !== g.q >= 80) issue(`${g.email}: Zertifikat bei Quote ${Math.round(g.q)} % → ${res.status()}`);
       await ctx.close();
     }
-    // Die Anmeldung ist verbindlich: auch vor dem ersten Termin kein Abmelden
+    // Die Anmeldung ist verbindlich: auch vor dem ersten Termin kein Abmelden,
+    // außer in den ersten Minuten direkt nach der Anmeldung (UNDO_ENROLL_MINUTES)
     const s = students[3]!;
     const enrolledFuture = d.prepare(
-      `SELECT m.id, m.title FROM enrollments e JOIN users u ON u.id = e.student_id JOIN modules m ON m.id = e.module_id
+      `SELECT m.id, m.title, e.created_at AS at FROM enrollments e JOIN users u ON u.id = e.student_id JOIN modules m ON m.id = e.module_id
        WHERE u.email = ? AND m.start_date > ? LIMIT 1`,
-    ).get(s.email, TODAY) as { id: string; title: string } | undefined;
+    ).get(s.email, TODAY) as { id: string; title: string; at: number } | undefined;
     if (enrolledFuture) {
       const { ctx, page } = await newSession(browser, s.email);
       await visit(page, `/module/${enrolledFuture.id}`, s.email);
-      await expect(page.getByText("Verbindlich angemeldet")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
+      if (Date.now() - enrolledFuture.at > 6 * 60_000) {
+        await expect(page.getByText("Verbindlich angemeldet")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
+      } else await expect(page.getByRole("button", { name: "Wieder abmelden" })).toBeVisible();
       await ctx.close();
     }
     // Schüler mit Anwesenheit kann sich nicht selbst abmelden

@@ -3,7 +3,7 @@ import {
   minutesBetween,
   canEnroll, checkSeat, creditedMinutes, LESSON_MINUTES, targetMinutes, defaultRegistrationWindow, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
   planSessions, quota, registrationStatus, semester2Start, semesterOf, sessionsOverlap, trafficLight,
-  isOneDay, maxParallel, withinParallelLimit,
+  isOneDay, maxParallel, withinParallelLimit, UNDO_ENROLL_MINUTES, undoEnrollDeadline, LATE_ENROLL_DAYS_BEFORE,
 } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 
@@ -62,6 +62,16 @@ describe("Anmeldung", () => {
     expect(registrationStatus(window, "2026-10-01", 2500)).toBe("closed");
     expect(canEnroll(window, "2026-10-01", 1500)).toBe(true);
     expect(canEnroll(window, "2026-10-01", 2500)).toBe(false);
+  });
+  it("erlaubt nach dem Zeitraum eine Nachmeldung bis 3 Tage vor dem ersten Termin", () => {
+    const day = 86_400_000;
+    const late = { ...window, firstSession: 10 * day };
+    expect(LATE_ENROLL_DAYS_BEFORE).toBe(3);
+    expect(registrationStatus(late, "2026-10-01", 2500)).toBe("late");
+    expect(canEnroll(late, "2026-10-01", 7 * day - 1)).toBe(true);
+    expect(registrationStatus(late, "2026-10-01", 7 * day)).toBe("closed");
+    expect(canEnroll(late, "2026-10-01", 8 * day)).toBe(false);
+    expect(registrationStatus({ ...window, firstSession: null }, "2026-10-01", 2500)).toBe("closed");
   });
   it("schlägt 2 Wochen vor dem Beginn bis zum Vortag als Anmeldezeitraum vor", () => {
     expect(defaultRegistrationWindow("2027-02-12")).toEqual({ from: "2027-01-29", until: "2027-02-11" });
@@ -188,5 +198,25 @@ describe("Module je Semester", () => {
     expect(runsInSemester({ startDate: "2026-10-01", endDate: "2027-04-01" }, 2, year)).toBe(true);
     expect(runsInSemester({ startDate: "2026-10-01", endDate: "2027-01-30" }, 2, year)).toBe(false);
     expect(runsInSemester({ startDate: "2027-02-19", endDate: "2027-06-01" }, 1, year)).toBe(false);
+  });
+});
+
+describe("undoEnrollDeadline", () => {
+  const min = 60_000;
+  it("bis zum Ende des Anmeldezeitraums abmelden", () => {
+    // Anmeldung vor einem Tag, Zeitraum endet in 2 Stunden
+    expect(undoEnrollDeadline(0, 26 * 60 * min, 24 * 60 * min, 24 * 60 * min)).toEqual({ until: 26 * 60 * min, windowEnd: 26 * 60 * min });
+  });
+  it("nach dem Zeitraum nur noch kurz nach der Anmeldung", () => {
+    expect(UNDO_ENROLL_MINUTES).toBe(5);
+    expect(undoEnrollDeadline(1000 * min, 500 * min, 1001 * min, 1001 * min)).toEqual({ until: 1005 * min, windowEnd: null });
+    expect(undoEnrollDeadline(1000 * min, 500 * min, 1006 * min, 1006 * min)).toBeNull();
+    // Ohne Anmeldezeitraum ebenso
+    expect(undoEnrollDeadline(1000 * min, null, 1006 * min, 1006 * min)).toBeNull();
+  });
+  it("Demo-Uhr verschiebt nur den Anmeldezeitraum, nicht die 5 Minuten", () => {
+    // Schul-Uhr 1 Tag voraus: Zeitraum endet in 1 Stunde Schulzeit → 1 Stunde echte Zeit
+    const day = 24 * 60 * min;
+    expect(undoEnrollDeadline(0, day + 60 * min, day, 0)).toEqual({ until: 60 * min, windowEnd: day + 60 * min });
   });
 });
