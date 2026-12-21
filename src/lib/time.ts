@@ -4,21 +4,49 @@
  */
 export const TIME_ZONE = "Europe/Berlin";
 
+/**
+ * Zeitzonen mit den Sommerzeit-Regeln der EU (MEZ/MESZ). Für sie wird der Versatz direkt
+ * gerechnet: Ein Intl.DateTimeFormat pro Aufruf kostet rund 50 µs Rechenzeit, und eine Seite
+ * rechnet Tausende Termine um; Cloudflare Workers erlauben im Gratis-Tarif nur 10 ms pro Anfrage.
+ */
+const EU_ZONES = new Set(["Europe/Berlin", "Europe/Vienna"]);
+
+/** Letzter Sonntag eines Monats (0 = Jänner) um 01:00 UTC, Beginn bzw. Ende der Sommerzeit in der EU. */
+function lastSundayOneUtc(year: number, month: number): number {
+  const lastDay = Date.UTC(year, month + 1, 0);
+  return lastDay - new Date(lastDay).getUTCDay() * 86400000 + 3600000;
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function offsetFormatter(timeZone: string): Intl.DateTimeFormat {
+  let f = formatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    formatters.set(timeZone, f);
+  }
+  return f;
+}
+
 /** Versatz der Zeitzone zu UTC in Minuten zum angegebenen Zeitpunkt. */
-function offsetMinutes(date: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(date);
+export function offsetMinutes(date: Date, timeZone: string): number {
+  const ms = date.getTime();
+  if (EU_ZONES.has(timeZone)) {
+    const year = date.getUTCFullYear();
+    return ms >= lastSundayOneUtc(year, 2) && ms < lastSundayOneUtc(year, 9) ? 120 : 60;
+  }
+  const parts = offsetFormatter(timeZone).formatToParts(date);
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
   const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
-  return Math.round((asUtc - date.getTime()) / 60000);
+  return Math.round((asUtc - ms) / 60000);
 }
 
 /** Ortszeit (YYYY-MM-DD, HH:MM) → UTC-Zeitpunkt. */
@@ -34,17 +62,10 @@ export function zonedToUtc(day: string, time: string, timeZone = TIME_ZONE): Dat
 
 /** UTC-Zeitpunkt → Ortsdatum (YYYY-MM-DD) und -uhrzeit (HH:MM). */
 export function utcToZoned(date: Date, timeZone = TIME_ZONE): { day: string; time: string } {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(date);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return { day: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
+  const at = new Date(date); // auch Zeitstempel als Zahl
+  const local = new Date(at.getTime() + offsetMinutes(at, timeZone) * 60000);
+  const iso = local.toISOString(); // Ortszeit, als wäre sie UTC: YYYY-MM-DDTHH:MM:…
+  return { day: iso.slice(0, 10), time: iso.slice(11, 16) };
 }
 
 /** Kalendertag (YYYY-MM-DD) um n Tage verschieben. */

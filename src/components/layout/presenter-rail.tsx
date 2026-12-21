@@ -23,7 +23,7 @@ import {
 import type { Role } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { utcToZoned, zonedToUtc } from "@/lib/time";
-import { setClockAction, setPresenterAction, viewAsAction } from "@/server/presenter-actions";
+import { presenterPeopleAction, setClockAction, setPresenterAction, viewAsAction } from "@/server/presenter-actions";
 import { Avatar } from "@/components/ui/avatar";
 import { GuestQrOverlay } from "./guest-qr";
 
@@ -32,7 +32,6 @@ type Person = { id: string; firstName: string; lastName: string; role: Role; cla
 export type PresenterData = {
   adminName: string;
   viewing: { id: string; role: Role; name: string; className: string | null };
-  people: Person[];
   preferred: { TEACHER: string | null; STUDENT: string | null };
   clockOffset: number;
   jumps: { key: "live" | "start" | "sem1" | "year"; label: string; hint: string; at: number }[];
@@ -80,6 +79,7 @@ export function PresenterRail({ data }: { data: PresenterData }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [people, setPeople] = useState<Person[] | null>(null);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -187,14 +187,22 @@ export function PresenterRail({ data }: { data: PresenterData }) {
 
   const setClock = (target: number | null, key: string) => run(key, () => setClockAction(target));
 
+  // Personenliste erst laden, wenn die Auswahl aufgeklappt wird.
+  useEffect(() => {
+    if (!picker || people) return;
+    presenterPeopleAction()
+      .then(setPeople)
+      .catch(() => setError("Personen konnten nicht geladen werden."));
+  }, [picker, people]);
+
   const candidates = useMemo(() => {
-    if (data.viewing.role === "ADMIN") return [];
+    if (data.viewing.role === "ADMIN" || !people) return [];
     const q = query.trim().toLowerCase();
-    return data.people
+    return people
       .filter((p) => p.role === data.viewing.role)
       .filter((p) => !q || `${p.firstName} ${p.lastName} ${p.className ?? ""}`.toLowerCase().includes(q))
       .slice(0, 40);
-  }, [data.people, data.viewing.role, query]);
+  }, [people, data.viewing.role, query]);
 
   const base = now ?? Date.now() + offset;
   const [firstName, ...rest] = data.viewing.name.split(" ");
@@ -349,7 +357,9 @@ export function PresenterRail({ data }: { data: PresenterData }) {
                         </button>
                       </li>
                     ))}
-                    {!candidates.length && <li className="px-2 py-2 text-[0.75rem] text-muted-foreground">Niemand gefunden.</li>}
+                    {!candidates.length && (
+                      <li className="px-2 py-2 text-[0.75rem] text-muted-foreground">{people ? "Niemand gefunden." : "Lädt …"}</li>
+                    )}
                   </ul>
                 </div>
               )}
