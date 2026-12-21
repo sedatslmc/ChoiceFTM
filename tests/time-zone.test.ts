@@ -2,10 +2,16 @@ import { describe, expect, it } from "vitest";
 import { utcToZoned, zonedToUtc } from "@/lib/time";
 
 /** Referenz: Umrechnung mit Intl (so wie früher in time.ts). */
+const reference = new Map<string, Intl.DateTimeFormat>();
 function viaIntl(ms: number, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-  }).formatToParts(new Date(ms));
+  let f = reference.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-CA", {
+      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    });
+    reference.set(timeZone, f);
+  }
+  const parts = f.formatToParts(new Date(ms));
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return { day: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
 }
