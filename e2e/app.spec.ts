@@ -375,10 +375,14 @@ test.describe("Zertifikate & Kurzbestätigung", () => {
 test.describe("Klassen", () => {
   test("Administration sieht Stunden zuerst je Klasse", async ({ page }) => {
     await login(page, ADMIN);
-    await expect(page.getByRole("link", { name: "Nach Klassen" })).toBeVisible();
+    await expect(page.getByLabel("Klasse", { exact: true })).toBeVisible();
     await page.getByRole("row", { name: /^3b/ }).getByRole("link", { name: "3b" }).click();
     await expect(page).toHaveURL(/klasse=3b/);
     await expect(page.getByRole("columnheader", { name: "Anwesenheit" })).toBeVisible();
+    // Klasse über das Dropdown wechseln
+    const option = await page.locator("#klasse option", { hasText: /^3a / }).getAttribute("value");
+    await page.getByLabel("Klasse", { exact: true }).selectOption(option!);
+    await expect(page).toHaveURL(/klasse=3a/);
   });
 
   test("Lehrperson trägt eine ganze Klasse ein", async ({ page }) => {
