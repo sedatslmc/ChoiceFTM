@@ -6,19 +6,19 @@ import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
 import { KIND_LABELS } from "@/lib/module-kinds";
-import { ModuleIconTile } from "@/components/app/icon-tile";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
 import { getCategories, getYears, listModules, moduleSessionDays, studentClashes, studentLimitBlocks, yearFromParam, type ModuleRow } from "@/lib/data";
+import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf } from "@/lib/rules";
 import { REGISTRATION_LABELS, registrationStatus, semester2Start, semesterOf, undoEnrollDeadline, type RegistrationStatus } from "@/lib/rules";
 import { formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { YearSelect } from "@/components/app/year-select";
 import { FlashToast } from "@/components/app/toast";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ModuleTable, type ModuleTableGroup, type ModuleTableRow } from "./module-table";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "./enroll-button";
 import { UndoEnrollButton } from "./undo-enroll-button";
@@ -136,9 +136,24 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
   }
   const teacherOptions = [...teachers].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const current = semesterOf(today, year);
-  const groups = ([1, 2] as const)
-    .map((sem) => ({ sem, list: offered.filter((m) => semesterOf(m.startDate, year) === sem) }))
-    .filter((g) => g.list.length > 0)
+  const row = (m: ModuleRow): ModuleTableRow => {
+    const enrolledMine = mine.has(m.id);
+    const status = registrationStatus(m, today, now);
+    return {
+      id: m.id, number: m.number, title: m.title, icon: m.icon, categoryIcon: m.categoryIcon, color: m.color, enrolledMine,
+      category: categoryLabel(categories, m.category), highlight: Boolean(categories.find((c) => c.key === m.category)?.highlight),
+      kind: KIND_LABELS[m.kind], social: m.kind === "SOZIAL", grades: gradesLabel(m.grades) || null,
+      info: [m.partner, m.teacherName, m.location, m.costCents ? formatCurrency(m.costCents) : ""].filter(Boolean).join(" · "),
+      dates: `${formatDate(m.startDate)} – ${formatDate(m.endDate)}`, hours: formatHours(m.plannedMinutes), sessionCount: m.sessionCount,
+      enrolled: m.enrolled, min: m.minParticipants, max: m.maxParticipants,
+      action: !isStudent || enrolledMine ? undefined
+        : status !== "open" ? { closed: REGISTRATION_LABELS[status] }
+        : { clash: clashes.get(m.id)?.otherTitle, limited: limited.has(m.id) },
+    };
+  };
+  const groups: ModuleTableGroup[] = ([1, 2] as const)
+    .map((sem) => ({ sem, current: sem === current, rows: offered.filter((m) => semesterOf(m.startDate, year) === sem).map(row) }))
+    .filter((g) => g.rows.length > 0)
     .sort((a, b) => (a.sem === current ? -1 : b.sem === current ? 1 : a.sem - b.sem));
 
   return (
@@ -200,6 +215,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
           />
         </Card>
       ) : (
+        <ModuleTable groups={groups} isStudent={isStudent} />
         <div className="space-y-6">
           {groups.map(({ sem, list }) => (
             <Card key={sem} data-sem={sem}>

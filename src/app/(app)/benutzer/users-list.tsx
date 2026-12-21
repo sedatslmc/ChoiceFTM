@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Search, Users } from "lucide-react";
@@ -43,6 +43,10 @@ export function UsersList({ users }: { users: ListUser[] }) {
     return ROLES.includes(r as Role) ? (r as Role) : "";
   });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Tabelle erst im Browser zeichnen: Hunderte Zeilen auf dem Server zu rendern kostet mehr
+  // Rechenzeit, als Cloudflare Workers im Gratis-Tarif pro Anfrage erlauben.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   const writeUrl = (nextQ: string, nextRole: string) => {
     const search = new URLSearchParams(params);
@@ -103,7 +107,9 @@ export function UsersList({ users }: { users: ListUser[] }) {
         </span>
       </div>
       <Card>
-        {visible.length === 0 ? (
+        {!ready ? (
+          <p className="px-6 py-8 text-sm text-muted-foreground">Personen werden geladen …</p>
+        ) : visible.length === 0 ? (
           <EmptyState icon={Users} title="Keine Benutzer gefunden" />
         ) : (
           <Table>

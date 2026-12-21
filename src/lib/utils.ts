@@ -17,23 +17,30 @@ export function minutesToHours(minutes: number): number {
 
 /** Unterrichtsstunden für die Anzeige: immer ganze Zahlen (z. B. 25 h = 25 Schulstunden zu 50 Minuten). Exporte (CSV) bleiben genau. */
 export function formatHours(minutes: number): string {
-  return `${Math.round(minutes / LESSON_MINUTES).toLocaleString(LOCALE)} h`;
+  return `${FMT_NUMBER.format(Math.round(minutes / LESSON_MINUTES))} h`;
 }
+
+// Formatierer einmal anlegen: new Intl.DateTimeFormat kostet pro Aufruf rund 50 µs Rechenzeit.
+const FMT_DATE = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: TIME_ZONE });
+const FMT_DATE_TIME = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE });
+const FMT_TIME = new Intl.DateTimeFormat(LOCALE, { timeStyle: "short", timeZone: TIME_ZONE });
+const FMT_DAY_SHORT = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: TIME_ZONE });
+const FMT_WEEKDAY = new Intl.DateTimeFormat(LOCALE, { weekday: "short", timeZone: TIME_ZONE });
+const FMT_CURRENCY = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" });
+const FMT_NUMBER = new Intl.NumberFormat(LOCALE);
 
 export function formatDate(date: Date | string | number | null | undefined): string {
   if (!date) return "–";
-  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: TIME_ZONE }).format(new Date(date));
+  return FMT_DATE.format(new Date(date));
 }
 
 export function formatDateTime(date: Date | string | number | null | undefined): string {
   if (!date) return "–";
-  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(
-    new Date(date),
-  );
+  return FMT_DATE_TIME.format(new Date(date));
 }
 
 export function formatTime(date: Date | string | number): string {
-  return new Intl.DateTimeFormat(LOCALE, { timeStyle: "short", timeZone: TIME_ZONE }).format(new Date(date));
+  return FMT_TIME.format(new Date(date));
 }
 
 /** z. B. "12:00–14:15" */
@@ -44,14 +51,12 @@ export function formatTimeRange(startsAt: Date | string | number, durationMinute
 
 /** z. B. "Di., 15.09.2026" */
 export function formatDayShort(date: Date | string | number): string {
-  return new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: TIME_ZONE }).format(
-    new Date(date),
-  );
+  return FMT_DAY_SHORT.format(new Date(date));
 }
 
 export function formatCurrency(cents: number | null | undefined): string {
   if (cents == null) return "–";
-  return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" }).format(cents / 100);
+  return FMT_CURRENCY.format(cents / 100);
 }
 
 /**
@@ -93,5 +98,5 @@ export function progressPercent(done: number, target: number): number {
 
 /** Kurzer Wochentag, z. B. "Di" */
 export function formatWeekday(date: Date | string): string {
-  return new Intl.DateTimeFormat(LOCALE, { weekday: "short", timeZone: TIME_ZONE }).format(new Date(date)).replace(".", "");
+  return FMT_WEEKDAY.format(new Date(date)).replace(".", "");
 }

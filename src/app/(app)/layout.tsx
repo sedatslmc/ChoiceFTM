@@ -36,22 +36,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 async function presenterData(viewing: SessionUser): Promise<PresenterData | null> {
   const presenter = await getPresenter();
   if (!presenter) return null;
-  const [people, year] = await Promise.all([
-    // Liste für „Ansicht wechseln“: auf jeder Seite gebraucht, ändert sich selten.
-    memo("presenterPeople", [], async () =>
-      (await getDb())
-        .select({
-          id: schema.users.id,
-          firstName: schema.users.firstName,
-          lastName: schema.users.lastName,
-          email: schema.users.email,
-          role: schema.users.role,
-          className: schema.users.className,
-        })
+  const [preferred, year] = await Promise.all([
+    // Wer beim Wechsel zu „Lehrer“ bzw. „Schüler“ gezeigt wird (bevorzugt Testkonten „test.…“).
+    memo("presenterPreferred", [], async () => {
+      const people = await (await getDb())
+        .select({ id: schema.users.id, email: schema.users.email, role: schema.users.role })
         .from(schema.users)
         .where(and(eq(schema.users.active, true), inArray(schema.users.role, ["TEACHER", "STUDENT"])))
-        .orderBy(asc(schema.users.lastName), asc(schema.users.firstName)),
-    ),
+        .orderBy(asc(schema.users.lastName), asc(schema.users.firstName));
+      const pick = (role: "TEACHER" | "STUDENT") =>
+        (people.find((p) => p.role === role && p.email.startsWith("test.")) ?? people.find((p) => p.role === role))?.id ?? null;
+      return { TEACHER: pick("TEACHER"), STUDENT: pick("STUDENT") };
+    }),
     getActiveYear(),
   ]);
 
@@ -68,14 +64,10 @@ async function presenterData(viewing: SessionUser): Promise<PresenterData | null
     jumps.push({ key: "year", label: "Schuljahresende", hint: year.name, at: zonedToUtc(year.endDate, "18:00").getTime() });
   }
 
-  const preferred = (role: "TEACHER" | "STUDENT") =>
-    (people.find((p) => p.role === role && p.email.startsWith("test.")) ?? people.find((p) => p.role === role))?.id ?? null;
-
   return {
     adminName: presenter.admin.firstName,
     viewing: { id: viewing.id, role: viewing.role, name: fullName(viewing), className: viewing.className },
-    people: people.map((p) => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, role: p.role, className: p.className })),
-    preferred: { TEACHER: preferred("TEACHER"), STUDENT: preferred("STUDENT") },
+    preferred,
     clockOffset: presenter.clockOffset,
     jumps,
   };

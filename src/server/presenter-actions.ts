@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { AuthorizationError, CLOCK_COOKIE, getRealUser, PRESENTER_COOKIE, VIEW_AS_COOKIE } from "@/lib/auth/session";
 
@@ -14,6 +14,22 @@ async function assertRealAdmin() {
 }
 
 const COOKIE = { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 12 } as const;
+
+/** Personen für „Ansicht wechseln“ (erst beim Aufklappen geladen, damit nicht jede Seite die ganze Liste mitschickt). */
+export async function presenterPeopleAction() {
+  await assertRealAdmin();
+  return (await getDb())
+    .select({
+      id: schema.users.id,
+      firstName: schema.users.firstName,
+      lastName: schema.users.lastName,
+      role: schema.users.role,
+      className: schema.users.className,
+    })
+    .from(schema.users)
+    .where(and(eq(schema.users.active, true), inArray(schema.users.role, ["TEACHER", "STUDENT"])))
+    .orderBy(asc(schema.users.lastName), asc(schema.users.firstName));
+}
 
 /** Ansicht wechseln: null = wieder als man selbst (Administrator). */
 export async function viewAsAction(userId: string | null): Promise<{ ok: boolean; message?: string }> {
