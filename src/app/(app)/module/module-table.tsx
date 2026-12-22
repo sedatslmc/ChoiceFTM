@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EnrollButton } from "./enroll-button";
+import { UndoEnrollButton } from "./undo-enroll-button";
 
 /** Eine Zeile der Modulliste, auf dem Server fertig aufbereitet (nur, was angezeigt wird). */
 export type ModuleTableRow = {
@@ -30,7 +31,7 @@ export type ModuleTableRow = {
   min: number;
   max: number;
   /** Nur für Schüler: Anmelden-Knopf oder Grund, warum es nicht geht. */
-  action?: { closed?: string; clash?: string; limited?: boolean };
+  action?: { closed?: string; clash?: string; limited?: boolean; undo?: { until: number; windowEnd: number | null } | null };
 };
 
 export type ModuleTableGroup = { sem: 1 | 2; current: boolean; rows: ModuleTableRow[] };
@@ -142,6 +143,7 @@ function Seats({ m }: { m: ModuleTableRow }) {
 /** Anmelden-Knopf bzw. Grund, warum eine Anmeldung gerade nicht geht. */
 function StudentAction({ m }: { m: ModuleTableRow }) {
   const a = m.action!;
+  if (m.enrolledMine) return a.undo ? <UndoEnrollButton moduleId={m.id} until={a.undo.until} windowEnd={a.undo.windowEnd} /> : null;
   if (a.closed) return <Badge tone="outline">{a.closed}</Badge>;
   if (a.clash)
     return (
