@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth/session";
 import { categoryLabel } from "@/lib/categories";
 import { KIND_HINTS, KIND_LABELS } from "@/lib/module-kinds";
 import { IconTile, ModuleIconTile } from "@/components/app/icon-tile";
-import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleSessions, studentClashes, studentLimitBlocks, studentModuleAttendance } from "@/lib/data";
+import { enrollmentStats, getCategories, getModule, moduleParticipants, moduleNumbers, moduleSessions, studentClashes, studentLimitBlocks, studentModuleAttendance } from "@/lib/data";
 import { canEnroll, creditedMinutes, registrationStatus, semesterOf, undoEnrollDeadline } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { gradeAllowed, gradesLabel } from "@/lib/classes";
@@ -53,6 +53,7 @@ export default async function ModulePage({
   const isAdmin = user.role === "ADMIN";
   if (user.role === "TEACHER" && !manage) notFound();
 
+  const nr = (await moduleNumbers(mod.schoolYear)).get(mod.id)?.number;
   const [sessions, participants] = await Promise.all([moduleSessions(mod.id), moduleParticipants(mod.id)]);
   const stats = await enrollmentStats(mod.schoolYearId, manage ? { moduleId: mod.id } : { moduleId: mod.id, studentId: user.id });
   const statsByStudent = new Map(stats.map((s) => [s.studentId, s]));
@@ -135,7 +136,7 @@ export default async function ModulePage({
         icon={<ModuleIconTile m={{ title: mod.title, icon: mod.icon, categoryIcon: cat?.icon, color: cat?.color }} size="lg" />}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <Badge tone="outline">Modul {mod.number}</Badge>
+            <Badge tone="outline">Modul {nr}</Badge>
             <Badge tone={mod.kind === "SOZIAL" ? "success" : "outline"}>{KIND_LABELS[mod.kind]}</Badge>
             <Badge tone="outline">{semesterOf(mod.startDate, mod.schoolYear)}. Semester</Badge>
             <RegistrationBadge status={registrationStatus(reg, today, now)} />

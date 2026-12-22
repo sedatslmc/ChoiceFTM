@@ -123,7 +123,7 @@ export const modules = sqliteTable(
   "modules",
   {
     id: id(),
-    /** Lesbare, eindeutige Modul-ID (1, 2, 3 …) */
+    /** Interne, eindeutige laufende Nummer (Zertifikate, Reihenfolge). Angezeigt wird die Nummer je Semester, siehe semesterNumbers() in src/lib/rules.ts */
     number: integer("number").notNull().unique(),
     schoolYearId: text("school_year_id")
       .notNull()

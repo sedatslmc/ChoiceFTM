@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { canManageModule } from "@/lib/auth/permissions";
 import { AuthorizationError, getCurrentUser } from "@/lib/auth/session";
 import { csvResponse, toCsv, type CsvValue } from "@/lib/csv";
-import { enrollmentStats, getModule, headedClasses, listModules, studentTotals, yearFromParam } from "@/lib/data";
+import { enrollmentStats, getModule, headedClasses, listModules, moduleNumbers, studentTotals, yearFromParam } from "@/lib/data";
 import { LIGHT_RANGES, targetMinutes } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
 import { minutesToHours } from "@/lib/utils";
@@ -37,28 +37,34 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
 
     const year = mod ? mod.schoolYear : await yearFromParam(url.searchParams.get("jahr") ?? undefined);
     if (!year) return new Response("Kein Schuljahr", { status: 404 });
-    const suffix = mod ? `modul-${mod.number}` : klasse ? `${year.name}-${klasse}` : year.name;
+    // Angezeigte Nummern: je Semester ab 1, deshalb steht in jeder Liste das Semester daneben
+    const numbers = await moduleNumbers(year);
+    const nrOf = (id: string): [number, number] => {
+      const n = numbers.get(id);
+      return n ? [n.semester, n.number] : [0, 0];
+    };
+    const suffix = mod ? `semester-${nrOf(mod.id).join("-modul-")}` : klasse ? `${year.name}-${klasse}` : year.name;
 
     let headers: string[];
     let rows: CsvValue[][];
     switch (art) {
       case "module": {
-        headers = ["Nr.", "Titel", "Lehrperson", "Externer Partner", "Ort", "Beginn", "Ende", "Rhythmus", "Termine", "Stunden", "Min.", "Max.", "Angemeldet", "Kosten (€)"];
+        headers = ["Semester", "Nr.", "Titel", "Lehrperson", "Externer Partner", "Ort", "Beginn", "Ende", "Rhythmus", "Termine", "Stunden", "Min.", "Max.", "Angemeldet", "Kosten (€)"];
         rows = (await listModules(year.id)).map((m) => [
-          m.number, m.title, m.teacherName, m.partner, m.location, m.startDate, m.endDate, SCHEDULE[m.schedule], m.sessionCount,
+          m.semester, m.number, m.title, m.teacherName, m.partner, m.location, m.startDate, m.endDate, SCHEDULE[m.schedule], m.sessionCount,
           h(m.plannedMinutes), m.minParticipants, m.maxParticipants, m.enrolled, m.costCents == null ? null : m.costCents / 100,
         ]);
         break;
       }
       case "teilnehmer": {
-        headers = ["Modul-Nr.", "Modul", "Nachname", "Vorname", "Klasse", "E-Mail", "Besucht (h)", "Stattgefunden (h)", "Quote (%)", "Bereich"];
+        headers = ["Semester", "Modul-Nr.", "Modul", "Nachname", "Vorname", "Klasse", "E-Mail", "Besucht (h)", "Stattgefunden (h)", "Quote (%)", "Bereich"];
         const stats = await enrollmentStats(year.id, mod ? { moduleId: mod.id } : {});
         const people = await studentMap();
         rows = stats.map((s) => {
           const p = people.get(s.studentId);
-          return [s.number, s.title, p?.lastName, p?.firstName, p?.className, p?.email, h(s.presentMinutes), h(s.heldMinutes), pct(s.quota), LIGHT_RANGES[s.light]];
+          return [...nrOf(s.moduleId), s.title, p?.lastName, p?.firstName, p?.className, p?.email, h(s.presentMinutes), h(s.heldMinutes), pct(s.quota), LIGHT_RANGES[s.light]];
         });
-        rows.sort((a, b) => Number(a[0]) - Number(b[0]) || String(a[2]).localeCompare(String(b[2]), "de"));
+        rows.sort((a, b) => Number(a[0]) - Number(b[0]) || Number(a[1]) - Number(b[1]) || String(a[3]).localeCompare(String(b[3]), "de"));
         break;
       }
       case "stunden":
@@ -75,25 +81,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
         break;
       }
       case "erfolgreich": {
-        headers = ["Nachname", "Vorname", "Klasse", "E-Mail", "Modul-Nr.", "Modul", "Lehrperson", "Besucht (h)", "Quote (%)"];
+        headers = ["Nachname", "Vorname", "Klasse", "E-Mail", "Semester", "Modul-Nr.", "Modul", "Lehrperson", "Besucht (h)", "Quote (%)"];
         const people = await studentMap();
         rows = (await enrollmentStats(year.id))
           .filter((s) => s.successful)
           .map((s) => {
             const p = people.get(s.studentId);
-            return [p?.lastName, p?.firstName, p?.className, p?.email, s.number, s.title, s.teacherName, h(s.presentMinutes), pct(s.quota)];
+            return [p?.lastName, p?.firstName, p?.className, p?.email, ...nrOf(s.moduleId), s.title, s.teacherName, h(s.presentMinutes), pct(s.quota)];
           })
-          .sort((a, b) => String(a[0]).localeCompare(String(b[0]), "de") || Number(a[4]) - Number(b[4]));
+          .sort((a, b) => String(a[0]).localeCompare(String(b[0]), "de") || Number(a[4]) - Number(b[4]) || Number(a[5]) - Number(b[5]));
         break;
       }
       case "anwesenheit": {
-        headers = ["Modul-Nr.", "Modul", "Datum", "Von", "Bis", "Dauer (min)", "Nachname", "Vorname", "Klasse", "Status"];
+        headers = ["Semester", "Modul-Nr.", "Modul", "Datum", "Von", "Bis", "Dauer (min)", "Nachname", "Vorname", "Klasse", "Status"];
         const filter = mod ? sql`m.id = ${mod.id}` : sql`m.school_year_id = ${year.id}`;
         const sim = await simulatedSessionSql();
         const data = await (await getDb()).all<{
-          number: number; title: string; startsAt: number; duration: number; lastName: string; firstName: string; className: string | null; present: number | null;
+          moduleId: string; title: string; startsAt: number; duration: number; lastName: string; firstName: string; className: string | null; present: number | null;
         }>(sql`
-          SELECT m.number, m.title, s.starts_at AS startsAt, s.duration_minutes AS duration,
+          SELECT m.id AS moduleId, m.title, s.starts_at AS startsAt, s.duration_minutes AS duration,
                  u.last_name AS lastName, u.first_name AS firstName, u.class_name AS className,
                  CASE WHEN ${sim} THEN NOT ${simulatedAbsentSql("e.student_id", "e.module_id")} ELSE a.present END AS present
           FROM sessions s
@@ -105,8 +111,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ art:
           ORDER BY m.number, s.starts_at, u.last_name, u.first_name`);
         rows = data.map((r) => {
           const { day, time } = utcToZoned(new Date(r.startsAt));
-          return [r.number, r.title, day, time, utcToZoned(new Date(r.startsAt + r.duration * 60000)).time, r.duration, r.lastName, r.firstName, r.className, r.present === null ? "nicht erfasst" : r.present ? "anwesend" : "abwesend"];
+          return [...nrOf(r.moduleId), r.title, day, time, utcToZoned(new Date(r.startsAt + r.duration * 60000)).time, r.duration, r.lastName, r.firstName, r.className, r.present === null ? "nicht erfasst" : r.present ? "anwesend" : "abwesend"];
         });
+        // Stabil: Reihenfolge nach Termin und Name aus der Abfrage bleibt erhalten
+        rows.sort((a, b) => Number(a[0]) - Number(b[0]) || Number(a[1]) - Number(b[1]));
         break;
       }
       default:
