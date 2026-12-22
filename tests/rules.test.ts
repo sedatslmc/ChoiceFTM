@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   minutesBetween,
   canEnroll, checkSeat, creditedMinutes, LESSON_MINUTES, targetMinutes, defaultRegistrationWindow, insufficientlyAssigned, isLive, isSuccessful, moduleFinished, openMinutes, parseDates,
-  planSessions, quota, registrationStatus, semester2Start, semesterOf, sessionsOverlap, trafficLight,
+  planSessions, quota, registrationStatus, semester2Start, semesterNumbers, semesterOf, sessionsOverlap, trafficLight,
   isOneDay, maxParallel, withinParallelLimit, UNDO_ENROLL_MINUTES, undoEnrollDeadline, LATE_ENROLL_DAYS_BEFORE,
 } from "@/lib/rules";
 import { utcToZoned } from "@/lib/time";
@@ -218,5 +218,24 @@ describe("undoEnrollDeadline", () => {
     // Schul-Uhr 1 Tag voraus: Zeitraum endet in 1 Stunde Schulzeit → 1 Stunde echte Zeit
     const day = 24 * 60 * min;
     expect(undoEnrollDeadline(0, day + 60 * min, day, 0)).toEqual({ until: 60 * min, windowEnd: day + 60 * min });
+  });
+});
+
+describe("Modulnummern", () => {
+  const year = { startDate: "2026-09-14", endDate: "2027-07-09", semester2Start: "2027-02-22" };
+  it("beginnen in jedem Semester bei 1 und folgen der Reihenfolge des Anlegens", () => {
+    const n = semesterNumbers(
+      [
+        { id: "d", number: 109, startDate: "2026-09-18" },
+        { id: "a", number: 2, startDate: "2027-02-23" },
+        { id: "c", number: 108, startDate: "2026-09-15" },
+        { id: "b", number: 7, startDate: "2027-02-26" },
+      ],
+      year,
+    );
+    expect(n.get("c")).toEqual({ semester: 1, number: 1 });
+    expect(n.get("d")).toEqual({ semester: 1, number: 2 });
+    expect(n.get("a")).toEqual({ semester: 2, number: 1 });
+    expect(n.get("b")).toEqual({ semester: 2, number: 2 });
   });
 });

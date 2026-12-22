@@ -6,7 +6,7 @@ import { getDb, schema } from "@/db";
 import type { SchoolYear } from "@/db/schema";
 import {
   insufficientlyAssigned, isSuccessful, LIVE_LEAD_MINUTES, moduleFinished, openMinutes, quota, trafficLight,
-  withinParallelLimit, creditedMinutesSql, type Light, type ModuleSpan,
+  semesterNumbers, withinParallelLimit, creditedMinutesSql, type Light, type ModuleSpan, type Semester,
 } from "./rules";
 import { cohortOf, gradeOf, LAST_GRADE, parseClasses } from "./classes";
 import type { Category, CategoryOption } from "./categories";
@@ -69,7 +69,9 @@ export async function yearFromParam(id: string | undefined): Promise<SchoolYear 
 
 export type ModuleRow = ModuleIconCols & {
   id: string;
+  /** Angezeigte Nummer: je Semester ab 1 (siehe semesterNumbers) */
   number: number;
+  semester: Semester;
   title: string;
   category: Category;
   description: string;
@@ -131,14 +133,27 @@ export async function moduleCoTeachers(moduleId: string) {
     .orderBy(asc(schema.users.lastName), asc(schema.users.firstName));
 }
 
-/** Module eines Schuljahres mit Anmelde- und Terminzahlen (zwischengespeichert, siehe memo.ts). */
+/** Angezeigte Nummern aller Module eines Schuljahres (Modul-Id → Semester und Nummer darin). */
+export async function moduleNumbers(year: SchoolYear) {
+  return memo("moduleNumbers", [year.id, year.startDate, year.endDate, year.semester2Start], async () =>
+    semesterNumbers(
+      await (await getDb())
+        .select({ id: schema.modules.id, number: schema.modules.number, startDate: schema.modules.startDate })
+        .from(schema.modules)
+        .where(eq(schema.modules.schoolYearId, year.id)),
+      year,
+    ),
+  );
+}
+
+/** Module eines Schuljahres, sortiert nach Semester und Nummer, mit Anmelde- und Terminzahlen (zwischengespeichert, siehe memo.ts). */
 export async function listModules(yearId: string, opts: { teacherId?: string } = {}): Promise<ModuleRow[]> {
   return memo("listModules", [yearId, opts.teacherId ?? null], () => loadModules(yearId, opts), { timed: true });
 }
 
 async function loadModules(yearId: string, opts: { teacherId?: string }): Promise<ModuleRow[]> {
   const teacherFilter = opts.teacherId ? sql`AND ${teaches(opts.teacherId)}` : sql``;
-  const rows = await (await getDb()).all<Omit<ModuleRow, "coTeachers" | "coTeacherIds"> & { coRaw: string | null }>(sql`
+  const rows = await (await getDb()).all<Omit<ModuleRow, "semester" | "coTeachers" | "coTeacherIds"> & { coRaw: string | null }>(sql`
     SELECT m.id, m.number, m.title, m.category, m.icon, k.icon AS categoryIcon, k.color, m.description, m.partner, m.location, m.start_date AS startDate, m.end_date AS endDate,
            m.schedule, m.min_participants AS minParticipants, m.max_participants AS maxParticipants,
            m.cost_cents AS costCents, m.registration_start AS registrationStart, m.registration_end AS registrationEnd,
@@ -156,7 +171,12 @@ async function loadModules(yearId: string, opts: { teacherId?: string }): Promis
     ) st ON st.module_id = m.id
     WHERE m.school_year_id = ${yearId} ${teacherFilter}
     ORDER BY m.number`);
-  return rows.map(({ coRaw, ...r }) => ({ ...r, ...parseCoTeachers(coRaw) }));
+  const year = (await getYears()).find((y) => y.id === yearId);
+  if (!year) return [];
+  const numbers = await moduleNumbers(year);
+  return rows
+    .map(({ coRaw, ...r }) => ({ ...r, ...numbers.get(r.id)!, ...parseCoTeachers(coRaw) }))
+    .sort((a, b) => a.semester - b.semester || a.number - b.number);
 }
 
 /** Kalendertage (Schulzeit) aller Termine je Modul eines Schuljahres, für den Datumsfilter. */

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { canManageModule } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { getModule, moduleHasAttendance, getCategories, getRooms } from "@/lib/data";
+import { getModule, moduleHasAttendance, moduleNumbers, getCategories, getRooms } from "@/lib/data";
 import { copyToNextSemesterAction, deleteModuleAction } from "@/server/module-actions";
 import { semesterOf } from "@/lib/rules";
 import { Alert } from "@/components/ui/alert";
@@ -21,13 +21,13 @@ export default async function EditModulePage({ params, searchParams }: { params:
   if (!mod) notFound();
   if (!canManageModule(user, mod)) redirect(`/module/${id}`);
   const { teacher, coTeachers, coTeacherIds, schoolYear, ...module } = mod;
+  const nr = (await moduleNumbers(schoolYear)).get(mod.id)?.number;
   const locked = await moduleHasAttendance(mod.id);
   void teacher;
   void coTeachers;
-  void schoolYear;
   return (
     <>
-      <PageHeader title={`Modul ${mod.number} bearbeiten`} description={mod.title} />
+      <PageHeader title={`Modul ${nr} bearbeiten`} description={mod.title} />
       <div className="max-w-4xl space-y-6">
         {(await searchParams).kopiert && (
           <Alert tone="success">Modul fürs 2. Semester übernommen. Prüfe die Angaben und speichere.</Alert>

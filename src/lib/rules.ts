@@ -143,6 +143,23 @@ export function semesterOf(day: string, year: { startDate: string; endDate: stri
   return day >= semester2Start(year) ? 2 : 1;
 }
 
+/**
+ * Modulnummern, wie sie angezeigt werden: je Semester ab 1, lückenlos in der Reihenfolge, in der die
+ * Module angelegt wurden (`number` ist die interne, fortlaufende Nummer). Schlüssel ist die Modul-Id.
+ */
+export function semesterNumbers(
+  modules: { id: string; number: number; startDate: string }[],
+  year: { startDate: string; endDate: string; semester2Start: string | null },
+): Map<string, { semester: Semester; number: number }> {
+  const next = { 1: 1, 2: 1 };
+  const out = new Map<string, { semester: Semester; number: number }>();
+  for (const m of [...modules].sort((a, b) => a.number - b.number)) {
+    const semester = semesterOf(m.startDate, year);
+    out.set(m.id, { semester, number: next[semester]++ });
+  }
+  return out;
+}
+
 // Anmeldung ───────────────────────────────────────────────────────────────────
 
 /**

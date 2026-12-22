@@ -95,7 +95,7 @@ export default async function ModulesPage({ searchParams }: { searchParams: Prom
     };
   };
   const groups: ModuleTableGroup[] = ([1, 2] as const)
-    .map((sem) => ({ sem, current: sem === current, rows: offered.filter((m) => semesterOf(m.startDate, year) === sem).map(row) }))
+    .map((sem) => ({ sem, current: sem === current, rows: offered.filter((m) => m.semester === sem).map(row) }))
     .filter((g) => g.rows.length > 0)
     .sort((a, b) => (a.sem === current ? -1 : b.sem === current ? 1 : a.sem - b.sem));
 

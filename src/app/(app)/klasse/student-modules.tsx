@@ -19,7 +19,7 @@ export async function StudentModules({ studentId, year, hint, linkModules }: { s
   const booked = new Set(stats.map((s) => s.moduleId));
   const options = modules
     .filter((m) => !booked.has(m.id) && m.endDate >= today)
-    .map((m) => ({ id: m.id, label: `#${m.number} ${m.title} (${formatDate(m.startDate)} – ${formatDate(m.endDate)})`, full: m.enrolled >= m.maxParticipants }));
+    .map((m) => ({ id: m.id, label: `${m.semester}. Sem. · Nr. ${m.number} ${m.title} (${formatDate(m.startDate)} – ${formatDate(m.endDate)})`, full: m.enrolled >= m.maxParticipants }));
   return (
     <>
       <Card className="h-fit">
